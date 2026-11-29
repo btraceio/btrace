@@ -61,7 +61,7 @@ await writeFile(new URL('index.html', root), `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BTrace 3.0 — Trace the live JVM</title>
-  <meta name="description" content="Trace a running Java application with BTrace 3.0. One-line probes, coding-agent workflows, AI observability, and production-safe attach.">
+  <meta name="description" content="Trace a running JVM in one line with BTrace 3.0. No restart, nothing left behind. Production-safe attach, and coding agents that get fewer privileges than you.">
   <meta name="theme-color" content="#201e1d">
   <link rel="icon" type="image/svg+xml" href="icon/btrace-icon-small.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icon/png/btrace-icon-32.png">
