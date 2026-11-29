@@ -1,12 +1,17 @@
 # BTrace
 
-**Safe, dynamic tracing for Java applications**
+**Trace a running JVM in one line. No restart, nothing left behind.**
 
 [![CI](https://github.com/btraceio/btrace/workflows/BTrace%20CI%2FCD/badge.svg?branch=develop)](https://github.com/btraceio/btrace/actions)
 [![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver&include_prereleases)](https://github.com/btraceio/btrace/releases)
 [![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=develop)](https://codecov.io/github/btraceio/btrace?branch=develop)
 
-BTrace dynamically instruments running Java applications to inject tracing code at runtime. No restarts. No recompilation. Built for use on production JVMs.
+```sh
+jbang io.btrace:btrace:3.0.0-RC1 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
+```
+
+That attaches to the live JVM and prints every method in `com.myapp` slower than 100 ms. Press Ctrl-C and
+the probe is removed and the original bytecode restored. No agent flag at startup, no script file, no restart.
 
 > **Quick links:** [Project site](https://btrace.io/btrace/) · [Quick Reference](docs/QuickReference.md) · [Step-by-Step Tutorial](docs/GettingStarted.md)
 
@@ -14,10 +19,10 @@ BTrace dynamically instruments running Java applications to inject tracing code 
 
 ## Why BTrace?
 
-- **Zero downtime** - Attach to running JVMs without restart
-- **Safe by design** - Scripts are verified against a [restricted subset](docs/QuickReference.md#restrictions) (no loops, no new threads, no external calls) before they are loaded; the subset is designed to avoid side effects on the traced application. Verification does not bound overhead: see [production precautions](docs/FAQ.md#is-btrace-safe-to-use-in-production) and the [misuse-resilience QE](docs/QEAgent.md)
-- **Flexible probes** - Method entry/exit, timings, field access, allocations
-- **Low overhead** - Bytecode is injected only at the probe points you select; cost scales with how hot they are
+- **One line answers a live question** - Which methods are slow, who throws this exception, how often is this called: a [one-liner](docs/OnelinerGuide.md) attaches to a running JVM, prints the answer, and detaches. When one line is not enough, a probe is one annotated class with no imports.
+- **Safe to point at production** - Probes are verified against a [restricted subset](docs/QuickReference.md#restrictions) (no loops, no new threads, no external calls) before they load. Prepared mode accepts only authenticated local clients. Whoever launches the JVM can cap probe rate and lifetime, and a client cannot raise either. On exit the probe is removed and the original bytecode restored. Verification does not bound overhead: cost scales with how often the probed methods run, which is what the operator caps are for. See [production precautions](docs/FAQ.md#is-btrace-safe-to-use-in-production) and the [misuse-resilience QE](docs/QEAgent.md).
+- **Your coding agent can use it, with fewer privileges than you** - An [MCP server](https://github.com/btraceio/agent-plugins) lets Claude Code, Codex and Pi deploy probes. It exposes no way to switch off the verifier, and operator budgets apply to the agent's probes too.
+- **Arguments, not just timings** - Method entry, return and exceptions with arguments, return values and `this`, field access, allocations, and filters on any of them.
 
 ### Supported Java Versions
 

@@ -47,10 +47,18 @@ Impact depends on:
 - **Handler complexity**: Simple handlers = lower overhead
 - **Sampling rate**: Lower rate = lower overhead
 
-Typical overhead:
-- Well-designed scripts: <5% in production
-- Aggressive instrumentation: 10-50%
-- Poor practices (tracing String.charAt): Can bring system to halt
+There is no single overhead number, because the cost is per probe hit: roughly (calls per second
+to the probed methods) x (cost of the handler). A narrow probe on a method called a few hundred
+times a second adds a few hundred handler calls a second; a broad pattern over a hot path (tracing
+`String.charAt`) adds millions and can bring a system to a halt. Measure on your own workload.
+
+What bounds it in production:
+- **Operator budgets.** Start the JVM with `probeMaxRate=<hits/s>` and `probeTtl=<seconds>` (agent
+  arguments or `-Dio.btrace.probeMaxRate` / `-Dio.btrace.probeTtl`). A probe over budget is removed and
+  the client exits with code 5. A client cannot raise either limit.
+- **Clean removal.** When the client exits, handler call sites become no-ops and instrumented classes
+  are retransformed to their original bytecode, so throughput returns without a restart
+  ([tutorial 12](tutorials/12-production-safe-attach.md)).
 
 **Best practices to minimize overhead:**
 ```java
@@ -347,7 +355,7 @@ public class ScriptName {
 | Feature | BTrace | JFR |
 |---------|--------|-----|
 | Custom instrumentation | Yes | Limited (custom events) |
-| Production overhead | Variable (1-50%) | Very low (<1%) |
+| Production overhead | Per probe hit; scales with call rate, capped by `probeMaxRate` | Very low, always on |
 | Learning curve | Moderate | Low |
 | Built into JDK | No | Yes (Java 11+) |
 | Dynamic attachment | Yes | Yes |
@@ -536,7 +544,7 @@ See [Getting Started: JFR Integration](GettingStarted.md#advanced-jfr-integratio
 ### When should I use JFR events vs. println output?
 
 **Use JFR events when:**
-- Performance is critical (<1% overhead vs. 1-50% for println)
+- You are collecting high-frequency data, where per-event string formatting and I/O would dominate
 - You need timeline visualization in JDK Mission Control
 - You want offline analysis of captured events
 - You're collecting high-frequency data
@@ -550,9 +558,9 @@ See [Getting Started: JFR Integration](GettingStarted.md#advanced-jfr-integratio
 
 **Performance comparison:**
 ```
-JFR events:      <1% overhead
-println:         1-50% overhead (depends on frequency)
-Aggregations:    ~1-5% overhead
+JFR events:      binary, recorded by the JVM; cheapest per event
+println:         string formatting plus I/O per event; cost grows with frequency
+btrace-metrics:  in-process histograms and counters; one record call per event
 ```
 
 ### What's the performance difference between JFR and regular BTrace output?
