@@ -113,6 +113,31 @@ class DocVersionsCheckTest(unittest.TestCase):
             "jbang io.btrace:btrace:<version> <PID>\n",
         )
 
+    def test_release_candidate_declaration_passes(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.0.0-RC1\n```\n")
+        self.assertClean(
+            "docs/Guide.md",
+            "FROM ghcr.io/btraceio/btrace:3.0.0-RC1-distroless AS btrace\n"
+            "    image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine\n"
+            "jbang io.btrace:btrace:3.0.0-RC1 <PID>\n"
+            "curl -LO https://github.com/btraceio/btrace/releases/download/v3.0.0-RC1/btrace-v3.0.0-RC1-bin.tar.gz\n",
+        )
+
+    def test_final_version_left_behind_under_release_candidate_fails(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.0.0-RC1\n```\n")
+        self.assertFlags(
+            "docs/Guide.md",
+            "jbang io.btrace:btrace:3.0.0 <PID>\n",
+            "docs/Guide.md:1: Maven coordinate names 3.0.0, but README.md documents 3.0.0-RC1",
+        )
+
+    def test_other_prerelease_suffix_is_not_a_declaration(self):
+        self.assertFlags(
+            "README.md",
+            "Install:\n```sh\nBTRACE_VERSION=3.0.0-SNAPSHOT\n```\n",
+            "README.md: no `BTRACE_VERSION=",
+        )
+
     def test_floating_tag_may_be_named_in_prose(self):
         self.assertClean(
             "docker/README.md",

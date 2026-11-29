@@ -2,13 +2,13 @@
 
 Official container images for [BTrace](https://github.com/btraceio/btrace) - a safe, dynamic tracing tool for the Java platform.
 
-Images are published to the GitHub Container Registry as `ghcr.io/btraceio/btrace` by the release workflow; pull them with `docker pull ghcr.io/btraceio/btrace:3.0.0` (no login needed for the public package).
+Images are published to the GitHub Container Registry as `ghcr.io/btraceio/btrace` by the release workflow; pull them with `docker pull ghcr.io/btraceio/btrace:3.0.0-RC1` (no login needed for the public package).
 
 ## Quick Start
 
 ```dockerfile
 # Copy BTrace into your application image
-FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
 FROM bellsoft/liberica-openjdk-debian:21-cds
 
 COPY --from=btrace /opt/btrace /opt/btrace
@@ -33,8 +33,8 @@ the floating ones on the last release:
 Use a pinned tag for anything that is built or deployed more than once. The agent is injected into
 your application's JVM, so a floating tag makes the build non-reproducible and picks up the next
 major release unasked (4.0 removes support for Java < 17). For a byte-for-byte reproducible build,
-add the digest that `docker buildx imagetools inspect ghcr.io/btraceio/btrace:3.0.0` prints:
-`FROM ghcr.io/btraceio/btrace:3.0.0@sha256:<digest>`. The `latest` tags are a convenience for local
+add the digest that `docker buildx imagetools inspect ghcr.io/btraceio/btrace:3.0.0-RC1` prints:
+`FROM ghcr.io/btraceio/btrace:3.0.0-RC1@sha256:<digest>`. The `latest` tags are a convenience for local
 experiments.
 
 ## Image Variants
@@ -48,7 +48,7 @@ experiments.
 - **Best for:** Development environments, interactive troubleshooting
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1
 ```
 
 ### Alpine: `ghcr.io/btraceio/btrace:<version>-alpine`
@@ -60,7 +60,7 @@ FROM ghcr.io/btraceio/btrace:3.0.0
 - **Best for:** Production sidecars, cloud deployments
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0-alpine
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
 ```
 
 ### Distroless: `ghcr.io/btraceio/btrace:<version>-distroless`
@@ -72,7 +72,7 @@ FROM ghcr.io/btraceio/btrace:3.0.0-alpine
 - **Best for:** Production applications using `-javaagent`
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0-distroless AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1-distroless AS btrace
 FROM gcr.io/distroless/java21-debian12
 COPY --from=btrace /opt/btrace/libs /opt/btrace/libs
 ```
@@ -84,7 +84,7 @@ COPY --from=btrace /opt/btrace/libs /opt/btrace/libs
 Most common - copy BTrace into your application image:
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
 FROM bellsoft/liberica-openjdk-debian:21-cds
 WORKDIR /app
 
@@ -125,7 +125,7 @@ spec:
     image: myapp:latest  # built with Pattern 1, so it contains /opt/btrace
 
   - name: btrace-sidecar
-    image: ghcr.io/btraceio/btrace:3.0.0-alpine
+    image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
     command: ["/bin/sh", "-c", "while true; do sleep 30; done"]
     volumeMounts:
     - name: btrace-scripts
@@ -152,7 +152,7 @@ pattern. Adjust it to something unique to your application's `java` command line
 Extend BTrace image for development:
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0-alpine
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
 
 COPY target/myapp.jar /app/myapp.jar
 COPY scripts/*.class /scripts/
@@ -169,7 +169,7 @@ CMD ["-v", "-o", "/tmp/btrace-output.txt", "/scripts/Trace.class", "-jar", "/app
 Minimal image with BTrace agent:
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0-distroless AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1-distroless AS btrace
 FROM gcr.io/distroless/java21-debian12
 WORKDIR /app
 
@@ -200,7 +200,7 @@ services:
       - "8080:8080"
 
   btrace:
-    image: ghcr.io/btraceio/btrace:3.0.0-alpine
+    image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
     network_mode: "service:myapp"
     pid: "service:myapp"
     volumes:
@@ -270,7 +270,7 @@ kubectl create configmap btrace-scripts \
 ### Performance Profiling
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
 FROM bellsoft/liberica-openjdk-debian:21-cds
 
 COPY --from=btrace /opt/btrace /opt/btrace
@@ -289,13 +289,13 @@ ENTRYPOINT ["btracer", \
 
 1. **Use specific version tags in production:**
    ```dockerfile
-   FROM ghcr.io/btraceio/btrace:3.0.0  # Good
+   FROM ghcr.io/btraceio/btrace:3.0.0-RC1  # Good
    # Avoid outside local experiments: the floating `latest`, `latest-alpine`, `latest-distroless` tags
    ```
 
 2. **Multi-stage builds minimize size:**
    ```dockerfile
-   FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+   FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
    FROM your-app-image
    COPY --from=btrace /opt/btrace /opt/btrace
    ```
@@ -336,7 +336,7 @@ ENTRYPOINT ["btracer", \
 # namespace (the client then connects to the agent on localhost:2020).
 # The target image must contain BTrace at /opt/btrace (see Pattern 2).
 docker run --rm --pid=container:target-container --network=container:target-container \
-  -v "$PWD/scripts":/scripts ghcr.io/btraceio/btrace:3.0.0 btrace <PID> /scripts/Trace.java
+  -v "$PWD/scripts":/scripts ghcr.io/btraceio/btrace:3.0.0-RC1 btrace <PID> /scripts/Trace.java
 
 # Kubernetes: verify shareProcessNamespace
 kubectl get pod myapp -o yaml | grep shareProcessNamespace

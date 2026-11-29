@@ -565,7 +565,7 @@ BTrace's built-in extensions are extension packages in a BTrace distribution's `
 directory (or from the matching `packageExtension` task in a source checkout). Use `file(...)` to
 embed one, or `project(...)` for an in-tree/custom extension. They are also published as
 `io.btrace:<id>:<version>`; `maven(...)` resolves a coordinate's main artifact, which is the API
-JAR, so name the package: `maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`.
+JAR, so name the package: `maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`. <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
 
 ### Building a Fat Agent with Your Extension
 

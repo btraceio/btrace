@@ -345,7 +345,7 @@ jar -tf btrace-dist/build/fat-agent/btrace-agent-fat.jar | grep btrace-extension
 - Use auto-discovery for monorepo setups
 - BTrace's bundled extensions are published as `io.btrace:<id>:<version>`. `maven(...)` resolves
   a coordinate's main artifact, which for them is the API JAR, so name the extension package
-  explicitly (`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`), or embed the package from
+  explicitly (`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`), or embed the package from <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
   the BTrace distribution's `extensions/` directory with `file(...)`.
 - Test the fat agent in isolation before production deployment
 - Package relocations help avoid classpath conflicts in target JVMs
