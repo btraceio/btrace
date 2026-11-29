@@ -1411,10 +1411,10 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ inputs.release_type != 'patch' && inputs.release_type != 'rc' && inputs.dry_run != true }}
     steps:
-      - name: Checkout develop
+      - name: Checkout the trunk
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: develop
+          ref: ${{ github.event.repository.default_branch }}
           # A pull request opened with GITHUB_TOKEN starts no workflow, so its required checks
           # never report; the PAT makes it an ordinary pull request.
           token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
@@ -1443,7 +1443,7 @@ jobs:
           {
             echo "## What does this change do?"
             echo
-            echo "BTrace ${RELEASE_VERSION} is released ([release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}), [workflow run](${RUN_URL})). This moves develop to the next development version, \`${NEXT_VERSION}\`, in \`${VERSION_FILE}\`."
+            echo "BTrace ${RELEASE_VERSION} is released ([release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}), [workflow run](${RUN_URL})). This moves the trunk to the next development version, \`${NEXT_VERSION}\`, in \`${VERSION_FILE}\`."
             echo
             echo "## Testing"
             echo
@@ -1453,9 +1453,9 @@ jobs:
             grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
             echo '```'
           } > "${RUNNER_TEMP}/develop-pr-body.md"
-          scripts/release-pr.sh "${GITHUB_REPOSITORY}" develop \
+          scripts/release-pr.sh "${GITHUB_REPOSITORY}" "${{ github.event.repository.default_branch }}" \
             "release-automation/develop-${RELEASE_TAG}" \
-            "build: bump develop to ${NEXT_VERSION} after ${RELEASE_TAG}" \
+            "build: bump the trunk to ${NEXT_VERSION} after ${RELEASE_TAG}" \
             "${RUNNER_TEMP}/develop-pr-body.md"
 
   # ============================================================
@@ -1598,10 +1598,10 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ inputs.dry_run != true }}
     steps:
-      - name: Checkout develop
+      - name: Checkout the trunk
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: develop
+          ref: ${{ github.event.repository.default_branch }}
           # A pull request opened with GITHUB_TOKEN starts no workflow, so its required checks
           # never report; the PAT makes it an ordinary pull request.
           token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
@@ -1636,7 +1636,7 @@ jobs:
             cat "${RUNNER_TEMP}/doc-versions.log"
             echo '```'
           } > "${RUNNER_TEMP}/pr-body.md"
-          scripts/release-pr.sh "${GITHUB_REPOSITORY}" develop \
+          scripts/release-pr.sh "${GITHUB_REPOSITORY}" "${{ github.event.repository.default_branch }}" \
             "release-automation/docs-${RELEASE_TAG}" \
             "docs: document ${RELEASE_VERSION} as the current release" \
             "${RUNNER_TEMP}/pr-body.md"
@@ -1878,7 +1878,7 @@ jobs:
           echo "| Container images (ghcr.io) | ${{ needs.publish-container-images.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Milestones | ${{ needs.update-milestones.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           {
-            echo "| Documented version (pull request to develop) | ${{ needs.update-docs-version.result || 'skipped' }} |"
+            echo "| Documented version (pull request to the trunk) | ${{ needs.update-docs-version.result || 'skipped' }} |"
             echo "| agent-plugins (pull request) | ${{ needs.update-agent-plugins.result || 'skipped' }} |"
             echo "| Project site (gh-pages) | ${{ needs.update-site.result || 'skipped' }} |"
             echo "| Announcement (Discussions) | ${{ needs.announce-discussion.result || 'skipped' }} |"
