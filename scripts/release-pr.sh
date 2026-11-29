@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Open a pull request for the uncommitted changes in a checkout. Used by the release workflow for
-# changes it must not push to a protected branch: the documented version on develop, and the
+# changes it must not push to a protected branch: the documented version and the snapshot bump on main, and the
 # //DEPS pin in btraceio/agent-plugins.
 #
 # Usage: release-pr.sh <owner/repo> <base> <branch> <title> <body-file>

@@ -6,7 +6,7 @@ across diverse runtime environments.
 ## Tested Versions
 
 The CI pipeline runs integration tests against the following JDK versions on every pull request
-and push to `develop`:
+and push to `main`:
 
 | JDK Version | How CI installs it | Distribution | Status |
 |-------------|--------------------|--------------|--------|

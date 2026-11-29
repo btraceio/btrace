@@ -8,7 +8,7 @@ BTrace uses an automated release process via GitHub Actions. The release is trig
 
 1. **GitHub CLI**: Install and authenticate with `gh auth login`
 2. **Clean working directory**: Commit or stash any local changes
-3. **Correct branch**: Be on `develop` for major/minor releases, or `release/X.Y._` for patch releases
+3. **Correct branch**: Be on `main` for major/minor releases, or `release/X.Y._` for patch releases
 
 ### Release Types
 
@@ -20,25 +20,25 @@ BTrace uses an automated release process via GitHub Actions. The release is trig
 | **rc** | Release candidate before a release | 3.0.0-SNAPSHOT → 3.0.0-RC1 (nothing is bumped) |
 
 The type is a version *operation* on the snapshot currently in the root `build.gradle`, not a
-description of the release. `major` always bumps the major number, so when `develop` has already
+description of the release. `major` always bumps the major number, so when `main` has already
 been pre-bumped to the target major snapshot (as it is for 3.0.0: `version = '3.0.0-SNAPSHOT'`),
-release it with `minor` (`3.0.0-SNAPSHOT → 3.0.0`, next develop `3.1.0-SNAPSHOT`, branch
+release it with `minor` (`3.0.0-SNAPSHOT → 3.0.0`, next snapshot on `main` `3.1.0-SNAPSHOT`, branch
 `release/3.0._`). Running `major` in that state would release `4.0.0`. Always confirm the
 `RELEASE SUMMARY` printed by `DRY_RUN=true ./scripts/release.sh <type>` before triggering.
 
 ### Running a Release
 
 ```bash
-# Minor release from develop (most common)
+# Minor release from main (most common)
 ./scripts/release.sh minor
 
-# Major release from develop
+# Major release from main
 ./scripts/release.sh major
 
 # Patch release from a release branch
 ./scripts/release.sh patch release/2.3._
 
-# Release candidate of the current version from develop (3.0.0-RC1, then RC2, ...)
+# Release candidate of the current version from main (3.0.0-RC1, then RC2, ...)
 ./scripts/release.sh rc
 
 # Dry run (see what would happen without triggering)
@@ -68,7 +68,7 @@ A candidate stays out of every channel that tracks the latest release:
 | JBang catalog, SDKMAN | updated | unchanged |
 | Release branch, version bumps, milestone | created, bumped, closed | none |
 | Announcements discussion | created | none |
-| Documentation on `develop`, `btraceio/agent-plugins`, project site | follow the release | follow the candidate |
+| Documentation on `main`, `btraceio/agent-plugins`, project site | follow the release | follow the candidate |
 
 The last row is not a "latest release" channel: a candidate is a published release, and the
 documentation, the agent plugins and the site name the newest published build (see
@@ -110,9 +110,9 @@ The release workflow performs these steps:
 10b. **Container images**: Builds the Debian, Alpine, and distroless variants for `linux/amd64` and `linux/arm64` from the candidate distribution and pushes them to `ghcr.io/btraceio/btrace` (tags `<version>`, `latest`, `-alpine`, `-distroless`) using the workflow's `GITHUB_TOKEN`; no registry account or secret is needed
 11. **SDKMan Update**: Announces new version to SDKMan (not for release candidates; see above)
 12. **JBang**: Verifies both the Maven coordinate and catalog alias
-13. **Version Bumps**: Pushes the next patch snapshot to the release branch, and opens a pull request moving `develop` to the next snapshot (`develop` accepts changes only through pull requests)
+13. **Version Bumps**: Pushes the next patch snapshot to the release branch, and opens a pull request moving `main` to the next snapshot (`main` accepts changes only through pull requests)
 14. **Milestones**: Creates/closes milestone, associates merged PRs
-15. **Follow-up**: Opens the documentation pull request against `develop` and the pin pull request against `btraceio/agent-plugins`, rebuilds the project site on `gh-pages`, and (not for release candidates) creates the Announcements discussion; see [After the release is published](#after-the-release-is-published)
+15. **Follow-up**: Opens the documentation pull request against `main` and the pin pull request against `btraceio/agent-plugins`, rebuilds the project site on `gh-pages`, and (not for release candidates) creates the Announcements discussion; see [After the release is published](#after-the-release-is-published)
 
 The final tag and GitHub release depend on the release-smoke job. Failures upload the individual
 target, client, compiler, migration, and doctor logs so packaging and readiness failures can be
@@ -141,9 +141,9 @@ This checkpoint allows you to verify the release before it becomes irreversible.
 
 ### Branch Strategy
 
-BTrace uses trunk-based development with `develop` as the main branch:
+BTrace uses trunk-based development with `main` as the trunk:
 
-- **develop**: Main trunk - all development and releases start here
+- **main**: The trunk (called `develop` before 3.0.0) - all development and releases start here; `master` was retired and kept as `archive/master-2.x`
 - **release/X.Y._**: Long-lived branches for patch releases, for example `release/3.0._` (created automatically during major/minor releases)
 - **Tags**: `vX.Y.Z` format (e.g., `v2.3.0`) - the latest release is always identifiable via tags
 
@@ -174,7 +174,7 @@ of them can be re-run without doing its work twice.
 
 | Job | Runs for | What it does | Token |
 |-----|----------|--------------|-------|
-| `update-docs-version` | releases and candidates | Runs `check_doc_versions.py --fix <version> --if-newer` on `develop` and opens a pull request `docs: document <version> as the current release` from `release-automation/docs-v<version>` | `RELEASE_AUTOMATION_PAT`, else `GITHUB_TOKEN` |
+| `update-docs-version` | releases and candidates | Runs `check_doc_versions.py --fix <version> --if-newer` on `main` and opens a pull request `docs: document <version> as the current release` from `release-automation/docs-v<version>` | `RELEASE_AUTOMATION_PAT`, else `GITHUB_TOKEN` |
 | `update-agent-plugins` | releases and candidates | Rewrites every `//DEPS io.btrace:btrace:<old>` line in `btraceio/agent-plugins` and opens a pull request from `release-automation/btrace-<version>`; plugin versions are not touched | `RELEASE_AUTOMATION_PAT`; skipped with a notice without it |
 | `update-site` | releases and candidates | On `gh-pages`: `node tools/set-release.mjs <version>`, `npm ci`, `npm run build`, then commits `site/release.json` and the generated files | `RELEASE_AUTOMATION_PAT`, else `GITHUB_TOKEN` |
 | `announce-discussion` | releases only | Creates a discussion in the Announcements category from the release notes, linked from the release | `GITHUB_TOKEN` (`discussions: write`) |
@@ -184,20 +184,20 @@ documentation and the site print image tags.
 
 ### Documented version
 
-`develop`'s documentation names the newest published build, candidates included, so every release
+`main`'s documentation names the newest published build, candidates included, so every release
 and candidate proposes the rewrite. `--if-newer` compares the release with the `BTRACE_VERSION`
 that `README.md` declares (`3.0.0-RC1` < `3.0.0-RC2` < `3.0.0` < `3.0.1-RC1`) and rewrites nothing
 unless the release is newer: a patch release moves the documentation forward (`3.0.0` to `3.0.1`),
-and a patch release of an older line (`3.0.2` while `develop` documents `3.1.0`) leaves it alone.
+and a patch release of an older line (`3.0.2` while `main` documents `3.1.0`) leaves it alone.
 The release branch's own documentation is not rewritten.
 
-The rewrite is a pull request, not a push: the "Merging" ruleset on `develop` accepts changes
+The rewrite is a pull request, not a push: the "Merging" ruleset on `main` accepts changes
 only through pull requests with the `build`, `tests-passed` and `pr-metadata` checks, and
 `github-actions[bot]` is not a bypass actor. Merge the pull request once its checks pass.
 
 The same applies to the snapshot bump: `update-develop` (major and minor releases) opens
 `build: bump develop to <next_snapshot> after v<version>` from `release-automation/develop-v<version>`
-instead of pushing to `develop`. Merge it before starting work that depends on the new version.
+instead of pushing to `main`. Merge it before starting work that depends on the new version.
 `update-release-branch` still pushes, because the "Release Branches" ruleset only forbids deletion
 and force-pushes.
 
@@ -364,7 +364,7 @@ jbang btrace@btraceio <PID> script.java
 Release checklist for JBang:
 - The release workflow updates `btraceio/jbang-catalog` automatically when `JBANG_CATALOG_PAT` is configured:
   `btrace.java` (the `btrace` alias) moves to the release; on a major or minor release
-  `btrace-latest.java` (the `btrace-latest` alias) moves to the next develop snapshot, with the
+  `btrace-latest.java` (the `btrace-latest` alias) moves to the next snapshot on main, with the
   `//REPOS` line that lists Maven Central and the Central snapshot repository (a `//REPOS` line
   replaces JBang's default repository). A patch release leaves `btrace-latest` alone, and a release
   candidate leaves the catalog unchanged.

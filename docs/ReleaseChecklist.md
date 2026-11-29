@@ -28,7 +28,7 @@ shell-escaped command, exit code, filtered result lines, and complete command ou
 | Plugin Portal validation | `./gradlew -p btrace-gradle-plugin -PbtraceVersion=<release> publishPlugins --validate-only` | Both plugin IDs and marker publications validate at the exact release version |
 | Maven fat-agent removal | `test ! -e btrace-maven-plugin/build.gradle` | The unpublished module remains absent |
 | Formatting | `./gradlew spotlessCheck` | Pass |
-| Documented version | After the release: the workflow's `update-docs-version` job runs `python3 scripts/guardrails/check_doc_versions.py --fix <release> --if-newer .` on `develop` and opens a pull request | The pull request's checks pass and it is merged; a reference `--fix` cannot rewrite (a retired archive name, a floating image) fails the job and is named in its log |
+| Documented version | After the release: the workflow's `update-docs-version` job runs `python3 scripts/guardrails/check_doc_versions.py --fix <release> --if-newer .` on `main` and opens a pull request | The pull request's checks pass and it is merged; a reference `--fix` cannot rewrite (a retired archive name, a floating image) fails the job and is named in its log |
 | Clean masked JAR | `./gradlew clean :btrace-dist:btraceJar` | Pass; `libs/btrace.jar` exists |
 | Full distribution | `./gradlew :btrace-dist:build` | ZIP, TGZ, SDKMAN, DEB, and RPM tasks pass |
 | Integration matrix | `./gradlew -Pintegration :integration-tests:test` | Pass after the distribution build on every target JDK |

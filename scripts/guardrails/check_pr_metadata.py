@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a pull request's title and description (gate G5).
 
-PRs are squash-merged, so the title becomes the commit subject on develop. Fails when:
+PRs are squash-merged, so the title becomes the commit subject on main. Fails when:
   - the title is not a Conventional Commit subject, `type(scope)!: summary`, with a type the
     history uses (TYPES below);
   - a human-authored PR's description has no verification content: a Testing / Tests / Test plan /

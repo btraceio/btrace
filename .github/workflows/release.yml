@@ -11,7 +11,7 @@
 # 7. Updates SDKMan
 # 8. Updates version numbers for next development cycle
 # 9. Manages milestones
-# 10. Follows the published release up: a pull request that points develop's documentation at it,
+# 10. Follows the published release up: a pull request that points main's documentation at it,
 #     a pull request to btraceio/agent-plugins for its //DEPS pins, the project site on gh-pages,
 #     and (not for candidates) an Announcements discussion
 #
@@ -841,9 +841,9 @@ jobs:
           # btrace (the release alias) follows the release
           sed -i.bak -E "s|//DEPS io.btrace:btrace(-client)?:.*|//DEPS io.btrace:btrace:${VERSION}|g" btrace.java
 
-          # btrace-latest (the snapshot alias) follows develop: a major or minor release moves it to
-          # the next develop snapshot. A patch release leaves it alone; its next_snapshot is the
-          # release branch's, older than develop's. Snapshots resolve only from the snapshot
+          # btrace-latest (the snapshot alias) follows main: a major or minor release moves it to
+          # the next snapshot on main. A patch release leaves it alone; its next_snapshot is the
+          # release branch's, older than main's. Snapshots resolve only from the snapshot
           # repository, and any //REPOS line replaces JBang's default Maven Central, so the alias
           # must list both.
           if [[ "${{ inputs.release_type }}" == "major" || "${{ inputs.release_type }}" == "minor" ]]; then
@@ -1403,7 +1403,7 @@ jobs:
           ./gradlew :btrace-dist:sdkMajorRelease --no-daemon
 
   # ============================================================
-  # Job 9: Update develop branch (major/minor only)
+  # Job 9: Update main (major/minor only)
   # ============================================================
   update-develop:
     name: Update Develop Branch
@@ -1419,7 +1419,7 @@ jobs:
           # never report; the PAT makes it an ordinary pull request.
           token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
 
-      - name: Update version in develop
+      - name: Update version on the trunk
         run: |
           NEXT_VERSION="${{ inputs.next_snapshot }}"
           # `version = '...'` lives in build.gradle since c354f12b; 2.2.x release branches keep
@@ -1428,7 +1428,7 @@ jobs:
           grep -qE "^[[:space:]]*version = '" build.gradle || VERSION_FILE=common.gradle
           sed -i -E "s/^([[:space:]]*(project\.)?version = )'[^']*'/\1'${NEXT_VERSION}'/" "${VERSION_FILE}"
           echo "VERSION_FILE=${VERSION_FILE}" >> "$GITHUB_ENV"
-          echo "Updated develop to ${NEXT_VERSION} in ${VERSION_FILE}"
+          echo "Updated main to ${NEXT_VERSION} in ${VERSION_FILE}"
           grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
 
       - name: Open the pull request
@@ -1437,7 +1437,7 @@ jobs:
           NEXT_VERSION: ${{ inputs.next_snapshot }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # develop takes changes through pull requests only (ruleset "Merging": pull request,
+          # main takes changes through pull requests only (ruleset "Merging": pull request,
           # required checks, merge queue; only repository admins bypass it), so a push with the
           # workflow token is rejected. The bump is proposed instead.
           {
@@ -1588,7 +1588,7 @@ jobs:
           done
 
   # ============================================================
-  # Job 11b: Point develop's documentation at the published release
+  # Job 11b: Point main's documentation at the published release
   # ============================================================
   update-docs-version:
     name: Update Documented Version
@@ -1608,7 +1608,7 @@ jobs:
 
       - name: Rewrite the documented version
         run: |
-          # --if-newer: a patch release of an older line (3.0.2 while develop documents 3.1.0)
+          # --if-newer: a patch release of an older line (3.0.2 while main documents 3.1.0)
           # must not move the documentation backwards, and a re-run rewrites nothing.
           python3 -I scripts/guardrails/check_doc_versions.py \
             --fix "${RELEASE_VERSION}" --if-newer . | tee "${RUNNER_TEMP}/doc-versions.log"
@@ -1619,7 +1619,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # develop takes changes through pull requests only (ruleset "Merging"), so the rewrite
+          # main takes changes through pull requests only (ruleset "Merging"), so the rewrite
           # is proposed, not pushed.
           {
             echo "## What does this change do?"
