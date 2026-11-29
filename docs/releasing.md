@@ -67,6 +67,12 @@ A candidate stays out of every channel that tracks the latest release:
 | Gradle Plugin Portal | published | not published |
 | JBang catalog, SDKMAN | updated | unchanged |
 | Release branch, version bumps, milestone | created, bumped, closed | none |
+| Announcements discussion | created | none |
+| Documentation on `develop`, `btraceio/agent-plugins`, project site | follow the release | follow the candidate |
+
+The last row is not a "latest release" channel: a candidate is a published release, and the
+documentation, the agent plugins and the site name the newest published build (see
+[After the release is published](#after-the-release-is-published)).
 
 The version commit is tagged `vX.Y.Z-RCn` on a detached commit; no branch is created or pushed.
 Maven Central artifacts are permanent, so a broken candidate is superseded by the next one
@@ -89,7 +95,7 @@ the final `vX.Y.Z` tag, which carries the commit with it. (Earlier runs pushed a
 
 The release workflow performs these steps:
 
-1. **Validation**: Verifies inputs, checks tag doesn't exist
+1. **Validation**: Verifies inputs, checks tag doesn't exist, and fails before the build if a [secret the release needs](#secrets) is not set
 2. **Build & Test**: Runs full build and unit tests
 3. **Integration Tests**: Tests on JDK 8, 11, 17, 21, 25, 27, and the configured OpenJDK EA build
 4. **Prepare Release**: Creates/updates release branch, updates version, creates tag
@@ -106,6 +112,7 @@ The release workflow performs these steps:
 12. **JBang**: Verifies both the Maven coordinate and catalog alias
 13. **Version Bumps**: Updates develop and release branch to next snapshots
 14. **Milestones**: Creates/closes milestone, associates merged PRs
+15. **Follow-up**: Opens the documentation pull request against `develop` and the pin pull request against `btraceio/agent-plugins`, rebuilds the project site on `gh-pages`, and (not for release candidates) creates the Announcements discussion; see [After the release is published](#after-the-release-is-published)
 
 The final tag and GitHub release depend on the release-smoke job. Failures upload the individual
 target, client, compiler, migration, and doctor logs so packaging and readiness failures can be
@@ -158,6 +165,121 @@ To run the live portion locally after building from a clean checkout:
 ```
 
 The smoke task requires JDK 11+, Bash, Python 3, and a local JVM that permits Attach API access.
+
+## After the release is published
+
+Four jobs run once the GitHub release exists. None of them gates the release: a failure shows in
+the run summary and is repaired by re-running the job or by doing its step by hand, and every one
+of them can be re-run without doing its work twice.
+
+| Job | Runs for | What it does | Token |
+|-----|----------|--------------|-------|
+| `update-docs-version` | releases and candidates | Runs `check_doc_versions.py --fix <version> --if-newer` on `develop` and opens a pull request `docs: document <version> as the current release` from `release-automation/docs-v<version>` | `RELEASE_AUTOMATION_PAT`, else `GITHUB_TOKEN` |
+| `update-agent-plugins` | releases and candidates | Rewrites every `//DEPS io.btrace:btrace:<old>` line in `btraceio/agent-plugins` and opens a pull request from `release-automation/btrace-<version>`; plugin versions are not touched | `RELEASE_AUTOMATION_PAT`; skipped with a notice without it |
+| `update-site` | releases and candidates | On `gh-pages`: `node tools/set-release.mjs <version>`, `npm ci`, `npm run build`, then commits `site/release.json` and the generated files | `RELEASE_AUTOMATION_PAT`, else `GITHUB_TOKEN` |
+| `announce-discussion` | releases only | Creates a discussion in the Announcements category from the release notes, linked from the release | `GITHUB_TOKEN` (`discussions: write`) |
+
+`update-docs-version` and `update-site` also wait for the container images, because the
+documentation and the site print image tags.
+
+### Documented version
+
+`develop`'s documentation names the newest published build, candidates included, so every release
+and candidate proposes the rewrite. `--if-newer` compares the release with the `BTRACE_VERSION`
+that `README.md` declares (`3.0.0-RC1` < `3.0.0-RC2` < `3.0.0` < `3.0.1-RC1`) and rewrites nothing
+unless the release is newer: a patch release moves the documentation forward (`3.0.0` to `3.0.1`),
+and a patch release of an older line (`3.0.2` while `develop` documents `3.1.0`) leaves it alone.
+The release branch's own documentation is not rewritten.
+
+The rewrite is a pull request, not a push: the "Merging" ruleset on `develop` accepts changes
+only through pull requests with the `build`, `tests-passed` and `pr-metadata` checks, and
+`github-actions[bot]` is not a bypass actor. Merge the pull request once its checks pass.
+
+`--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
+URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
+release, remove the "3.0 is in release candidate" note and similar wording in `README.md` in the
+same pull request.
+
+#### The `ga-only` marker
+
+A line with `doc-version: <reason>` is exempt from the check and from `--fix`. One form is
+understood by `--fix`:
+
+```markdown
+`maven('io.btrace:btrace-metrics:X.Y.Z:extension@zip')` <!-- doc-version: ga-only the Gradle plugins publish with a final release -->
+```
+
+`doc-version: ga-only` marks a reference to something only a final release publishes (today: the
+Gradle plugin workflows), which therefore names `X.Y.Z` while the rest of the documentation names
+`X.Y.Z-RCn`. For a candidate `--fix` leaves the line alone. For a final release it rewrites the
+line to that release and removes the marker, so the line is checked like any other from then on.
+The marker must be an HTML comment or a trailing `//` or `#` comment; `--fix` fails on any other
+spelling instead of leaving half a comment behind. A line that only talks about the marker, with
+no pinned reference on it (like the example above, which says `X.Y.Z`), is left alone.
+
+Because the marker is removed at the final release, it has to be put back before the next
+candidate: when `X.Y+1.0-RC1` is published, `--fix` would otherwise move the Gradle-plugin lines
+to a candidate the Plugin Portal does not have. Re-add `doc-version: ga-only` to those lines
+before running `./scripts/release.sh rc` for a new version.
+
+### agent-plugins
+
+The pull request changes only the `//DEPS io.btrace:btrace:` lines of the JBang-launched MCP
+servers (other `io.btrace:` pins, such as `jfr-mcp`, have their own releases). It never pushes to
+`main` and never changes a plugin or marketplace version; add a `CHANGELOG.md` entry in the pull
+request if the change should be listed.
+
+### Project site
+
+`update-site` commits to `gh-pages` directly. The branch has no rules, and the commit is the
+site build's output for one changed input, `site/release.json`; `docs/Website.md` on `gh-pages`
+describes what the page derives from it. `tools/set-release.mjs` does not write a version that is
+not newer than the one the site shows.
+
+GitHub Pages [does not build](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+for a commit pushed with `GITHUB_TOKEN` when it publishes from a branch, which is how this site
+is published. With `RELEASE_AUTOMATION_PAT` set the push publishes the site; without it the
+commit lands, the job warns, and the site changes with the next push a person makes.
+
+### Announcement
+
+The job asks GitHub to create the release's linked discussion (`discussion_category_name` on the
+release, through the REST API), so the post's body is the release notes and the release page shows
+its comments. It needs GitHub Discussions enabled with an **Announcements** category. Neither the
+REST API nor the GraphQL API has an operation that pins a discussion: pin it by hand.
+
+### What stays manual
+
+- The blog post and the launch posts (Mastodon, Reddit, Hacker News and the like).
+- The "changes since RC" section of `.github/release-notes/vX.Y.Z.md`, written before the release
+  is triggered.
+- Pinning the announcement discussion.
+- Merging the two pull requests, and the prose around the version in `README.md`.
+- Re-adding `doc-version: ga-only` markers before the first candidate of the next release.
+
+### Secrets
+
+The `validate` job stops a release that is not a dry run when a secret it will need is not set,
+before anything is built or published:
+
+| Secret | Needed for | Checked for |
+|--------|------------|-------------|
+| `SONATYPE_USERNAME`, `SONATYPE_PASSWORD`, `GPG_SIGNING_KEY`, `GPG_SIGNING_PWD` | Maven Central | releases and candidates |
+| `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET` | Gradle Plugin Portal | releases |
+| `JBANG_CATALOG_PAT` | push to `btraceio/jbang-catalog` | releases |
+| `SDKMAN_KEY`, `SDKMAN_TOKEN` | SDKMAN announcement | releases |
+| `RELEASE_AUTOMATION_PAT` | the follow-up jobs above | releases; a candidate only warns |
+
+`RELEASE_AUTOMATION_PAT` is a fine-grained personal access token owned by a maintainer, with
+resource owner `btraceio` and:
+
+| Repository | Permissions | Why |
+|------------|-------------|-----|
+| `btraceio/agent-plugins` | Contents: read and write; Pull requests: read and write | push the `release-automation/*` branch and open the pull request; `GITHUB_TOKEN` has no access to another repository |
+| `btraceio/btrace` | Contents: read and write; Pull requests: read and write | push to `gh-pages` so that Pages builds, and open the documentation pull request so that its checks run (a pull request opened with `GITHUB_TOKEN` starts no workflow) |
+
+`GITHUB_TOKEN` can push to `gh-pages` (no rule covers the branch), so the `btraceio/btrace` grant
+is not about access: it is what makes the push publish and the pull request testable.
 
 ## Maven Central
 

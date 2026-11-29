@@ -11,12 +11,16 @@
 # 7. Updates SDKMan
 # 8. Updates version numbers for next development cycle
 # 9. Manages milestones
+# 10. Follows the published release up: a pull request that points develop's documentation at it,
+#     a pull request to btraceio/agent-plugins for its //DEPS pins, the project site on gh-pages,
+#     and (not for candidates) an Announcements discussion
 #
 # Release candidates (release_type 'rc', version X.Y.Z-RCn) run the same build, test, Maven
 # Central, distribution and smoke stages and are published as a GitHub pre-release, so the
 # artifacts can be tried under their final coordinates' shape before X.Y.Z. They are kept out of
 # every channel that tracks "the latest release": no Gradle Plugin Portal, JBang catalog, SDKMAN
-# or `latest` container tags, no release branch, version bumps or milestones.
+# or `latest` container tags, no release branch, version bumps, milestones or announcement. A
+# candidate is still a published release, so the documentation, agent-plugins and the site follow it.
 #
 # IMPORTANT: Maven artifacts are STAGED, not released automatically.
 # After staging, go to https://central.sonatype.com/publishing/deployments
@@ -126,6 +130,49 @@ jobs:
           fi
 
           echo "All inputs validated successfully"
+
+      # Fails before the 40-minute build, not after Maven Central has the artifacts: a secret that
+      # is unset reads as an empty string, and the job that needs it then fails late (Plugin
+      # Portal, SDKMAN) or skips with a notice nobody reads (JBang catalog). Secrets cannot be
+      # used in an `if:`, so they are passed through the environment and tested here.
+      - name: Check the secrets this release needs
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+          GPG_SIGNING_PWD: ${{ secrets.GPG_SIGNING_PWD }}
+          JBANG_CATALOG_PAT: ${{ secrets.JBANG_CATALOG_PAT }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+          SDKMAN_KEY: ${{ secrets.SDKMAN_KEY }}
+          SDKMAN_TOKEN: ${{ secrets.SDKMAN_TOKEN }}
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
+        run: |
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            echo "Dry run: nothing is published, so no secret is required"
+            exit 0
+          fi
+          # Every published release stages to Maven Central
+          required=(SONATYPE_USERNAME SONATYPE_PASSWORD GPG_SIGNING_KEY GPG_SIGNING_PWD)
+          if [[ "${IS_RC}" != "true" ]]; then
+            # The channels a release candidate stays out of, and the post-release pull requests
+            required+=(JBANG_CATALOG_PAT GRADLE_PUBLISH_KEY GRADLE_PUBLISH_SECRET SDKMAN_KEY SDKMAN_TOKEN RELEASE_AUTOMATION_PAT)
+          fi
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("${name}")
+            fi
+          done
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::Repository secret(s) not set or empty: ${missing[*]}. Set them under Settings > Secrets and variables > Actions (docs/releasing.md lists what each is for) and run the release again; nothing has been published."
+            exit 1
+          fi
+          if [[ "${IS_RC}" == "true" && -z "${RELEASE_AUTOMATION_PAT}" ]]; then
+            echo "::warning::RELEASE_AUTOMATION_PAT is not set: the agent-plugins pull request is skipped, and the documentation and site updates fall back to GITHUB_TOKEN (see docs/releasing.md)"
+          fi
+          echo "Required secrets are present: ${required[*]}"
 
       - name: Check if tag exists
         run: |
@@ -1524,11 +1571,233 @@ jobs:
           done
 
   # ============================================================
+  # Job 11b: Point develop's documentation at the published release
+  # ============================================================
+  update-docs-version:
+    name: Update Documented Version
+    # Only once the release can be installed the way the documentation says: the GitHub release
+    # (download URLs) and the container images (image tags) exist. Maven Central precedes both.
+    needs: [create-github-release, publish-container-images]
+    runs-on: ubuntu-latest
+    if: ${{ inputs.dry_run != true }}
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: develop
+          # A pull request opened with GITHUB_TOKEN starts no workflow, so its required checks
+          # never report; the PAT makes it an ordinary pull request.
+          token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+
+      - name: Rewrite the documented version
+        run: |
+          # --if-newer: a patch release of an older line (3.0.2 while develop documents 3.1.0)
+          # must not move the documentation backwards, and a re-run rewrites nothing.
+          python3 -I scripts/guardrails/check_doc_versions.py \
+            --fix "${RELEASE_VERSION}" --if-newer . | tee "${RUNNER_TEMP}/doc-versions.log"
+          git diff --stat
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # develop takes changes through pull requests only (ruleset "Merging"), so the rewrite
+          # is proposed, not pushed.
+          {
+            echo "## What does this change do?"
+            echo
+            echo "BTrace ${RELEASE_VERSION} is published ([release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}), [workflow run](${RUN_URL})). This points \`BTRACE_VERSION\` in README.md and every pinned image tag, Maven coordinate, download URL and archive name in the documentation at it."
+            echo
+            echo "Not rewritten, review by hand: prose that describes the release status (for example a \"release candidate\" note in README.md)."
+            echo
+            echo "## Testing"
+            echo
+            echo "\`python3 -I scripts/guardrails/check_doc_versions.py --fix ${RELEASE_VERSION} --if-newer .\` in the release workflow rewrote these references and its check passed:"
+            echo
+            echo '```text'
+            cat "${RUNNER_TEMP}/doc-versions.log"
+            echo '```'
+          } > "${RUNNER_TEMP}/pr-body.md"
+          scripts/release-pr.sh "${GITHUB_REPOSITORY}" develop \
+            "release-automation/docs-${RELEASE_TAG}" \
+            "docs: document ${RELEASE_VERSION} as the current release" \
+            "${RUNNER_TEMP}/pr-body.md"
+
+  # ============================================================
+  # Job 11c: Propose the release to btraceio/agent-plugins
+  # ============================================================
+  update-agent-plugins:
+    name: Update agent-plugins
+    # The plugins' MCP servers are JBang scripts pinned with //DEPS io.btrace:btrace:<version>.
+    # Candidates are proposed too: the plugins are how a candidate gets exercised.
+    needs: create-github-release
+    runs-on: ubuntu-latest
+    if: ${{ inputs.dry_run != true }}
+    steps:
+      - name: Check for the automation token
+        id: token
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
+        run: |
+          if [[ -z "${RELEASE_AUTOMATION_PAT}" ]]; then
+            echo "::notice::RELEASE_AUTOMATION_PAT is not set; btraceio/agent-plugins is unchanged. Update its //DEPS io.btrace:btrace pins to ${RELEASE_VERSION} by hand."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout the release scripts
+        if: ${{ steps.token.outputs.available == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: btrace
+
+      - name: Checkout agent-plugins
+        if: ${{ steps.token.outputs.available == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: btraceio/agent-plugins
+          token: ${{ secrets.RELEASE_AUTOMATION_PAT }}
+          path: agent-plugins
+
+      - name: Rewrite the //DEPS pins
+        if: ${{ steps.token.outputs.available == 'true' }}
+        working-directory: agent-plugins
+        run: |
+          # Only the BTrace artifact: io.btrace:jfr-mcp and the other pins have their own releases
+          mapfile -t files < <(git grep -lE '^//DEPS io\.btrace:btrace:' -- '*.java' || true)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::warning::No '//DEPS io.btrace:btrace:' line found in btraceio/agent-plugins; nothing to update"
+            exit 0
+          fi
+          sed -i -E "s|^(//DEPS io\.btrace:btrace:)[^[:space:]]+|\1${RELEASE_VERSION}|" "${files[@]}"
+          git grep -nE '^//DEPS io\.btrace:btrace:' -- '*.java'
+          git diff --stat
+
+      - name: Open the pull request
+        if: ${{ steps.token.outputs.available == 'true' }}
+        working-directory: agent-plugins
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_AUTOMATION_PAT }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # Always a pull request: agent-plugins' main is never pushed to from here. Plugin
+          # versions are left alone; they change only when agent-plugins itself is released.
+          {
+            echo "BTrace ${RELEASE_VERSION} is published ([release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}), [workflow run](${RUN_URL})). This moves every \`//DEPS io.btrace:btrace:\` pin to it, so the MCP servers JBang starts run that build."
+            echo
+            echo "No plugin or marketplace version is changed (CONTRIBUTING.md). Add a CHANGELOG.md entry under Unreleased before merging if the change should be listed."
+            echo
+            echo "## Testing"
+            echo
+            echo "None beyond this pull request's own checks: the release workflow rewrote the lines below and ran nothing else."
+            echo
+            echo '```text'
+            git grep -nE '^//DEPS io\.btrace:btrace:' -- '*.java'
+            echo '```'
+          } > "${RUNNER_TEMP}/pr-body.md"
+          ../btrace/scripts/release-pr.sh btraceio/agent-plugins main \
+            "release-automation/btrace-${RELEASE_VERSION}" \
+            "chore(deps): run BTrace ${RELEASE_VERSION} in the MCP servers" \
+            "${RUNNER_TEMP}/pr-body.md"
+
+  # ============================================================
+  # Job 11d: Show the release on the project site (gh-pages)
+  # ============================================================
+  update-site:
+    name: Update Project Site
+    # The site prints install commands for Maven Central, the GitHub release and ghcr.io, so it
+    # waits for all three. It commits to gh-pages directly: the branch has no rules, the commit is
+    # the build's output for one changed input (site/release.json), and a pull request there
+    # would only delay the site behind the release.
+    needs: [create-github-release, publish-container-images]
+    runs-on: ubuntu-latest
+    if: ${{ inputs.dry_run != true }}
+    steps:
+      - name: Checkout gh-pages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: gh-pages
+          # GitHub Pages does not build for a push made with GITHUB_TOKEN when it publishes from a
+          # branch, so the PAT is preferred; without it the commit lands but the site waits for
+          # the next push by a person.
+          token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+
+      - name: Set the release and rebuild
+        run: |
+          if [[ ! -f tools/set-release.mjs ]]; then
+            echo "::error::gh-pages has no tools/set-release.mjs; the site does not read its version from site/release.json yet. Update the site by hand (docs/Website.md on gh-pages)."
+            exit 1
+          fi
+          node --version
+          # Writes site/release.json unless it already names this or a newer release
+          node tools/set-release.mjs "${RELEASE_VERSION}"
+          npm ci
+          npm run build
+          git status --short
+
+      - name: Commit and push
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/release.json index.html assets/render.js assets/landing-page.js assets/hover.css
+          if git diff --cached --quiet; then
+            echo "::notice::The site already shows ${RELEASE_VERSION} or a newer release; nothing to commit"
+            exit 0
+          fi
+          git commit -m "Show ${RELEASE_VERSION} on the project site"
+          git push origin HEAD:gh-pages
+          if [[ -z "${RELEASE_AUTOMATION_PAT}" ]]; then
+            echo "::warning::Pushed with GITHUB_TOKEN: GitHub Pages does not rebuild for such a push. Set RELEASE_AUTOMATION_PAT, or push any commit to gh-pages to publish."
+          fi
+
+  # ============================================================
+  # Job 11e: Announce the release in GitHub Discussions
+  # ============================================================
+  announce-discussion:
+    name: Announce in Discussions
+    needs: create-github-release
+    runs-on: ubuntu-latest
+    # A candidate is announced by its pre-release, not in Announcements
+    if: ${{ inputs.dry_run != true && inputs.release_type != 'rc' }}
+    permissions:
+      contents: write
+      discussions: write
+    steps:
+      - name: Create the announcement from the release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # REST, not GraphQL: updating a release with discussion_category_name makes GitHub
+          # create a discussion in that category whose body is the release notes, linked from the
+          # release. GitHub ignores the parameter once a discussion is linked, and this step
+          # checks first, so a re-run posts nothing twice.
+          release=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}")
+          id=$(jq -r '.id' <<<"${release}")
+          url=$(jq -r '.discussion_url // empty' <<<"${release}")
+          if [[ -n "${url}" ]]; then
+            echo "::notice::${RELEASE_TAG} is already announced: ${url}"
+            exit 0
+          fi
+          url=$(gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${id}" \
+            -f discussion_category_name=Announcements --jq '.discussion_url // empty')
+          if [[ -z "${url}" ]]; then
+            echo "::error::GitHub created no discussion for ${RELEASE_TAG}. Check that Discussions is enabled and has an Announcements category, then post it by hand."
+            exit 1
+          fi
+          # Neither the REST nor the GraphQL API can pin a discussion
+          echo "::notice::Announced ${RELEASE_TAG}: ${url} (pin it by hand; the API cannot)"
+          echo "- Announcement: ${url} (pin it by hand; the API cannot)" >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
   # Job 12: Release summary
   # ============================================================
   summary:
     name: Release Summary
-    needs: [validate, build-and-test, integration-tests, prepare-release, stage-maven, wait-for-maven, publish-gradle-plugins, update-jbang-catalog, build-distributions, release-smoke, finalize-tag, create-github-release, publish-container-images, update-sdkman, update-milestones]
+    needs: [validate, build-and-test, integration-tests, prepare-release, stage-maven, wait-for-maven, publish-gradle-plugins, update-jbang-catalog, build-distributions, release-smoke, finalize-tag, create-github-release, publish-container-images, update-sdkman, update-milestones, update-docs-version, update-agent-plugins, update-site, announce-discussion]
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -1591,6 +1860,12 @@ jobs:
           echo "| JBang Catalog | ${{ needs.update-jbang-catalog.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Container images (ghcr.io) | ${{ needs.publish-container-images.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Milestones | ${{ needs.update-milestones.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "| Documented version (pull request to develop) | ${{ needs.update-docs-version.result || 'skipped' }} |"
+            echo "| agent-plugins (pull request) | ${{ needs.update-agent-plugins.result || 'skipped' }} |"
+            echo "| Project site (gh-pages) | ${{ needs.update-site.result || 'skipped' }} |"
+            echo "| Announcement (Discussions) | ${{ needs.announce-discussion.result || 'skipped' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================================
   # Job 13: Cleanup

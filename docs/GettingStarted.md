@@ -900,7 +900,7 @@ For custom extension combinations, use the Gradle plugin:
 Built-in extensions are supplied as packages in the BTrace distribution's `extensions/` directory
 and published as `io.btrace:<extension-id>:<version>`. Use `file(...)` for a package,
 `project(...)` for an in-tree/custom extension, or `maven(...)` with the package named explicitly
-(`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`; the plain coordinate resolves the API JAR). <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
+(`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`; the plain coordinate resolves the API JAR). <!-- doc-version: ga-only the Gradle plugins publish with a final release, not with a candidate -->
 
 ```groovy
 plugins {
