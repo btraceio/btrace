@@ -45,7 +45,7 @@ btrace-metrics-3.0.0-extension.zip
 > and the shaded implementation jar together under classifier `extension`. Use that package with
 > the fat-agent plugin's `file()` source. The bundled extensions are also published as
 > `io.btrace:<id>:3.0.0`; with `maven()` give the package classifier
-> (`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`), since the plain coordinate resolves
+> (`maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`), since the plain coordinate resolves <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
 > only the API jar.
 
 Copy it into a scratch directory. Renaming it to `btrace-metrics.zip` is purely for readability —
@@ -101,7 +101,7 @@ properties fail during Gradle configuration instead of being accepted as no-ops.
 ```
 
 **You should see**, among the standard Gradle task lines, these two lifecycle messages (the engine
-path is wherever Gradle cached the `io.btrace:btrace:3.0.0` artifact):
+path is wherever Gradle cached the `io.btrace:btrace:3.0.0` artifact): <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
 
 ```
 > Task :stageBTraceEngine
@@ -185,7 +185,7 @@ BTrace-Embedded-Extensions: btrace-contracts,btrace-gpu-bridge,btrace-llm-trace,
 continuation lines at 72 characters.) `Boot-Class-Path` and `BTrace-Embedded-Extensions` are the two attributes `fatAgentJar` sets
 itself; everything else (you'll also see `Main-Class`, `BTrace-Version`, and `BTrace-Client-Main`)
 is copied verbatim from the engine jar's manifest by `seedManifestFromEngine()`. The embedded list
-is *merged*, not replaced: the public `io.btrace:btrace:3.0.0` artifact is itself a fat agent —
+is *merged*, not replaced: the public `io.btrace:btrace:3.0.0` artifact is itself a fat agent — <!-- doc-version: the Gradle plugins publish with 3.0.0 GA, not with the RC -->
 `btrace-dist/build.gradle` publishes `fatAgentJar` under that coordinate — and already embeds
 BTrace's eight default extensions, `btrace-metrics` included. Your `file()` source is deduplicated
 by id against that list; it's the mechanism for adding an extension the engine *doesn't* carry

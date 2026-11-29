@@ -31,9 +31,9 @@ BTrace publishes three image variants, each for a different job
 
 | Variant | Base image (from the Dockerfile) | Ships | Best for |
 |---|---|---|---|
-| `ghcr.io/btraceio/btrace:3.0.0` | `bellsoft/liberica-openjdk-debian:21.0.13.0.3-cds` | Full toolchain, shell, samples | Development, interactive debugging |
-| `ghcr.io/btraceio/btrace:3.0.0-alpine` | `alpine:3.24` + `openjdk21-jdk` | Full toolchain, smaller OS | Kubernetes sidecars, resource-constrained environments |
-| `ghcr.io/btraceio/btrace:3.0.0-distroless` | `gcr.io/distroless/java21-debian12` | Runtime JARs only — **no shell, no scripts** | Production apps using `-javaagent` |
+| `ghcr.io/btraceio/btrace:3.0.0-RC1` | `bellsoft/liberica-openjdk-debian:21.0.13.0.3-cds` | Full toolchain, shell, samples | Development, interactive debugging |
+| `ghcr.io/btraceio/btrace:3.0.0-RC1-alpine` | `alpine:3.24` + `openjdk21-jdk` | Full toolchain, smaller OS | Kubernetes sidecars, resource-constrained environments |
+| `ghcr.io/btraceio/btrace:3.0.0-RC1-distroless` | `gcr.io/distroless/java21-debian12` | Runtime JARs only — **no shell, no scripts** | Production apps using `-javaagent` |
 
 > **What just happened?** Those base images come straight from
 > [`docker/Dockerfile`](../../docker/Dockerfile), [`docker/Dockerfile.alpine`](../../docker/Dockerfile.alpine),
@@ -54,7 +54,7 @@ series' demo app
 ([full Dockerfile: demo/Dockerfile.k8s-sidecar-demo](demo/Dockerfile.k8s-sidecar-demo)):
 
 ```dockerfile
-FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
 FROM bellsoft/liberica-openjdk-debian:21.0.13.0.3-cds
 
 WORKDIR /app
@@ -146,7 +146,7 @@ spec:
       imagePullPolicy: IfNotPresent
 
     - name: btrace-sidecar
-      image: ghcr.io/btraceio/btrace:3.0.0-alpine
+      image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
       command: ["/bin/sh", "-c", "while true; do sleep 30; done"]
       securityContext:
         capabilities:
@@ -229,14 +229,14 @@ your probe either, so compile it first and put it in the build context, here wit
 
 ```sh
 mkdir -p scripts
-docker run --rm -v "$PWD":/work ghcr.io/btraceio/btrace:3.0.0 btracec -d scripts OrderTiming.java
+docker run --rm -v "$PWD":/work ghcr.io/btraceio/btrace:3.0.0-RC1 btracec -d scripts OrderTiming.java
 # -> scripts/OrderTiming.class
 ```
 
 ```dockerfile
 # ... an earlier "build" stage that produces /app/target/myapp.jar goes here ...
 
-FROM ghcr.io/btraceio/btrace:3.0.0-distroless AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC1-distroless AS btrace
 FROM gcr.io/distroless/java21-debian12
 WORKDIR /app
 
@@ -322,7 +322,7 @@ needs `allowExtensions=<id>` (or `allowPrivileged=true`) among the agent argumen
 
   ```sh
   docker run --rm --pid=container:demo-app --network=container:demo-app -v "$PWD":/scripts \
-    ghcr.io/btraceio/btrace:3.0.0 btrace 1 /scripts/OrderTiming.java
+    ghcr.io/btraceio/btrace:3.0.0-RC1 btrace 1 /scripts/OrderTiming.java
   ```
 
   With `--pid` alone the agent loads but the client stops with `BTrace server not available at port

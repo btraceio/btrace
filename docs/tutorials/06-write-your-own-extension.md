@@ -48,8 +48,8 @@ java {
 }
 
 dependencies {
-    apiCompileOnly 'io.btrace:btrace:3.0.0'
-    implCompileOnly 'io.btrace:btrace:3.0.0'
+    apiCompileOnly 'io.btrace:btrace:3.0.0'  // doc-version: io.btrace.extension plugin publishes with 3.0.0 GA
+    implCompileOnly 'io.btrace:btrace:3.0.0'  // doc-version: io.btrace.extension plugin publishes with 3.0.0 GA
 }
 
 btraceExtension {

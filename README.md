@@ -3,7 +3,7 @@
 **Safe, dynamic tracing for Java applications**
 
 [![CI](https://github.com/btraceio/btrace/workflows/BTrace%20CI%2FCD/badge.svg?branch=develop)](https://github.com/btraceio/btrace/actions)
-[![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver)](https://github.com/btraceio/btrace/releases/latest)
+[![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver&include_prereleases)](https://github.com/btraceio/btrace/releases)
 [![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=develop)](https://codecov.io/github/btraceio/btrace?branch=develop)
 
 BTrace dynamically instruments running Java applications to inject tracing code at runtime. No restarts. No recompilation. Built for use on production JVMs.
@@ -28,15 +28,15 @@ BTrace 3.0 runs on Java 8–27+. Running BTrace against a JVM older than Java 17
 ## Get Started in 30 Seconds
 
 ```sh
-# Install via JBang (easiest)
+# Install JBang (one time)
 curl -Ls https://sh.jbang.dev | bash -s - app setup
 
-# Add the BTrace JBang catalog (one time)
-jbang catalog add --name btraceio https://raw.githubusercontent.com/btraceio/jbang-catalog/main/jbang-catalog.json
-
-# Trace slow methods in your running app
-jbang btrace@btraceio -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
+# Trace slow methods in your running app (3.0.0-RC1, straight from Maven Central)
+jbang io.btrace:btrace:3.0.0-RC1 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
 ```
+
+> **3.0 is in release candidate.** The current build is `3.0.0-RC1`. `sdk install btrace` and the
+> `btrace@btraceio` JBang alias do not point at it, so the commands here pin the version.
 
 ---
 
@@ -73,17 +73,17 @@ The 30-second path above needs nothing else. Alternatives:
 
 ```sh
 # JBang by Maven coordinate (no catalog needed, version pinned)
-jbang io.btrace:btrace:3.0.0 <PID> script.java
-
-# SDKMan
-sdk install btrace
+jbang io.btrace:btrace:3.0.0-RC1 <PID> script.java
 
 # Manual download (assets are versioned: btrace-v<version>-bin.tar.gz)
-BTRACE_VERSION=3.0.0
+BTRACE_VERSION=3.0.0-RC1
 curl -LO https://github.com/btraceio/btrace/releases/download/v${BTRACE_VERSION}/btrace-v${BTRACE_VERSION}-bin.tar.gz
 
 # Docker: copy /opt/btrace from a version-pinned image into your own
-#   FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+#   FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
+
+# SDKMan (installs 2.2.6 until 3.0.0 is released)
+sdk install btrace
 ```
 
 With an installed distribution the commands are `btrace <PID> <script.java>` (attach), `btracec <script.java>` (compile) and `btracer <script.class> <java-args>` (launch with the agent; `<java-args>` is what you would pass to `java`, without the word `java`).

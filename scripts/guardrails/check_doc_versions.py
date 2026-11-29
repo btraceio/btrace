@@ -5,7 +5,8 @@ Install snippets are copied verbatim, so a stale one installs the wrong agent: d
 once downloaded `v2.2.2` while README.md documented 3.0.0, and both used archive names the release
 never produced. Three rules, each mirroring something the release workflow publishes:
 
-1. One release version. README.md declares it as `BTRACE_VERSION=<x.y.z>`; every pinned reference in
+1. One release version. README.md declares it as `BTRACE_VERSION=<x.y.z>` (or `<x.y.z>-RC<n>` while
+   a release candidate is the newest published build); every pinned reference in
    the documents below (image tag, Maven coordinate, release download URL, archive name) must name
    the same one. Bumping README.md at release time then lists every reference left behind.
 2. Archive names. Release archives are `btrace-v<version>-bin.tar.gz`, `btrace-v<version>-bin.zip`
@@ -27,7 +28,9 @@ import subprocess
 import sys
 
 DECLARATION_FILE = "README.md"
-DECLARATION_RE = re.compile(r"^\s*BTRACE_VERSION=(\d+\.\d+\.\d+)\s*$", re.M)
+# A release candidate (x.y.z-RCn) may be declared while it is the newest published release; a
+# snapshot may not, because nothing a reader can install carries that version.
+DECLARATION_RE = re.compile(r"^\s*BTRACE_VERSION=(\d+\.\d+\.\d+(?:-RC\d+)?)\s*$", re.M)
 
 # Historical or internal material that quotes old versions on purpose.
 EXCLUDED_PREFIXES = ("internal/", ".github/release-notes/", ".agents/", ".claude/", "btrace-qe/")
