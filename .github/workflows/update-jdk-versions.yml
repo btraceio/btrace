@@ -16,7 +16,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: develop
           token: ${{ secrets.PAT_WORKFLOW }}
 
       - name: Check for version updates
@@ -40,7 +39,8 @@ jobs:
         with:
           token: ${{ secrets.PAT_WORKFLOW }}
           branch: automation/update-jdk-versions
-          base: develop
+          # Scheduled runs start on the default branch; propose the update against it
+          base: ${{ github.ref_name }}
           title: 'chore: update JDK test versions'
           draft: true
           labels: automation

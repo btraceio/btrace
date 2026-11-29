@@ -9,10 +9,10 @@
 #   ./scripts/release.sh <major|minor|patch|rc> [commit-or-branch]
 #
 # Examples:
-#   ./scripts/release.sh minor                    # Minor release from develop
-#   ./scripts/release.sh major                    # Major release from develop
+#   ./scripts/release.sh minor                    # Minor release from the trunk
+#   ./scripts/release.sh major                    # Major release from the trunk
 #   ./scripts/release.sh patch release/2.3._      # Patch release from release/2.3._
-#   ./scripts/release.sh rc                       # Next release candidate (e.g. 3.0.0-RC1) from develop
+#   ./scripts/release.sh rc                       # Next release candidate (e.g. 3.0.0-RC1) from the trunk
 #
 # Environment variables:
 #   DRY_RUN=true    Show what would be done without triggering workflow
@@ -34,6 +34,10 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # Configuration
 GRADLE_VERSION_FILE="${PROJECT_ROOT}/build.gradle"
 DRY_RUN="${DRY_RUN:-false}"
+# The trunk is the repository's default branch (develop, renamed to main for 3.0.0).
+# Override with BTRACE_TRUNK when origin is unreachable.
+TRUNK="${BTRACE_TRUNK:-$(git -C "${PROJECT_ROOT}" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')}"
+TRUNK="${TRUNK:-main}"
 
 #######################################
 # Print colored message
@@ -67,9 +71,9 @@ Usage:
 Arguments:
   release-type    Type of release: major, minor, patch, or rc
   source-ref      Git reference (branch/commit) to release from (optional)
-                  - For major/minor: defaults to 'develop'
+                  - For major/minor: defaults to the trunk (default branch)
                   - For patch: must be a release/X.Y branch
-                  - For rc: any reference; defaults to 'develop'
+                  - For rc: any reference; defaults to the trunk (default branch)
                   - If omitted in interactive mode, shows a commit picker
 
 Release Types:
@@ -91,10 +95,10 @@ Release Types:
           branch, version bumps, Plugin Portal, JBang, SDKMAN or latest container tags
 
 Examples:
-  $(basename "$0") minor                    # Release 2.3.0 from develop
-  $(basename "$0") major                    # Release 3.0.0 from develop
+  $(basename "$0") minor                    # Release 2.3.0 from the trunk
+  $(basename "$0") major                    # Release 3.0.0 from the trunk
   $(basename "$0") patch release/2.3._      # Release 2.3.1 from release/2.3._
-  $(basename "$0") rc                       # Release 3.0.0-RC1 (or the next RC) from develop
+  $(basename "$0") rc                       # Release 3.0.0-RC1 (or the next RC) from the trunk
 
 Environment:
   DRY_RUN=true    Show what would happen without triggering the workflow
@@ -496,12 +500,12 @@ validate_source_ref() {
 
     case "${release_type}" in
         major|minor)
-            # Must be from develop or a commit reachable from develop
-            if [[ "${source_ref}" != "develop" ]]; then
-                if ! git merge-base --is-ancestor "${source_ref}" develop 2>/dev/null; then
-                    # Check if develop is ancestor of source_ref
-                    if ! git merge-base --is-ancestor develop "${source_ref}" 2>/dev/null; then
-                        warn "Reference '${source_ref}' may not be reachable from develop."
+            # Must be from the trunk or a commit reachable from it
+            if [[ "${source_ref}" != "${TRUNK}" ]]; then
+                if ! git merge-base --is-ancestor "${source_ref}" "${TRUNK}" 2>/dev/null; then
+                    # Check if the trunk is an ancestor of source_ref
+                    if ! git merge-base --is-ancestor "${TRUNK}" "${source_ref}" 2>/dev/null; then
+                        warn "Reference '${source_ref}' may not be reachable from ${TRUNK}."
                     fi
                 fi
             fi
@@ -530,7 +534,7 @@ validate_source_ref() {
             fi
             ;;
         rc)
-            # A candidate can come from develop or from a release branch
+            # A candidate can come from the trunk or from a release branch
             ;;
     esac
 
@@ -691,7 +695,7 @@ main() {
             # Non-interactive: use defaults or error
             case "${release_type}" in
                 major|minor|rc)
-                    source_ref="develop"
+                    source_ref="${TRUNK}"
                     ;;
                 patch)
                     error "Patch releases require a release branch."
@@ -703,7 +707,7 @@ main() {
             # Interactive: show picker
             case "${release_type}" in
                 major|minor|rc)
-                    source_ref=$(pick_commit "develop")
+                    source_ref=$(pick_commit "${TRUNK}")
                     ;;
                 patch)
                     local branch
