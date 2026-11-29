@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.extension.ExtendWith;
 import tests.harness.Completion;
 import tests.harness.OutputPump;
+import tests.harness.OutputTail;
 import tests.harness.StallCapture;
 import tests.harness.StallWatchdog;
 import tests.harness.TargetRegistry;
@@ -82,6 +83,9 @@ public abstract class RuntimeTest {
 
   private static long defaultTimeoutMs = Long.getLong("btrace.test.timeoutMs", 60000L);
   private static final ProtocolSettings FORCED_V2_PROTOCOL = new ProtocolSettings(2, false, true);
+
+  /** How many of a dynamic-attach target's last output lines a failing test reports. */
+  private static final int TARGET_OUTPUT_TAIL_LINES = 400;
 
   /** Try starting JFR recording if available */
   private boolean startJfr = false;
@@ -429,6 +433,7 @@ public abstract class RuntimeTest {
 
     CountDownLatch testAppLatch = new CountDownLatch(1);
     AtomicReference<String> pidStringRef = new AtomicReference<>();
+    OutputTail targetTail = new OutputTail(TARGET_OUTPUT_TAIL_LINES);
 
     Thread outT =
         new Thread(
@@ -436,6 +441,7 @@ public abstract class RuntimeTest {
               try {
                 String l;
                 while ((l = stdoutReader.readLine()) != null) {
+                  targetTail.add("out", l);
                   if (l.startsWith("ready:")) {
                     pidStringRef.set(l.split(":")[1]);
                     stallHandle.setPid(pidStringRef.get());
@@ -461,6 +467,7 @@ public abstract class RuntimeTest {
               try {
                 String l = null;
                 while ((l = stderrReader.readLine()) != null) {
+                  targetTail.add("err", l);
                   if (l.contains("Server VM warning")
                       || l.contains("XML libraries not available")
                       || l.contains("terminally deprecated method in sun.misc.Unsafe")
@@ -566,7 +573,13 @@ public abstract class RuntimeTest {
       Thread.currentThread().interrupt();
     }
 
-    v.validate(stdout.toString(), stderr.toString(), ret.get(), jfrFile);
+    // The target's own output (the agent's log) is otherwise lost; show it with a failure.
+    try {
+      v.validate(stdout.toString(), stderr.toString(), ret.get(), jfrFile);
+    } catch (AssertionError | RuntimeException failure) {
+      targetTail.attachTo(failure);
+      throw failure;
+    }
   }
 
   @SuppressWarnings("DefaultCharset")
@@ -626,6 +639,7 @@ public abstract class RuntimeTest {
 
     CountDownLatch testAppLatch = new CountDownLatch(1);
     AtomicReference<String> pidStringRef = new AtomicReference<>();
+    OutputTail targetTail = new OutputTail(TARGET_OUTPUT_TAIL_LINES);
 
     Thread outT =
         new Thread(
@@ -633,6 +647,7 @@ public abstract class RuntimeTest {
               try {
                 String l;
                 while ((l = stdoutReader.readLine()) != null) {
+                  targetTail.add("out", l);
                   if (l.startsWith("ready:")) {
                     pidStringRef.set(l.split(":")[1]);
                     stallHandle.setPid(pidStringRef.get());
@@ -658,6 +673,7 @@ public abstract class RuntimeTest {
               try {
                 String l = null;
                 while ((l = stderrReader.readLine()) != null) {
+                  targetTail.add("err", l);
                   if (l.contains("Server VM warning")
                       || l.contains("XML libraries not available")
                       || l.contains("terminally deprecated method in sun.misc.Unsafe")
@@ -763,7 +779,13 @@ public abstract class RuntimeTest {
       Thread.currentThread().interrupt();
     }
 
-    v.validate(stdout.toString(), stderr.toString(), ret.get(), jfrFile);
+    // The target's own output (the agent's log) is otherwise lost; show it with a failure.
+    try {
+      v.validate(stdout.toString(), stderr.toString(), ret.get(), jfrFile);
+    } catch (AssertionError | RuntimeException failure) {
+      targetTail.attachTo(failure);
+      throw failure;
+    }
   }
 
   public void testStartup(
