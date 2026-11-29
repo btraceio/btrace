@@ -1213,8 +1213,8 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   /** Runs one {@code @OnLowMemory} handler; called on the "BTrace Worker" thread. */
   void runLowMemoryHandler(LowMemoryHandler handler, MemoryUsage usage) {
-    if (!enter()) {
-      return; // disabled runtime: skip, as the guarded handlers' woven prologue does
+    if (!LowMemoryHandlers.mayRun(enter(), handler, usage, isDisabled())) {
+      return; // skip, as the guarded handlers' woven prologue does
     }
     try {
       handler.invoke(clazz, usage);

@@ -20,10 +20,12 @@ import java.lang.reflect.Proxy;
 
 /**
  * Target for the {@code @OnLowMemory} tests: keeps allocating a little Metaspace by defining a
- * proxy class in a fresh class loader every 100 ms. The JVM checks a non-heap pool's usage
- * threshold when that pool allocates, so the probe's Metaspace threshold notification fires on
- * every JDK and GC without filling the heap. Each loader is dropped right away, so the classes can
- * be unloaded and the target stays small.
+ * proxy class in a fresh class loader every 100 ms. HotSpot does not check a pool's usage threshold
+ * when Metaspace allocates; it checks when the threshold is set and at the end of each garbage
+ * collection (JDK 21: {@code jmm_SetPoolThreshold} and {@code MemoryService::track_memory_usage}).
+ * The tests rely on the first check: with the agent loaded, this target's Metaspace usage is
+ * already several MB, past the probes' 1 MiB threshold, when the probe arms it. Each loader is
+ * dropped right away, so the classes can be unloaded and the target stays small.
  */
 public class MetaspaceTarget extends TestApp {
   public static void main(String[] args) throws Exception {

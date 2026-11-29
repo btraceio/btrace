@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@code @OnLowMemory} handlers of one probe: which memory pool each handler watches, and the
@@ -44,6 +46,8 @@ import java.util.function.Function;
  * the pool alone.
  */
 final class LowMemoryHandlers {
+  private static final Logger log = LoggerFactory.getLogger(LowMemoryHandlers.class);
+
   /** Per pool name, JVM-wide: the probes that armed it. Guarded by itself. */
   private static final Map<String, Arming> ARMINGS = new HashMap<>();
 
@@ -141,6 +145,26 @@ final class LowMemoryHandlers {
       }
     }
     return due;
+  }
+
+  /**
+   * Whether a notified handler may run, given whether the runtime let its worker thread enter. The
+   * JVM notifies once per crossing of the threshold, so a handler skipped here does not run for
+   * that crossing at all; the skip is logged rather than left silent.
+   *
+   * @param entered what the runtime's {@code enter()} returned on the worker thread
+   * @param disabled whether the runtime is disabled, which is why {@code enter()} usually refuses
+   */
+  static boolean mayRun(
+      boolean entered, LowMemoryHandler handler, MemoryUsage usage, boolean disabled) {
+    if (!entered) {
+      log.warn(
+          "@OnLowMemory handler {} skipped for usage {}: {}",
+          handler.method,
+          usage,
+          disabled ? "the probe is shutting down" : "this thread is already in BTrace code");
+    }
+    return entered;
   }
 
   private void arm(MemoryPoolMXBean pool, long threshold) {

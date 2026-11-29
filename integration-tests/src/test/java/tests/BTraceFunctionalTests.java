@@ -230,8 +230,8 @@ public class BTraceFunctionalTests extends RuntimeTest {
   @Test
   public void testOnLowMemory() throws Exception {
     // The probe arms a 1 MiB usage threshold on Metaspace; with the agent loaded the target is
-    // already past it, and MetaspaceTarget keeps allocating Metaspace so the JVM checks the
-    // threshold and sends the notification.
+    // already past it, and the JVM checks a usage threshold when it is set, so arming it sends the
+    // notification (see MetaspaceTarget).
     testDynamic(
         "resources.MetaspaceTarget",
         "btrace/OnLowMemoryTest.java",
