@@ -2,11 +2,11 @@ name: Validate Renovate Config
 
 on:
   push:
-    branches: [ develop ]
+    branches: [ develop, main ]
     paths:
       - renovate.json
   pull_request:
-    branches: [ develop ]
+    branches: [ develop, main ]
     paths:
       - renovate.json
 
