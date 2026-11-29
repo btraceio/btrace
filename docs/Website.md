@@ -18,7 +18,11 @@ npm run build
 - `assets/site.js` connects controls to the rendered page. The locally vendored `morphdom.js` preserves inputs and GIF playback during updates; its MIT license is beside it.
 - `icon/` and `media/` contain the supplied icons and recordings. Demo images load on demand.
 
-Rebuild after changing a source file or `site/release.json`. Commit the generated `index.html`, `assets/render.js`, `assets/landing-page.js` and `assets/hover.css` with the source changes. These assets require no React, Babel or external script CDN at runtime. Fonts use Google Fonts with local system fallbacks.
+Rebuild after changing a source file or `site/release.json`. Commit the generated `index.html`, `assets/render.js`, `assets/landing-page.js` and `assets/hover.css` with the source changes. These assets require no React, Babel or script CDN to render the page. Fonts use Google Fonts with local system fallbacks.
+
+## Analytics
+
+The page reports to [GoatCounter](https://btrace.goatcounter.com/), the same account and setup as the organization site (`btraceio/btraceio.github.io`): the `<head>` template in `tools/build-site.mjs` loads `gc.zgo.at/count.js` with `data-goatcounter="https://btrace.goatcounter.com/count"`, which counts page views without cookies, and `assets/track.js` (hand-maintained, a copy of the organization site's) sends an event `click: <host><path>` for each click on a link that leaves the page. Both are optional at runtime: if `count.js` is blocked, nothing is reported and the page works unchanged.
 
 ## Preview
 

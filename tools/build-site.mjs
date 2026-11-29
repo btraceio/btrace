@@ -81,6 +81,9 @@ await writeFile(new URL('index.html', root), `<!doctype html>
   <link rel="stylesheet" href="assets/hover.css">
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/site.js"></script>
+  <script src="assets/track.js" defer></script>
+  <script data-goatcounter="https://btrace.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
