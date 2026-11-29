@@ -33,6 +33,18 @@ class DocVersionsCheckTest(unittest.TestCase):
         )
         return r.returncode, r.stdout
 
+    def run_fix(self, *args):
+        subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
+        r = subprocess.run(
+            [sys.executable, "-I", SCRIPT, "--fix"] + list(args) + [self.root],
+            capture_output=True, text=True,
+        )
+        return r.returncode, r.stdout
+
+    def read(self, rel):
+        with open(os.path.join(self.root, rel), encoding="utf-8", newline="") as f:
+            return f.read()
+
     def assertFlags(self, rel, text, expected):
         self.write(rel, text)
         code, out = self.run_check()
@@ -155,6 +167,141 @@ class DocVersionsCheckTest(unittest.TestCase):
     def test_history_and_internal_notes_are_out_of_scope(self):
         self.write(".github/release-notes/v2.3.0.md", "jbang io.btrace:btrace:2.3.0 <PID>\n")
         self.assertClean("internal/plans/old.md", "FROM ghcr.io/btraceio/btrace:latest\n")
+
+    # --fix VERSION: what the release workflow runs once VERSION is published.
+
+    def test_fix_rewrites_the_declaration_and_every_pinned_reference(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.0.0-RC1\n```\n")
+        self.write(
+            "docs/Guide.md",
+            "FROM ghcr.io/btraceio/btrace:3.0.0-RC1-distroless AS btrace\n"
+            "    image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine\n"
+            "jbang io.btrace:btrace:3.0.0-RC1 <PID> and io.btrace:btrace-metrics:2.2.6:extension@zip\n"
+            "curl -LO https://github.com/btraceio/btrace/releases/download/v3.0.0-RC1/btrace-v3.0.0-RC1-bin.tar.gz\n"
+            "unzip btrace-v<version>-bin.zip  # BTrace 3.0.0-RC1 prose is not a pinned reference\n",
+        )
+        code, out = self.run_fix("3.0.0")
+        self.assertEqual(0, code, out)
+        self.assertEqual("Install:\n```sh\nBTRACE_VERSION=3.0.0\n```\n", self.read("README.md"))
+        self.assertEqual(
+            "FROM ghcr.io/btraceio/btrace:3.0.0-distroless AS btrace\n"
+            "    image: ghcr.io/btraceio/btrace:3.0.0-alpine\n"
+            "jbang io.btrace:btrace:3.0.0 <PID> and io.btrace:btrace-metrics:3.0.0:extension@zip\n"
+            "curl -LO https://github.com/btraceio/btrace/releases/download/v3.0.0/btrace-v3.0.0-bin.tar.gz\n"
+            "unzip btrace-v<version>-bin.zip  # BTrace 3.0.0-RC1 prose is not a pinned reference\n",
+            self.read("docs/Guide.md"),
+        )
+        self.assertIn("doc-versions: fix: docs/Guide.md:3: Maven coordinate 2.2.6 -> 3.0.0", out)
+        self.assertIn("doc-versions: OK", out)
+
+    def test_fix_to_a_release_candidate(self):
+        self.write("docs/Guide.md", "jbang io.btrace:btrace:3.0.0 <PID>\n")
+        code, out = self.run_fix("3.1.0-RC2")
+        self.assertEqual(0, code, out)
+        self.assertEqual("Install:\n```sh\nBTRACE_VERSION=3.1.0-RC2\n```\n", self.read("README.md"))
+        self.assertEqual("jbang io.btrace:btrace:3.1.0-RC2 <PID>\n", self.read("docs/Guide.md"))
+
+    def test_fix_leaves_marked_lines_and_out_of_scope_files_alone(self):
+        marked = "FROM ghcr.io/btraceio/btrace:2.2.6  # doc-version: the image being migrated from\n"
+        self.write("docs/Migration.md", marked)
+        self.write(".github/release-notes/v2.3.0.md", "jbang io.btrace:btrace:2.3.0 <PID>\n")
+        self.write("internal/plans/old.md", "jbang io.btrace:btrace:2.3.0 <PID>\n")
+        self.write("docs/notes.txt", "jbang io.btrace:btrace:2.3.0 <PID>\n")
+        code, out = self.run_fix("3.0.1")
+        self.assertEqual(0, code, out)
+        self.assertEqual(marked, self.read("docs/Migration.md"))
+        for rel in (".github/release-notes/v2.3.0.md", "internal/plans/old.md", "docs/notes.txt"):
+            self.assertEqual("jbang io.btrace:btrace:2.3.0 <PID>\n", self.read(rel))
+
+    GA_ONLY = (
+        "name it: `maven('io.btrace:btrace-metrics:3.0.0:extension@zip')`. <!-- doc-version: ga-only the Gradle plugins publish at GA -->\n"
+        "    apiCompileOnly 'io.btrace:btrace:3.0.0'  // doc-version: ga-only plugin publishes at GA\n"
+        "  image: ghcr.io/btraceio/btrace:3.0.0  # doc-version: ga-only\n"
+    )
+
+    def test_fix_leaves_ga_only_lines_alone_for_a_release_candidate(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.0.0-RC1\n```\n")
+        self.write("docs/Plugin.md", self.GA_ONLY)
+        code, out = self.run_fix("3.0.0-RC2")
+        self.assertEqual(0, code, out)
+        self.assertEqual("Install:\n```sh\nBTRACE_VERSION=3.0.0-RC2\n```\n", self.read("README.md"))
+        self.assertEqual(self.GA_ONLY, self.read("docs/Plugin.md"))
+        # and the check accepts the marker: the lines name 3.0.0 under a 3.0.0-RC2 declaration
+        self.assertEqual(0, self.run_check()[0])
+
+    def test_fix_updates_ga_only_lines_and_removes_the_marker_for_a_final_release(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.1.0-RC1\n```\n")
+        self.write("docs/Plugin.md", self.GA_ONLY)
+        code, out = self.run_fix("3.1.0")
+        self.assertEqual(0, code, out)
+        self.assertEqual(
+            "name it: `maven('io.btrace:btrace-metrics:3.1.0:extension@zip')`.\n"
+            "    apiCompileOnly 'io.btrace:btrace:3.1.0'\n"
+            "  image: ghcr.io/btraceio/btrace:3.1.0\n",
+            self.read("docs/Plugin.md"),
+        )
+        self.assertIn("doc-versions: fix: docs/Plugin.md:2: ga-only marker removed", out)
+
+    def test_fix_refuses_a_ga_only_marker_it_cannot_remove(self):
+        line = "The plugin (doc-version: ga-only) resolves io.btrace:btrace:2.9.0 today.\n"
+        self.write("docs/Plugin.md", line)
+        code, out = self.run_fix("3.0.0")
+        self.assertEqual(1, code, out)
+        self.assertIn("docs/Plugin.md:1: cannot remove the `doc-version: ga-only` marker", out)
+        self.assertEqual(line, self.read("docs/Plugin.md"))
+
+    def test_fix_leaves_text_about_the_ga_only_marker_alone(self):
+        # docs/releasing.md explains the marker; a line with no pinned reference is not a marked one
+        text = (
+            "Write `doc-version: ga-only <reason>` on the line.\n"
+            "`maven('io.btrace:btrace-metrics:X.Y.Z:extension@zip')` <!-- doc-version: ga-only why -->\n"
+        )
+        self.write("docs/releasing.md", text)
+        code, out = self.run_fix("3.0.1")
+        self.assertEqual(0, code, out)
+        self.assertEqual(text, self.read("docs/releasing.md"))
+
+    def test_fix_is_idempotent(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.0.0-RC1\n```\n")
+        self.write("docs/Guide.md", "jbang io.btrace:btrace:3.0.0-RC1 <PID>\r\n" + self.GA_ONLY)
+        self.assertEqual(0, self.run_fix("3.0.0")[0])
+        first = self.read("README.md"), self.read("docs/Guide.md")
+        self.assertTrue(first[1].startswith("jbang io.btrace:btrace:3.0.0 <PID>\r\n"), first[1])
+        code, out = self.run_fix("3.0.0")
+        self.assertEqual(0, code, out)
+        self.assertNotIn("doc-versions: fix:", out)
+        self.assertEqual(first, (self.read("README.md"), self.read("docs/Guide.md")))
+
+    def test_fix_if_newer_never_moves_the_documentation_backwards(self):
+        self.write("README.md", "Install:\n```sh\nBTRACE_VERSION=3.1.0-RC1\n```\n")
+        self.write("docs/Guide.md", "jbang io.btrace:btrace:3.1.0-RC1 <PID>\n")
+        for older in ("3.0.2", "3.1.0-RC1", "2.2.7"):
+            with self.subTest(version=older):
+                code, out = self.run_fix(older, "--if-newer")
+                self.assertEqual(0, code, out)
+                self.assertIn("README.md documents 3.1.0-RC1, and %s is not newer" % older, out)
+                self.assertEqual("jbang io.btrace:btrace:3.1.0-RC1 <PID>\n", self.read("docs/Guide.md"))
+        for newer, declared in (("3.1.0-RC2", "3.1.0-RC1"), ("3.1.0", "3.1.0-RC2"), ("3.1.1", "3.1.0")):
+            with self.subTest(version=newer):
+                code, out = self.run_fix(newer, "--if-newer")
+                self.assertEqual(0, code, out)
+                self.assertEqual("jbang io.btrace:btrace:%s <PID>\n" % newer, self.read("docs/Guide.md"))
+
+    def test_fix_rejects_a_version_that_is_not_a_published_release(self):
+        self.write("docs/Guide.md", "jbang io.btrace:btrace:3.0.0 <PID>\n")
+        for bad in ("3.1.0-SNAPSHOT", "v3.1.0", "3.1", ""):
+            with self.subTest(version=bad):
+                code, out = self.run_fix(bad)
+                self.assertEqual(2, code, out)
+                self.assertIn("--fix takes a published version", out)
+                self.assertEqual(README, self.read("README.md"))
+
+    def test_fix_reports_what_it_cannot_rewrite(self):
+        self.write("docs/Install.md", "tar -xzf btrace-bin.tar.gz\n")
+        code, out = self.run_fix("3.0.1")
+        self.assertEqual(1, code, out)
+        self.assertIn("docs/Install.md:1: 'btrace-bin.tar.gz' is not a release archive name", out)
+        self.assertEqual("Install:\n```sh\nBTRACE_VERSION=3.0.1\n```\n", self.read("README.md"))
 
 
 if __name__ == "__main__":
