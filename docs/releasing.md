@@ -110,7 +110,7 @@ The release workflow performs these steps:
 10b. **Container images**: Builds the Debian, Alpine, and distroless variants for `linux/amd64` and `linux/arm64` from the candidate distribution and pushes them to `ghcr.io/btraceio/btrace` (tags `<version>`, `latest`, `-alpine`, `-distroless`) using the workflow's `GITHUB_TOKEN`; no registry account or secret is needed
 11. **SDKMan Update**: Announces new version to SDKMan (not for release candidates; see above)
 12. **JBang**: Verifies both the Maven coordinate and catalog alias
-13. **Version Bumps**: Updates develop and release branch to next snapshots
+13. **Version Bumps**: Pushes the next patch snapshot to the release branch, and opens a pull request moving `develop` to the next snapshot (`develop` accepts changes only through pull requests)
 14. **Milestones**: Creates/closes milestone, associates merged PRs
 15. **Follow-up**: Opens the documentation pull request against `develop` and the pin pull request against `btraceio/agent-plugins`, rebuilds the project site on `gh-pages`, and (not for release candidates) creates the Announcements discussion; see [After the release is published](#after-the-release-is-published)
 
@@ -194,6 +194,12 @@ The release branch's own documentation is not rewritten.
 The rewrite is a pull request, not a push: the "Merging" ruleset on `develop` accepts changes
 only through pull requests with the `build`, `tests-passed` and `pr-metadata` checks, and
 `github-actions[bot]` is not a bypass actor. Merge the pull request once its checks pass.
+
+The same applies to the snapshot bump: `update-develop` (major and minor releases) opens
+`build: bump develop to <next_snapshot> after v<version>` from `release-automation/develop-v<version>`
+instead of pushing to `develop`. Merge it before starting work that depends on the new version.
+`update-release-branch` still pushes, because the "Release Branches" ruleset only forbids deletion
+and force-pushes.
 
 `--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
 URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the

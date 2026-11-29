@@ -1415,13 +1415,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: develop
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # A pull request opened with GITHUB_TOKEN starts no workflow, so its required checks
+          # never report; the PAT makes it an ordinary pull request.
+          token: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
 
       - name: Update version in develop
         run: |
@@ -1435,11 +1431,32 @@ jobs:
           echo "Updated develop to ${NEXT_VERSION} in ${VERSION_FILE}"
           grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
 
-      - name: Commit and push
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ inputs.next_snapshot }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          git add "${VERSION_FILE}"
-          git commit -m "Bump version to ${{ inputs.next_snapshot }} after ${RELEASE_TAG} release"
-          git push origin develop
+          # develop takes changes through pull requests only (ruleset "Merging": pull request,
+          # required checks, merge queue; only repository admins bypass it), so a push with the
+          # workflow token is rejected. The bump is proposed instead.
+          {
+            echo "## What does this change do?"
+            echo
+            echo "BTrace ${RELEASE_VERSION} is released ([release](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}), [workflow run](${RUN_URL})). This moves develop to the next development version, \`${NEXT_VERSION}\`, in \`${VERSION_FILE}\`."
+            echo
+            echo "## Testing"
+            echo
+            echo "The release workflow's \`update-develop\` job rewrote the version line; the result:"
+            echo
+            echo '```text'
+            grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
+            echo '```'
+          } > "${RUNNER_TEMP}/develop-pr-body.md"
+          scripts/release-pr.sh "${GITHUB_REPOSITORY}" develop \
+            "release-automation/develop-${RELEASE_TAG}" \
+            "build: bump develop to ${NEXT_VERSION} after ${RELEASE_TAG}" \
+            "${RUNNER_TEMP}/develop-pr-body.md"
 
   # ============================================================
   # Job 10: Update release branch to next patch snapshot
