@@ -10,6 +10,7 @@ plugins {
 
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.gradle.internal.os.OperatingSystem
+import org.redline_rpm.payload.Directive
 
 repositories {
     mavenCentral()
@@ -656,23 +657,41 @@ ospackage {
     release = 1
     os = LINUX
 
+    // Owned by root rather than by whoever ran the build, and only the Unix launchers executable.
+    // The plugin takes a file's mode from its copy spec's filePermissions; the extension-level
+    // fileMode does not reach the specs, so each spec sets its own.
+    user = 'root'
+    permissionGroup = 'root'
+
     into '/opt/btrace'
+
+    // The whole distribution, as in the archives. The agent loads the built-in extensions from
+    // extensions/ and reads conf/extensions.conf, both relative to BTRACE_HOME (/opt/btrace).
+    from("${distTarget}") {
+        exclude 'bin/**', 'conf/**'
+        filePermissions { unix(0644) }
+        dirPermissions { unix(0755) }
+    }
+
+    // An upgrade keeps an administrator's edits to the extension configuration: fileType marks it
+    // %config(noreplace) in the RPM, configurationFile lists it in the Debian conffiles.
+    from("${distTarget}/conf") {
+        into 'conf'
+        filePermissions { unix(0644) }
+        fileType new Directive(Directive.RPMFILE_CONFIG | Directive.RPMFILE_NOREPLACE)
+    }
+    configurationFile('/opt/btrace/conf/extensions.conf')
 
     from("${distTarget}/bin") {
         into 'bin'
-        fileMode 0755
+        exclude '*.bat'
+        filePermissions { unix(0755) }
     }
 
-    from("${distTarget}/libs") {
-        into 'libs'
-    }
-
-    from("${distTarget}/docs") {
-        into 'docs'
-    }
-
-    from("${distTarget}/samples") {
-        into 'samples'
+    from("${distTarget}/bin") {
+        into 'bin'
+        include '*.bat'
+        filePermissions { unix(0644) }
     }
 
     link('/usr/local/bin/btrace', '/opt/btrace/bin/btrace')
