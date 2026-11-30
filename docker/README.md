@@ -392,7 +392,7 @@ BTrace is licensed under the Apache License, Version 2.0.
 ## Links
 
 - **GitHub:** https://github.com/btraceio/btrace
-- **Documentation:** https://github.com/btraceio/btrace/tree/develop/docs
+- **Documentation:** https://github.com/btraceio/btrace/tree/main/docs
 - **Issues:** https://github.com/btraceio/btrace/issues
 - **Container images (GitHub Container Registry):** https://github.com/btraceio/btrace/pkgs/container/btrace
 
@@ -400,4 +400,4 @@ BTrace is licensed under the Apache License, Version 2.0.
 
 For questions and support:
 - GitHub Issues: https://github.com/btraceio/btrace/issues
-- Documentation: https://github.com/btraceio/btrace/tree/develop/docs
+- Documentation: https://github.com/btraceio/btrace/tree/main/docs

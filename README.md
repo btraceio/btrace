@@ -2,9 +2,9 @@
 
 **Trace a running JVM in one line. No restart, nothing left behind.**
 
-[![CI](https://github.com/btraceio/btrace/workflows/BTrace%20CI%2FCD/badge.svg?branch=develop)](https://github.com/btraceio/btrace/actions)
+[![CI](https://github.com/btraceio/btrace/workflows/BTrace%20CI%2FCD/badge.svg?branch=main)](https://github.com/btraceio/btrace/actions)
 [![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver&include_prereleases)](https://github.com/btraceio/btrace/releases)
-[![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=develop)](https://codecov.io/github/btraceio/btrace?branch=develop)
+[![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=main)](https://codecov.io/github/btraceio/btrace?branch=main)
 
 ```sh
 jbang io.btrace:btrace:3.0.0-RC1 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)

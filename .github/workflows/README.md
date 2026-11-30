@@ -11,8 +11,8 @@ This directory contains GitHub Actions workflows for continuous integration and 
 **Purpose:** Main continuous integration pipeline for all BTrace components.
 
 **Triggers:**
-- Push to `develop` branch
-- Pull requests to `develop`
+- Push to `main` branch
+- Pull requests to `main`
 - Merge queue groups (`merge_group`), so the required check reports on queued merges
 - Manual workflow dispatch
 
@@ -33,7 +33,7 @@ This directory contains GitHub Actions workflows for continuous integration and 
 - **guardrails:** Runs the `scripts/guardrails` checks (agent configuration, documented commands and versions, layering, launchers, and the growth and swallow checks)
 - **tests-passed:** The single required check; fails unless build, every test lane, qe, guardrails and gradle-plugin succeeded
 - **publish:** Publishes snapshot artifacts (`./gradlew -x test :btrace-dist:publish`)
-  - Only on `develop` branch
+  - Only on `main` branch
   - Skipped with a notice when the GPG signing or Sonatype credentials are not configured
 - **cleanup:** Removes temporary artifacts
 
@@ -109,7 +109,7 @@ protocol subset on every PR.
 
 **Purpose:** CodeQL security scanning for vulnerability detection.
 
-**Triggers:** Push to `develop` and `master`, pull requests to `develop`, merge queue groups, and a
+**Triggers:** Push to `main`, pull requests to `main`, merge queue groups, and a
 weekly schedule.
 
 ### 4. `dependency-auto-merge.yml` - Dependency Bot Auto-Merge

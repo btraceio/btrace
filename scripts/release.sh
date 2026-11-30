@@ -34,7 +34,7 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # Configuration
 GRADLE_VERSION_FILE="${PROJECT_ROOT}/build.gradle"
 DRY_RUN="${DRY_RUN:-false}"
-# The trunk is the repository's default branch (develop, renamed to main for 3.0.0).
+# The trunk is the repository's default branch (main; it was called develop before 3.0.0).
 # Override with BTRACE_TRUNK when origin is unreachable.
 TRUNK="${BTRACE_TRUNK:-$(git -C "${PROJECT_ROOT}" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')}"
 TRUNK="${TRUNK:-main}"
@@ -78,11 +78,11 @@ Arguments:
 
 Release Types:
   major   Bump major version (e.g., 2.3.0-SNAPSHOT -> 3.0.0)
-          Next develop: 3.1.0-SNAPSHOT
+          Next main:    3.1.0-SNAPSHOT
           Creates: release/3.0._ branch
 
   minor   Release current version (e.g., 2.3.0-SNAPSHOT -> 2.3.0)
-          Next develop: 2.4.0-SNAPSHOT
+          Next main:    2.4.0-SNAPSHOT
           Creates: release/2.3._ branch
 
   patch   Bump patch version on release branch (e.g., 2.3.1-SNAPSHOT -> 2.3.1)
@@ -596,7 +596,7 @@ confirm_release() {
     fi
     echo ""
     if [[ -n "${next_develop}" ]]; then
-        echo -e "  Next develop:     ${YELLOW}${next_develop}${NC}"
+        echo -e "  Next main:        ${YELLOW}${next_develop}${NC}"
     fi
     if [[ -n "${next_release}" ]]; then
         echo -e "  Next release:     ${YELLOW}${next_release}${NC}"

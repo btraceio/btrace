@@ -9,8 +9,8 @@ Repository rules in [AGENTS.md](../../../AGENTS.md) apply throughout; this file 
 
 ## Branches and merging
 
-- PRs target `develop`. They are squash-merged, so the PR title becomes the commit subject: use a Conventional Commits title (`fix(agent): ...`, `build: ...`, `chore(deps): ...`).
-- On a branch you created, bring `develop` in with a merge commit once the PR is open; do not force-push a branch a reviewer has already looked at.
+- PRs target `main`. They are squash-merged, so the PR title becomes the commit subject: use a Conventional Commits title (`fix(agent): ...`, `build: ...`, `chore(deps): ...`).
+- On a branch you created, bring `main` in with a merge commit once the PR is open; do not force-push a branch a reviewer has already looked at.
 
 ## Before every push
 
@@ -30,7 +30,7 @@ Repository rules in [AGENTS.md](../../../AGENTS.md) apply throughout; this file 
 Renovate opens PRs on `renovate/*` branches; `.github/workflows/dependency-auto-merge.yml` approves them and merges them once `BTrace CI/CD` and `CodeQL` pass.
 
 - Do not push to `renovate/*` branches. Renovate force-rebases them, which discards your commits, and any commit you add would be auto-merged under the bot's approval.
-- When a bot PR fails, find the root cause and fix it in a separate PR from `develop`:
+- When a bot PR fails, find the root cause and fix it in a separate PR from `main`:
   - an intentional pin or toolchain requirement was bumped → add or tighten a `packageRules` entry in `renovate.json` and close the bot PR;
   - the upgrade is wanted but needs code changes → make them in the separate PR, then let Renovate rebase its PR onto the result.
 - Validate `renovate.json` with `npx --package renovate@latest renovate-config-validator --strict renovate.json` before pushing a change to it.

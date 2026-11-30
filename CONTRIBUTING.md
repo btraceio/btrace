@@ -70,7 +70,7 @@ Thanks for your interest in contributing! This guide covers local development, r
 
 ## Submitting a PR
 
-1. Fork the repo and branch from `develop` (unless otherwise agreed).
+1. Fork the repo and branch from `main` (unless otherwise agreed).
 2. Make your changes and run tests locally.
 3. If instrumentor behavior changed, update goldens (`-PupdateTestData`) and include them in your commit.
 4. Submit a PR with a concise description of the change, rationale, and any follow-ups.

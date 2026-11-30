@@ -5,10 +5,9 @@ name: BTrace CI/CD
 
 on:
   push:
-    # develop is renamed to main for 3.0.0; both names until the rename is done
-    branches: [ develop, main ]
+    branches: [ main ]
   pull_request:
-    branches: [ develop, main ]
+    branches: [ main ]
   # Required checks must also report on the merge queue's groups, or the queue drops every entry
   merge_group:
   workflow_dispatch:
