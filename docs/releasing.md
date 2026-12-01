@@ -420,6 +420,19 @@ Similarly, SDKMan announcements cannot be retracted.
 - Check signing key hasn't expired
 - Review Sonatype status: https://status.sonatype.com/
 
+### Plugin Portal publication waits for approval
+- The first publication of a plugin ID goes through
+  [manual review](https://plugins.gradle.org/docs/publish-plugin#approval), and a domain-based ID
+  such as `io.btrace.extension` may need a DNS TXT record proving ownership of the domain.
+- Until it is approved, "Verify Plugin Portal availability" in `publish-gradle-plugins` fails, so
+  `release-smoke`, `finalize-tag`, `create-github-release` and the jobs after them do not run, while
+  Maven Central already has the release.
+- Once the plugins resolve, use **Re-run failed jobs** on the same workflow run. The re-run does not
+  publish the plugins again (portal versions are fixed): it finds both IDs at the release version on
+  the portal and goes straight to the availability check. This works while the run's
+  `release-commit` and `release-distributions` artifacts exist (14 days); after that, finish the
+  release by hand from the pushed `release/X.Y._` branch.
+
 ### SDKMan update fails
 - Verify SDKMan API credentials
 - SDKMan updates can be retried manually via Gradle:

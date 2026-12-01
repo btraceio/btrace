@@ -552,11 +552,16 @@ jobs:
           git bundle create release-commit.bundle "${{ inputs.commit_sha }}..HEAD"
           git bundle verify release-commit.bundle
 
+      # Kept as long as release-distributions: the jobs after Maven Central (publish-gradle-plugins,
+      # release-smoke, finalize-tag, publish-container-images) download it, and "Re-run failed jobs"
+      # only resumes a release while it exists. A first Plugin Portal publication waits for manual
+      # approval ("can take a few days"); with 1 day, a release stalled there could not be resumed
+      # after Maven Central already had the artifacts.
       - name: Upload the release commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-commit
-          retention-days: 1
+          retention-days: 14
           path: release-commit.bundle
 
       - name: Push release branch
@@ -764,8 +769,27 @@ jobs:
         # Plugin Portal versions cannot be withdrawn and the newest becomes the default
         run: echo "::notice::Release candidate ${{ inputs.release_version }}; Gradle plugins are not published"
 
-      - name: Validate Plugin Portal publications
+      # A re-run (for example after the portal approved a first publication) must not publish again:
+      # Plugin Portal versions are fixed and cannot be re-published. The portal serves a version it
+      # hosts with 200 and redirects (303) anything else to Maven Central, so only 200 counts.
+      - name: Check whether the plugins are already on the Plugin Portal
+        id: portal
         if: ${{ inputs.release_type != 'rc' }}
+        run: |
+          published=true
+          for id in io.btrace.extension io.btrace.fat-agent; do
+            marker="${id//.//}/${id}.gradle.plugin/${RELEASE_VERSION}/${id}.gradle.plugin-${RELEASE_VERSION}.pom"
+            code=$(curl -sS -o /dev/null -m 30 -w '%{http_code}' "https://plugins.gradle.org/m2/${marker}" || echo error)
+            echo "${id} ${RELEASE_VERSION}: HTTP ${code}"
+            [[ "${code}" == "200" ]] || published=false
+          done
+          echo "published=${published}" >> "$GITHUB_OUTPUT"
+          if [[ "${published}" == "true" ]]; then
+            echo "::notice::io.btrace.extension and io.btrace.fat-agent ${RELEASE_VERSION} are already on the Plugin Portal; not publishing again"
+          fi
+
+      - name: Validate Plugin Portal publications
+        if: ${{ inputs.release_type != 'rc' && steps.portal.outputs.published != 'true' }}
         env:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
@@ -774,7 +798,7 @@ jobs:
             publishPlugins --validate-only --no-daemon
 
       - name: Publish Plugin Portal artifacts
-        if: ${{ inputs.release_type != 'rc' }}
+        if: ${{ inputs.release_type != 'rc' && steps.portal.outputs.published != 'true' }}
         env:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
@@ -998,7 +1022,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-distributions
-          retention-days: 7
+          # As long as release-commit (see prepare-release): a resumed release needs both
+          retention-days: 14
           path: |
             btrace-dist/build/distributions/btrace-v${{ inputs.release_version }}-bin.tar.gz
             btrace-dist/build/distributions/btrace-v${{ inputs.release_version }}-bin.zip
