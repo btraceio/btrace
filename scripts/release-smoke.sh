@@ -15,8 +15,9 @@ usage() {
 Usage: scripts/release-smoke.sh --distribution <dir> --fat-agent <jar> --version <version> [--keep-work]
 
 Runs the release-candidate smoke matrix against an already built distribution. The test requires
-JDK 11+, Bash, Python 3, and a local Attach API-capable JVM. It performs no analytics or download
-count queries.
+JDK 18+ (the telemetry legs record DNS lookups through java.net.spi.InetAddressResolverProvider),
+Bash, Python 3, and a local Attach API-capable JVM. It performs no analytics or download count
+queries.
 EOF
 }
 
@@ -94,6 +95,10 @@ trap cleanup EXIT
 [[ -n "$VERSION" ]] || fail "--version is required"
 [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/java" ]] || fail "JAVA_HOME must point to a JDK"
 command -v python3 >/dev/null 2>&1 || fail "python3 is required for socket assertions"
+java_spec=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 \
+  | sed -n 's/^ *java\.specification\.version = //p')
+[[ "${java_spec%%.*}" =~ ^[0-9]+$ && "${java_spec%%.*}" -ge 18 ]] \
+  || fail "JAVA_HOME must be JDK 18+ for the telemetry legs (found java.specification.version=$java_spec)"
 
 DIST=$(cd "$DIST" && pwd)
 FAT_AGENT=$(cd "$(dirname "$FAT_AGENT")" && pwd)/$(basename "$FAT_AGENT")
@@ -184,6 +189,54 @@ finish_trace() {
   sleep 1
 }
 
+# The telemetry legs put scripts/release-smoke/resolver/ on the target's class path. It records
+# every host name the target resolves and refuses all but localhost and this machine's name, so
+# no leg reaches a real DNS server. The proxy properties are cleared so that an inherited proxy
+# (JAVA_TOOL_OPTIONS) cannot carry a request without a lookup of the endpoint's name.
+RESOLVER_CP="$WORK/resolver"
+mkdir -p "$RESOLVER_CP/META-INF/services"
+"$JAVA_HOME/bin/javac" -d "$RESOLVER_CP" \
+  "$ROOT/scripts/release-smoke/resolver/RecordingResolverProvider.java" \
+  >"$WORK/logs/resolver-compile.log" 2>&1 || fail "the DNS recorder did not compile"
+echo "io.btrace.smoke.RecordingResolverProvider" \
+  >"$RESOLVER_CP/META-INF/services/java.net.spi.InetAddressResolverProvider"
+LOCAL_HOST_NAME=$(python3 -c 'import socket; print(socket.gethostname())')
+# Longer than Telemetry.GUARD_TIMEOUT_MS (2 s), after which telemetry abandons its attempt.
+TELEMETRY_SETTLE_SECONDS=4
+
+recorded_options() {
+  printf '%s\n' "-cp" "$RESOLVER_CP" "-Dbtrace.smoke.dnsLog=$1" \
+    "-Dhttp.proxyHost=" "-Dhttps.proxyHost=" "-Djava.net.useSystemProxies=false"
+}
+
+# Prints the recorded lookups of anything but localhost and this machine's name.
+external_lookups() {
+  local log=$1
+  [[ -f "$log" ]] || return 0
+  grep -v -i -x -F -e "name localhost" -e "name $LOCAL_HOST_NAME" "$log" || true
+}
+
+assert_no_external_lookups() {
+  local label=$1
+  local log=$2
+  local found
+  found=$(external_lookups "$log")
+  [[ -z "$found" ]] || fail "$label: the target resolved external names at default startup: $found"
+}
+
+# A control leg proves the recorder sees telemetry in this JVM and launch mode; without it the
+# default legs would also pass if the recorder never loaded.
+wait_for_external_lookup() {
+  local label=$1
+  local log=$2
+  local deadline=$((SECONDS + 20))
+  while ((SECONDS < deadline)); do
+    [[ -n "$(external_lookups "$log")" ]] && return 0
+    sleep 0.2
+  done
+  fail "$label: telemetry was enabled but the recorder saw no external lookup, so the default legs prove nothing"
+}
+
 echo "[smoke] distribution metadata"
 version_output=$(BTRACE_HOME="$DIST" JAVA_HOME="$JAVA_HOME" "$BTRACE" --version 2>&1) \
   || fail "btrace --version failed: $version_output"
@@ -197,6 +250,46 @@ for entry in \
   "BTrace-Version: $VERSION"; do
   [[ "$manifest" == *"$entry"* ]] || fail "masked JAR manifest missing $entry"
 done
+
+echo "[smoke] telemetry: no lookup at default startup (premain and dynamic attach), with controls"
+dns_log="$WORK/logs/telemetry-premain-default-dns.log"
+mapfile -t recorded < <(recorded_options "$dns_log")
+start_patient telemetry-premain-default "${recorded[@]}" "-javaagent:$MASKED_JAR=port=0"
+run_doctor telemetry-premain-default 0 "READY"
+sleep "$TELEMETRY_SETTLE_SECONDS"
+assert_no_external_lookups telemetry-premain-default "$dns_log"
+stop_process "$TARGET_PID"
+TARGET_PID=""
+
+dns_log="$WORK/logs/telemetry-premain-optin-dns.log"
+mapfile -t recorded < <(recorded_options "$dns_log")
+start_patient telemetry-premain-optin "${recorded[@]}" "-javaagent:$MASKED_JAR=port=0,telemetry=true"
+wait_for_external_lookup telemetry-premain-optin "$dns_log"
+stop_process "$TARGET_PID"
+TARGET_PID=""
+
+dns_log="$WORK/logs/telemetry-attach-default-dns.log"
+mapfile -t recorded < <(recorded_options "$dns_log")
+start_patient telemetry-attach-default "${recorded[@]}"
+start_trace telemetry-attach-default "processOrder" "" -n \
+  'OrderService::processOrder @return { print method, time }' "$TARGET_PID"
+sleep "$TELEMETRY_SETTLE_SECONDS"
+assert_no_external_lookups telemetry-attach-default "$dns_log"
+finish_trace
+stop_process "$TARGET_PID"
+TARGET_PID=""
+
+# Dynamic attach takes no telemetry argument from the client; the target's system property is the
+# opt-in that reaches the agent loaded by the attach.
+dns_log="$WORK/logs/telemetry-attach-optin-dns.log"
+mapfile -t recorded < <(recorded_options "$dns_log")
+start_patient telemetry-attach-optin "${recorded[@]}" "-Dbtrace.telemetry=true"
+start_trace telemetry-attach-optin "processOrder" "" -n \
+  'OrderService::processOrder @return { print method, time }' "$TARGET_PID"
+wait_for_external_lookup telemetry-attach-optin "$dns_log"
+finish_trace
+stop_process "$TARGET_PID"
+TARGET_PID=""
 
 echo "[smoke] documented dynamic oneliner, source script, and doctor"
 start_patient dynamic
@@ -304,6 +397,42 @@ wait_for_text "$WORK/logs/embedded-non-privileged-target.log" \
 start_trace embedded-non-privileged "release-smoke: non-privileged extension" "" \
   "$TARGET_PID" NonPrivilegedExtensionProbe.java
 finish_trace
+stop_process "$TARGET_PID"
+TARGET_PID=""
+
+echo "[smoke] embedded privileged extension denied without a grant"
+# Same probe and fat agent as the granted leg below, with neither allowPrivileged nor an
+# allowExtensions entry: the probe must be refused and its handler must never run.
+cat >"$WORK/permissions.properties" <<'EOF'
+allowPrivileged=false
+EOF
+NO_BTRACE_HOME=1 start_patient embedded-privileged-denied \
+  "-Dbtrace.permissions=$WORK/permissions.properties" \
+  "-javaagent:$FAT_AGENT=port=0,debug=true"
+run_doctor embedded-privileged-denied 0 "READY"
+wait_for_text "$WORK/logs/embedded-privileged-denied-target.log" \
+  "Scanning repository: embedded:META-INF/btrace-extensions/" 30 \
+  || fail "embedded-privileged-denied target did not scan the embedded extension repository"
+start_trace embedded-privileged-denied "was not deployed" "" \
+  "$TARGET_PID" PrivilegedExtensionProbe.java
+denied_client_log="$WORK/logs/embedded-privileged-denied-client.log"
+denied_target_log="$WORK/logs/embedded-privileged-denied-target.log"
+grep -F "Blocked privileged extension" "$denied_client_log" >/dev/null \
+  || fail "embedded-privileged-denied: the refusal did not name the blocked privileged extension"
+for _ in {1..150}; do
+  kill -0 "$CLIENT_PID" 2>/dev/null || break
+  sleep 0.2
+done
+kill -0 "$CLIENT_PID" 2>/dev/null && fail "embedded-privileged-denied: the client kept running after the refusal"
+denied_exit=0
+wait "$CLIENT_PID" || denied_exit=$?
+CLIENT_PID=""
+[[ "$denied_exit" -ne 0 ]] || fail "embedded-privileged-denied: the client exited 0 after the refusal"
+# The demo calls processOrder continuously; give a handler that slipped through time to print.
+sleep 2
+if grep -F "release-smoke: privileged extension" "$denied_client_log" "$denied_target_log" >/dev/null; then
+  fail "embedded-privileged-denied: the privileged probe ran without a grant"
+fi
 stop_process "$TARGET_PID"
 TARGET_PID=""
 

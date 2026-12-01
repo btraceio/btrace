@@ -164,7 +164,9 @@ To run the live portion locally after building from a clean checkout:
 ./gradlew :btrace-dist:releaseSmoke
 ```
 
-The smoke task requires JDK 11+, Bash, Python 3, and a local JVM that permits Attach API access.
+The smoke task requires JDK 18+ (its telemetry legs record DNS lookups through
+`java.net.spi.InetAddressResolverProvider`), Bash, Python 3, and a local JVM that permits Attach
+API access.
 
 ## After the release is published
 
