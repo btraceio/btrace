@@ -719,7 +719,7 @@ docker exec -it <container-id> btrace <PID> script.java
 **Example Dockerfile with official BTrace images:**
 ```dockerfile
 # Option 1: Copy BTrace into your application image (recommended)
-FROM ghcr.io/btraceio/btrace:3.0.0-RC1 AS btrace
+FROM ghcr.io/btraceio/btrace:3.0.0-RC2 AS btrace
 FROM bellsoft/liberica-openjdk-debian:21-cds
 
 COPY --from=btrace /opt/btrace /opt/btrace
@@ -735,7 +735,7 @@ ENTRYPOINT ["java", "-jar", "/app/myapp.jar"]
 ```dockerfile
 FROM bellsoft/liberica-openjdk-debian:21-cds
 RUN mkdir -p /opt/btrace \
-    && curl -L https://github.com/btraceio/btrace/releases/download/v3.0.0-RC1/btrace-v3.0.0-RC1-bin.tar.gz \
+    && curl -L https://github.com/btraceio/btrace/releases/download/v3.0.0-RC2/btrace-v3.0.0-RC2-bin.tar.gz \
     | tar -xz -C /opt/btrace
 ENV BTRACE_HOME=/opt/btrace
 ENV PATH=$PATH:$BTRACE_HOME/bin
@@ -794,7 +794,7 @@ spec:
         image: myapp:latest
 
       - name: btrace
-        image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine  # Official BTrace Alpine image, pinned
+        image: ghcr.io/btraceio/btrace:3.0.0-RC2-alpine  # Official BTrace Alpine image, pinned
         command: ["/bin/sh", "-c", "while true; do sleep 30; done"]
         volumeMounts:
         - name: btrace-scripts
