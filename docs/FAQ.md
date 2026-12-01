@@ -731,7 +731,7 @@ spec:
 spec:
   initContainers:
   - name: setup-btrace
-    image: ghcr.io/btraceio/btrace:3.0.0-RC1-alpine
+    image: ghcr.io/btraceio/btrace:3.0.0-RC2-alpine
     command: ["cp", "-r", "/opt/btrace", "/shared"]
     volumeMounts:
     - name: shared
