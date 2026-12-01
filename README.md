@@ -36,11 +36,11 @@ BTrace 3.0 runs on Java 8–27+. Running BTrace against a JVM older than Java 17
 # Install JBang (one time)
 curl -Ls https://sh.jbang.dev | bash -s - app setup
 
-# Trace slow methods in your running app (3.0.0-RC1, straight from Maven Central)
+# Trace slow methods in your running app (3.0.0-RC2, straight from Maven Central)
 jbang io.btrace:btrace:3.0.0-RC2 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
 ```
 
-> **3.0 is in release candidate.** The current build is `3.0.0-RC1`. `sdk install btrace` and the
+> **3.0 is in release candidate.** The current build is `3.0.0-RC2`. `sdk install btrace` and the
 > `btrace@btraceio` JBang alias do not point at it, so the commands here pin the version.
 
 ---

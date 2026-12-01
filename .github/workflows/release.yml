@@ -1209,6 +1209,36 @@ jobs:
             echo "::warning::No curated release notes at ${NOTES}; the release body will contain only auto-generated notes"
           fi
 
+      # From the workflow's own commit, not the release tag: a release cut from an older commit
+      # (3.0.0 from the 3.0.0-RC2 commit) does not carry the script in its tree.
+      - name: Checkout the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          sparse-checkout: scripts/release-previous-tag.py
+          sparse-checkout-cone-mode: false
+
+      - name: Append the generated pull-request list
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Left to GitHub (generate_release_notes), the list started at whichever tag GitHub chose:
+          # v2.2.2 for 3.0.0-RC2. release-previous-tag.py names it instead: the previous candidate
+          # for RC2 and later, the previous final release otherwise.
+          if ! PREVIOUS_TAG=$(git tag -l 'v*' | python3 -I release-tools/scripts/release-previous-tag.py "${RELEASE_VERSION}"); then
+            echo "::error::No earlier release tag found for ${RELEASE_VERSION}; refusing to let GitHub choose the range"
+            exit 1
+          fi
+          echo "Generated pull-request list: ${PREVIOUS_TAG}...${RELEASE_TAG}"
+          gh api "repos/${{ github.repository }}/releases/generate-notes" \
+            -f tag_name="${RELEASE_TAG}" -f previous_tag_name="${PREVIOUS_TAG}" \
+            --jq .body > release-body/generated.md
+          if [[ -s release-body/body.md ]]; then
+            printf '\n' >> release-body/body.md
+          fi
+          cat release-body/generated.md >> release-body/body.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         env:
@@ -1220,7 +1250,8 @@ jobs:
           prerelease: ${{ inputs.release_type == 'rc' }}
           make_latest: ${{ inputs.release_type != 'rc' }}
           body_path: release-body/body.md
-          generate_release_notes: true
+          # The list is already in body.md, generated for an explicit range (see above)
+          generate_release_notes: false
           files: |
             distributions/btrace-v${{ inputs.release_version }}-bin.tar.gz
             distributions/btrace-v${{ inputs.release_version }}-bin.zip

@@ -80,7 +80,11 @@ Maven Central artifacts are permanent, so a broken candidate is superseded by th
 usual `minor` or `patch` type.
 
 The GitHub release body is `.github/release-notes/v<version>.md` from the tagged commit, followed
-by the generated pull-request list. The file name carries the full version, so a candidate needs
+by the generated pull-request list. The list starts at the tag `scripts/release-previous-tag.py`
+names: the previous candidate for `X.Y.Z-RC2` and later, and otherwise the previous final release
+(3.0.0 lists everything since 2.2.6). The workflow runs the script from its own commit, so a
+release cut from an older commit still uses it. Left to GitHub, the list for 3.0.0-RC2 started at
+`v2.2.2`. The file name carries the full version, so a candidate needs
 its own `.github/release-notes/vX.Y.Z-RCn.md` (start from the previous candidate's file, or from
 `vX.Y.Z.md` with the links, download names, coordinates and image tags changed to the candidate);
 without it the pre-release has only the generated list.
