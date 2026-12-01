@@ -159,7 +159,8 @@ For critical releases, you can trigger a dry run first:
 DRY_RUN=true ./scripts/release.sh minor
 ```
 
-Or use the GitHub Actions UI to trigger with `dry_run: true`.
+Or use the GitHub Actions UI to trigger with `dry_run: true`. A dry run publishes nothing and skips
+the release smoke, but it fails if a [secret the release needs](#secrets) is not set.
 
 To run the live portion locally after building from a clean checkout:
 
@@ -271,8 +272,10 @@ REST API nor the GraphQL API has an operation that pins a discussion: pin it by 
 
 ### Secrets
 
-The `validate` job stops a release that is not a dry run when a secret it will need is not set,
-before anything is built or published:
+The `validate` job stops a release when a secret it will need is not set, before anything is
+built or published. A dry run checks the same secrets for the same release type: it reports any
+that are missing and keeps going, so that the build and tests still run, and the summary job then
+fails the run. A green dry run therefore means the real run will not stop on a missing secret.
 
 | Secret | Needed for | Checked for |
 |--------|------------|-------------|

@@ -83,6 +83,7 @@ jobs:
     outputs:
       branch_exists: ${{ steps.check-branch.outputs.exists }}
       create_branch: ${{ steps.check-branch.outputs.create }}
+      missing_secrets: ${{ steps.secrets.outputs.missing }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -135,7 +136,11 @@ jobs:
       # is unset reads as an empty string, and the job that needs it then fails late (Plugin
       # Portal, SDKMAN) or skips with a notice nobody reads (JBang catalog). Secrets cannot be
       # used in an `if:`, so they are passed through the environment and tested here.
+      # A dry run checks the same secrets but does not stop here, so that it still exercises the
+      # build: it reports what is missing and the summary job fails the run at the end. A green dry
+      # run therefore means the real run will not stop on a missing secret.
       - name: Check the secrets this release needs
+        id: secrets
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
@@ -149,10 +154,6 @@ jobs:
           SDKMAN_TOKEN: ${{ secrets.SDKMAN_TOKEN }}
           RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
         run: |
-          if [[ "${DRY_RUN}" == "true" ]]; then
-            echo "Dry run: nothing is published, so no secret is required"
-            exit 0
-          fi
           # Every published release stages to Maven Central
           required=(SONATYPE_USERNAME SONATYPE_PASSWORD GPG_SIGNING_KEY GPG_SIGNING_PWD)
           if [[ "${IS_RC}" != "true" ]]; then
@@ -165,7 +166,17 @@ jobs:
               missing+=("${name}")
             fi
           done
+          echo "missing=${missing[*]}" >> "$GITHUB_OUTPUT"
           if [[ ${#missing[@]} -gt 0 ]]; then
+            if [[ "${DRY_RUN}" == "true" ]]; then
+              echo "::error::Dry run: the real run would stop here. Repository secret(s) not set or empty: ${missing[*]}. Set them under Settings > Secrets and variables > Actions (docs/releasing.md lists what each is for). The dry run continues and fails at the end."
+              {
+                echo "### Missing secrets"
+                echo
+                echo "A real \`${{ inputs.release_type }}\` release would stop before the build: ${missing[*]}"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "::error::Repository secret(s) not set or empty: ${missing[*]}. Set them under Settings > Secrets and variables > Actions (docs/releasing.md lists what each is for) and run the release again; nothing has been published."
             exit 1
           fi
@@ -1939,6 +1950,22 @@ jobs:
             echo "| Project site (gh-pages) | ${{ needs.update-site.result || 'skipped' }} |"
             echo "| Announcement (Discussions) | ${{ needs.announce-discussion.result || 'skipped' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The validate job lets a dry run continue past missing secrets so that the build is still
+      # exercised; this is where such a dry run fails.
+      - name: Fail a dry run that found missing secrets
+        if: ${{ inputs.dry_run == true && needs.validate.outputs.missing_secrets != '' }}
+        env:
+          MISSING: ${{ needs.validate.outputs.missing_secrets }}
+        run: |
+          {
+            echo
+            echo "## Missing secrets"
+            echo
+            echo "The real run would stop in Validate Release, before the build: ${MISSING}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Dry run found secret(s) the real ${{ inputs.release_type }} release needs and that are not set or empty: ${MISSING}"
+          exit 1
 
   # ============================================================
   # Job 13: Cleanup
