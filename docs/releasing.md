@@ -159,7 +159,8 @@ For critical releases, you can trigger a dry run first:
 DRY_RUN=true ./scripts/release.sh minor
 ```
 
-Or use the GitHub Actions UI to trigger with `dry_run: true`.
+Or use the GitHub Actions UI to trigger with `dry_run: true`. A dry run publishes nothing and skips
+the release smoke, but it fails if a [secret the release needs](#secrets) is not set.
 
 To run the live portion locally after building from a clean checkout:
 
@@ -271,8 +272,10 @@ REST API nor the GraphQL API has an operation that pins a discussion: pin it by 
 
 ### Secrets
 
-The `validate` job stops a release that is not a dry run when a secret it will need is not set,
-before anything is built or published:
+The `validate` job stops a release when a secret it will need is not set, before anything is
+built or published. A dry run checks the same secrets for the same release type: it reports any
+that are missing and keeps going, so that the build and tests still run, and the summary job then
+fails the run. A green dry run therefore means the real run will not stop on a missing secret.
 
 | Secret | Needed for | Checked for |
 |--------|------------|-------------|
@@ -419,6 +422,19 @@ Similarly, SDKMan announcements cannot be retracted.
 - Verify credentials are valid (regenerate tokens if needed)
 - Check signing key hasn't expired
 - Review Sonatype status: https://status.sonatype.com/
+
+### Plugin Portal publication waits for approval
+- The first publication of a plugin ID goes through
+  [manual review](https://plugins.gradle.org/docs/publish-plugin#approval), and a domain-based ID
+  such as `io.btrace.extension` may need a DNS TXT record proving ownership of the domain.
+- Until it is approved, "Verify Plugin Portal availability" in `publish-gradle-plugins` fails, so
+  `release-smoke`, `finalize-tag`, `create-github-release` and the jobs after them do not run, while
+  Maven Central already has the release.
+- Once the plugins resolve, use **Re-run failed jobs** on the same workflow run. The re-run does not
+  publish the plugins again (portal versions are fixed): it finds both IDs at the release version on
+  the portal and goes straight to the availability check. This works while the run's
+  `release-commit` and `release-distributions` artifacts exist (14 days); after that, finish the
+  release by hand from the pushed `release/X.Y._` branch.
 
 ### SDKMan update fails
 - Verify SDKMan API credentials
