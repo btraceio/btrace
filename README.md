@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/btraceio/btrace/actions/workflows/continuous.yml/badge.svg?branch=main)](https://github.com/btraceio/btrace/actions/workflows/continuous.yml)
 [![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver&include_prereleases)](https://github.com/btraceio/btrace/releases)
-[![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=main)](https://codecov.io/github/btraceio/btrace?branch=main)
+[![codecov](https://codecov.io/gh/btraceio/btrace/branch/main/graph/badge.svg)](https://app.codecov.io/gh/btraceio/btrace/tree/main)
 
 ```sh
 jbang io.btrace:btrace:3.0.0-RC2 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
