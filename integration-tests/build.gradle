@@ -300,72 +300,10 @@ test {
 }
 
 // Integration-test coverage, only with -Pcoverage (gradle/coverage.gradle, .github/workflows/coverage.yml).
-// RuntimeTest passes the btraceit.coverageAgent JVM argument to every target and client JVM it
-// starts; all of them append to build/jacoco/integration.exec (the JaCoCo agent locks the file for
-// each write). Those JVMs run the classes from the masked btrace.jar, which shadow relocation has
-// rewritten, so they do not match the modules' own build/classes: JaCoCo identifies a class by the
-// checksum of its bytes. integrationCoverageReport is therefore built against the classes unpacked
-// from btrace.jar itself (bootstrap .class entries plus every META-INF/btrace/<section>/ .classdata
-// entry), with relocated libraries left out. A class in more than one section is byte-identical in
-// each, so one copy is kept.
+// RuntimeTest passes the btraceit.coverageAgent JVM argument to every target and client JVM it starts;
+// integrationCoverageReport is built against the classes shipped in btrace.jar.
 if (project.hasProperty('coverage')) {
-    def coverageAgentDir = layout.buildDirectory.dir('jacoco-agent')
-    def integrationExec = layout.buildDirectory.file('jacoco/integration.exec')
-    def shippedClassesDir = layout.buildDirectory.dir('jacoco-shipped-classes')
-
-    def extractJacocoAgent = tasks.register('extractJacocoAgent', Sync) {
-        from { zipTree(configurations.jacocoAgent.singleFile) }
-        include 'jacocoagent.jar'
-        into coverageAgentDir
-    }
-
-    test {
-        dependsOn extractJacocoAgent
-        def agentJar = coverageAgentDir.get().file('jacocoagent.jar').asFile
-        def exec = integrationExec.get().asFile
-        // inclbootstrapclasses: the bootstrap section of btrace.jar is on the boot class path.
-        // inclnolocationclasses: MaskedClassLoader defines the masked classes without a code source.
-        systemProperty 'btraceit.coverageAgent',
-                ("-javaagent:${agentJar}=destfile=${exec},append=true,includes=io.btrace.*," +
-                        "excludes=io.btrace.libs.*,inclbootstrapclasses=true,inclnolocationclasses=true").toString()
-        doFirst { project.delete(exec) }
-    }
-
-    def shippedClasses = tasks.register('shippedClasses', Sync) {
-        // copyDtraceLib writes into the same directory as btraceJar (as stageExternalTypeClientHome declares)
-        dependsOn ':btrace-dist:btraceJar', ':btrace-dist:copyDtraceLib'
-        into shippedClassesDir
-        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        includeEmptyDirs = false
-        from({ zipTree(releaseBtraceJar) }) {
-            include 'io/btrace/**/*.class'
-            exclude 'io/btrace/libs/**'
-        }
-        from({ zipTree(releaseBtraceJar) }) {
-            include 'META-INF/btrace/*/io/btrace/**/*.classdata'
-            exclude 'META-INF/btrace/*/io/btrace/libs/**'
-            eachFile { details ->
-                details.path = details.path.replaceFirst('^META-INF/btrace/[^/]+/', '').replaceFirst('\\.classdata$', '.class')
-            }
-        }
-    }
-
-    tasks.register('integrationCoverageReport', JacocoReport) {
-        group = 'verification'
-        description = 'Writes the integration-test coverage report against the classes shipped in btrace.jar (needs -Pcoverage -Pintegration).'
-        dependsOn shippedClasses
-        mustRunAfter test
-        executionData.from(integrationExec)
-        classDirectories.from(shippedClassesDir)
-        sourceDirectories.from(provider {
-            rootProject.subprojects.collectMany { sp ->
-                ['src/main/java', 'src/main/java24'].collect { new File(sp.projectDir, it) }.findAll { it.isDirectory() }
-            }
-        })
-        reports {
-            xml.required = true
-            html.required = true
-            csv.required = false
-        }
-    }
+    def integrationExec = layout.buildDirectory.file('jacoco/integration.exec').get().asFile
+    passJacocoAgent(tasks.test, 'btraceit.coverageAgent', integrationExec)
+    registerShippedClassesReport('integrationCoverageReport', [integrationExec], [tasks.test])
 }

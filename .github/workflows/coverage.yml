@@ -5,12 +5,14 @@ name: Coverage
 # (gradle/coverage.gradle is applied only with -Pcoverage), and so a Codecov outage cannot block a
 # merge: no ruleset requires this check, and the merge queue does not run it.
 #
-# Two jobs, uploaded to Codecov under separate flags so the badge shows their union:
+# Three jobs, uploaded to Codecov under separate flags so the badge shows their union:
 #   coverage              unit tests of every module (flag: unit)
-#   integration-coverage  integration-tests: RuntimeTest attaches the JaCoCo agent to every target
-#                         and client JVM it starts, and the report is built against the classes
-#                         shipped in btrace.jar (see integration-tests/build.gradle) (flag: integration)
-# Not measured: btrace-qe surfaces, and the few integration tests that start JVMs outside RuntimeTest.
+#   integration-coverage  integration-tests (flag: integration)
+#   qe-coverage           the btrace-qe harness: self tests and every case surface (flag: qe)
+# The last two measure the shipped btrace.jar: the harnesses (RuntimeTest; btrace-qe's TargetLauncher
+# and ClientLauncher) attach the JaCoCo agent to every target and client JVM they start, and the
+# reports are built against the classes unpacked from btrace.jar (gradle/coverage.gradle).
+# Not measured: the few integration tests that start JVMs outside RuntimeTest.
 on:
   push:
     branches: [ main ]
@@ -164,4 +166,67 @@ jobs:
         if: steps.tests.outcome != 'success'
         run: |
           echo "::error::Integration tests failed; the coverage above is from the tests that ran"
+          exit 1
+
+  qe-coverage:
+    runs-on: ubuntu-latest
+    # continuous.yml's qe job allows 20 minutes; the JaCoCo agent adds to every target and client JVM
+    timeout-minutes: 30
+    steps:
+      - name: Set up Java 8 (Gradle toolchain; the ubuntu-26.04 runner image has no JDK 8)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 8
+          distribution: temurin
+      - name: Set up Java 24
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 24
+          distribution: temurin
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - name: QE harness with coverage
+        # The same tasks and failure threshold as continuous.yml's qe job, which gates them; this job
+        # reports a failure too, after the upload.
+        id: tests
+        continue-on-error: true
+        run: |
+          ./gradlew --no-daemon --continue -Pcoverage \
+            :btrace-qe:qeSelfTest :btrace-qe:qe -Pqe.failOn=S2 :btrace-qe:qeCoverageReport
+      - name: Coverage summary
+        run: |
+          report=btrace-qe/build/reports/jacoco/qeCoverageReport/qeCoverageReport.xml
+          python3 -I scripts/coverage_summary.py --packages "${report}" > "${RUNNER_TEMP}/coverage-summary.md"
+          {
+            echo "## QE harness coverage"
+            echo
+            cat "${RUNNER_TEMP}/coverage-summary.md"
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: btrace-qe/build/reports/jacoco/qeCoverageReport/qeCoverageReport.xml
+          disable_search: true
+          flags: qe
+          fail_ci_if_error: false
+      - name: Coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: qe-coverage-reports
+          path: |
+            btrace-qe/build/reports/jacoco/qeCoverageReport/**
+            btrace-qe/build/qe-report/**
+      - name: Fail on harness failures
+        if: steps.tests.outcome != 'success'
+        run: |
+          echo "::error::The QE harness failed; the coverage above is from the cases that ran"
           exit 1

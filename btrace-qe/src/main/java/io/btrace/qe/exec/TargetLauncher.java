@@ -40,6 +40,7 @@ public final class TargetLauncher {
 
     List<String> cmd = new ArrayList<>();
     cmd.add(env.javaExecutable());
+    cmd.addAll(env.coverageJvmArgs());
     cmd.addAll(resolvePlaceholders(given.jvmArgs(), env.btraceJarPath(), runDir, port, targetDir));
     if (source == null) {
       cmd.add("-cp");

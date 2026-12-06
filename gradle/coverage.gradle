@@ -34,3 +34,77 @@ tasks.register('coverageReport', JacocoReport) {
         csv.required = false
     }
 }
+
+// Coverage of the shipped btrace.jar, for suites that start their own target and client JVMs
+// (integration-tests, btrace-qe). Those JVMs get jacocoAgentArg(execFile) as a JVM argument and
+// append to execFile; the JaCoCo agent locks the file for each write, so concurrent JVMs are safe.
+// They run the classes from the masked btrace.jar, which shadow relocation has rewritten, so they
+// do not match the modules' own build/classes: JaCoCo identifies a class by a checksum of its bytes.
+// registerShippedClassesReport therefore builds the report against the classes unpacked from
+// btrace.jar itself (bootstrap .class entries plus every META-INF/btrace/<section>/ .classdata
+// entry), with relocated libraries left out. A class in more than one section is byte-identical in
+// each, so one copy is kept.
+
+def coverageAgentDir = layout.buildDirectory.dir('jacoco-agent')
+def extractJacocoAgent = tasks.register('extractJacocoAgent', Sync) {
+    from { zipTree(configurations.jacocoAgent.singleFile) }
+    include 'jacocoagent.jar'
+    into coverageAgentDir
+}
+
+// inclbootstrapclasses: the bootstrap section of btrace.jar is on the boot class path.
+// inclnolocationclasses: MaskedClassLoader defines the masked classes without a code source.
+ext.jacocoAgentArg = { File execFile ->
+    ("-javaagent:${coverageAgentDir.get().file('jacocoagent.jar').asFile}=destfile=${execFile}," +
+            "append=true,includes=io.btrace.*,excludes=io.btrace.libs.*," +
+            "inclbootstrapclasses=true,inclnolocationclasses=true").toString()
+}
+
+// Makes task (a Test or JavaExec) pass the agent argument in the given system property and start
+// from an empty execFile.
+ext.passJacocoAgent = { Task task, String property, File execFile ->
+    task.dependsOn extractJacocoAgent
+    task.systemProperty property, jacocoAgentArg(execFile)
+    task.doFirst { project.delete(execFile) }
+}
+
+ext.registerShippedClassesReport = { String reportName, List<File> execFiles, List<Object> after ->
+    def shippedJar = project(':btrace-dist').layout.buildDirectory.file("resources/main/v${project.version}/libs/btrace.jar")
+    def shippedClassesDir = layout.buildDirectory.dir('jacoco-shipped-classes')
+    def shippedClasses = tasks.register('shippedClasses', Sync) {
+        // copyDtraceLib writes into the same directory as btraceJar
+        dependsOn ':btrace-dist:btraceJar', ':btrace-dist:copyDtraceLib'
+        into shippedClassesDir
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        includeEmptyDirs = false
+        from({ zipTree(shippedJar) }) {
+            include 'io/btrace/**/*.class'
+            exclude 'io/btrace/libs/**'
+        }
+        from({ zipTree(shippedJar) }) {
+            include 'META-INF/btrace/*/io/btrace/**/*.classdata'
+            exclude 'META-INF/btrace/*/io/btrace/libs/**'
+            eachFile { details ->
+                details.path = details.path.replaceFirst('^META-INF/btrace/[^/]+/', '').replaceFirst('\\.classdata$', '.class')
+            }
+        }
+    }
+    tasks.register(reportName, JacocoReport) {
+        group = 'verification'
+        description = 'Writes a coverage report against the classes shipped in btrace.jar (needs -Pcoverage).'
+        dependsOn shippedClasses
+        mustRunAfter after
+        executionData.from(execFiles)
+        classDirectories.from(shippedClassesDir)
+        sourceDirectories.from(provider {
+            rootProject.subprojects.collectMany { sp ->
+                ['src/main/java', 'src/main/java24'].collect { new File(sp.projectDir, it) }.findAll { it.isDirectory() }
+            }
+        })
+        reports {
+            xml.required = true
+            html.required = true
+            csv.required = false
+        }
+    }
+}
