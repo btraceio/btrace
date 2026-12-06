@@ -1,0 +1,97 @@
+name: Coverage
+
+# Unit-test coverage for every module, uploaded to Codecov (the README badge) and summarized on the
+# run page. A separate workflow so the JaCoCo agent never runs in the required build and test jobs
+# (gradle/coverage.gradle is applied only with -Pcoverage), and so a Codecov outage cannot block a
+# merge: no ruleset requires this check, and the merge queue does not run it.
+#
+# Integration tests (integration-tests, btrace-qe) run the agent from the masked btrace.jar in a
+# separate target JVM, so their coverage is not measured here.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The same toolchains as continuous.yml's build job: 8 (main code), 24 (java24 source set),
+      # 28-ea (classFileApiBackendTest, which fails on CI without it), 21 to run Gradle.
+      - name: Set up Java 8 (Gradle toolchain; the ubuntu-26.04 runner image has no JDK 8)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 8
+          distribution: temurin
+      - name: Set up Java 24
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 24
+          distribution: temurin
+      - name: Set up Java 28 (EA, runs the ClassFile API backend tests on version-72 class files)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 28-ea
+          distribution: temurin
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - name: Unit tests with coverage
+        # --continue: a failing module still leaves the other modules' reports. Test failures are
+        # gated by continuous.yml; this job reports them too, after the upload.
+        id: tests
+        continue-on-error: true
+        run: |
+          ./gradlew --no-daemon --continue -Pcoverage \
+            test :btrace-agent:classFileApiBackendTest coverageReport
+      - name: Coverage summary
+        id: summary
+        run: |
+          python3 -I scripts/coverage_summary.py . > "${RUNNER_TEMP}/coverage-summary.md"
+          {
+            echo "## Unit-test coverage"
+            echo
+            cat "${RUNNER_TEMP}/coverage-summary.md"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          files=$(find . -path ./.git -prune -o -path '*/build/reports/jacoco/coverageReport/coverageReport.xml' -print | sort | paste -sd, -)
+          echo "files=${files}" >> "${GITHUB_OUTPUT}"
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ${{ steps.summary.outputs.files }}
+          disable_search: true
+          flags: unit
+          fail_ci_if_error: false
+      - name: Coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-reports
+          path: |
+            **/build/reports/jacoco/coverageReport/**
+      - name: Fail on test failures
+        if: steps.tests.outcome != 'success'
+        run: |
+          echo "::error::Unit tests failed; the coverage above is from the tests that ran"
+          exit 1

@@ -1,0 +1,36 @@
+//
+// Unit-test coverage, applied to every subproject by common.gradle when the build runs with
+// -Pcoverage (the coverage workflow, .github/workflows/coverage.yml). Without the property nothing
+// here is applied, so ordinary builds and the test matrix run without the JaCoCo agent.
+//
+// coverageReport writes build/reports/jacoco/coverageReport/coverageReport.xml from the execution
+// data of whichever Test tasks ran (test, and in btrace-agent classFileApiBackendTest). It is a
+// separate task from jacocoTestReport because btrace-core's jacocoTestReport is narrowed to the
+// v2 protocol package for v2-protocol-tests.yml; coverageReport covers every main class.
+//
+
+apply plugin: 'jacoco'
+
+jacoco {
+    toolVersion = '0.8.16'
+}
+
+def coverageSourceSets = [sourceSets.main]
+if (sourceSets.findByName('java24') != null) {
+    // btrace-agent's ClassFile API backend ships in the agent jar, so it counts as main code
+    coverageSourceSets << sourceSets.java24
+}
+
+tasks.register('coverageReport', JacocoReport) {
+    group = 'verification'
+    description = 'Writes an XML and HTML unit-test coverage report for this module (needs -Pcoverage).'
+    mustRunAfter tasks.withType(Test)
+    sourceDirectories.from(coverageSourceSets.collect { it.allJava.srcDirs })
+    classDirectories.from(coverageSourceSets.collect { it.output.classesDirs })
+    executionData.from(fileTree(layout.buildDirectory.dir('jacoco')).include('*.exec'))
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+}

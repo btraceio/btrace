@@ -149,6 +149,7 @@ weekly schedule.
 
 ### 7. Other workflows
 
+- `coverage.yml` - unit-test coverage of every module on pushes to `main`, pull requests and manual dispatch: `./gradlew -Pcoverage test :btrace-agent:classFileApiBackendTest coverageReport` (JaCoCo is applied only with `-Pcoverage`, see `gradle/coverage.gradle`), a per-module table on the run summary (`scripts/coverage_summary.py`), and an upload to Codecov (`codecov.yml`; uploads to `main` need the `CODECOV_TOKEN` secret). Not a required check, and not run in the merge queue. Integration tests are not measured
 - `pr-metadata.yml` - checks pull request metadata (`scripts/guardrails/check_pr_metadata.py`) when a PR is opened, edited or updated
 - `sdkman-set-default.yml` - manual dispatch; sets the given version as the SDKMAN default
 - `update-jdk-versions.yml` - weekly (Monday 06:00 UTC) and manual; checks for newer JDK test versions
@@ -282,6 +283,8 @@ commit message does not trigger it; see the `jmh-benchmarks` job above.
 - Step summary provides quick overview
 
 ## Code Coverage
+
+Whole-project unit-test coverage comes from `coverage.yml` (see [Other workflows](#7-other-workflows)). The configuration below is the narrower v2 protocol report.
 
 ### JaCoCo Configuration
 
