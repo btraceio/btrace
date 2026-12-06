@@ -3,6 +3,12 @@
 # requires them.
 codecov:
   branch: main
+  notify:
+    # Wait for all three uploads (one per coverage.yml job) before commenting or setting a status.
+    # The unit report arrives minutes before the others, and a comparison made from it alone reports
+    # a drop of several points that is not real. If a job fails before its upload, that commit gets
+    # no Codecov comment or status.
+    after_n_builds: 3
 coverage:
   status:
     project:
@@ -13,4 +19,6 @@ coverage:
         informational: true
 comment:
   layout: "condensed_header, diff, flags"
+  # The PR comment has its own setting; see codecov.notify.after_n_builds above
+  after_n_builds: 3
   require_changes: true
