@@ -149,7 +149,9 @@ weekly schedule.
 
 ### 7. Other workflows
 
-- `coverage.yml` - unit-test coverage of every module on pushes to `main`, pull requests and manual dispatch: `./gradlew -Pcoverage test :btrace-agent:classFileApiBackendTest coverageReport` (JaCoCo is applied only with `-Pcoverage`, see `gradle/coverage.gradle`), a per-module table on the run summary (`scripts/coverage_summary.py`), and an upload to Codecov (`codecov.yml`; uploads to `main` need the `CODECOV_TOKEN` secret). Not a required check, and not run in the merge queue. Integration tests are not measured
+- `coverage.yml` - coverage on pushes to `main`, pull requests and manual dispatch, uploaded to Codecov (`codecov.yml`; uploads to `main` need the `CODECOV_TOKEN` secret) and summarized on the run page (`scripts/coverage_summary.py`). Not a required check, and not run in the merge queue. JaCoCo is applied only with `-Pcoverage` (`gradle/coverage.gradle`). Two jobs:
+  - `coverage` (flag `unit`): `./gradlew -Pcoverage test :btrace-agent:classFileApiBackendTest coverageReport`, a table per module
+  - `integration-coverage` (flag `integration`): `./gradlew -Pintegration -PCI -Pcoverage :integration-tests:test :integration-tests:integrationCoverageReport`. `RuntimeTest` adds the JaCoCo agent to every target and client JVM it starts, and the report is built against the classes unpacked from `btrace.jar`, because shadow relocation rewrites the classes that use relocated libraries; a table per package. The `btrace-qe` surfaces and integration tests that start JVMs outside `RuntimeTest` are not measured
 - `pr-metadata.yml` - checks pull request metadata (`scripts/guardrails/check_pr_metadata.py`) when a PR is opened, edited or updated
 - `sdkman-set-default.yml` - manual dispatch; sets the given version as the SDKMAN default
 - `update-jdk-versions.yml` - weekly (Monday 06:00 UTC) and manual; checks for newer JDK test versions

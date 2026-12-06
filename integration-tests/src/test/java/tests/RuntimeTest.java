@@ -126,6 +126,18 @@ public abstract class RuntimeTest {
   /** Provide extra JVM args */
   private static final List<String> extraJvmArgs = new ArrayList<>();
 
+  /**
+   * The JaCoCo agent argument for every target and client JVM this harness starts, from the {@code
+   * btraceit.coverageAgent} system property that integration-tests/build.gradle sets when Gradle
+   * runs with -Pcoverage; empty otherwise. Inserted right after the {@code java} executable. The
+   * property name deliberately lacks the {@code btrace.} prefix, which would forward it to targets
+   * as a plain system property.
+   */
+  static List<String> coverageJvmArgs() {
+    String agent = System.getProperty("btraceit.coverageAgent", "");
+    return agent.isEmpty() ? Collections.emptyList() : Collections.singletonList(agent);
+  }
+
   protected boolean attachDebugger = false;
   protected String targetExtensionPath;
   protected String clientBtraceLibs;
@@ -417,6 +429,7 @@ public abstract class RuntimeTest {
     args.add("-Dbtrace.test=test");
     args.add(testApp);
 
+    args.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(args);
     configureTargetEnvironment(pb);
 
@@ -623,6 +636,7 @@ public abstract class RuntimeTest {
     args.add("-Dbtrace.test=test");
     args.add(testApp);
 
+    args.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(args);
     configureTargetEnvironment(pb);
 
@@ -842,6 +856,7 @@ public abstract class RuntimeTest {
     args.add(agentSetup);
     args.add(testApp);
 
+    args.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(args);
     configureTargetEnvironment(pb);
 
@@ -1272,6 +1287,7 @@ public abstract class RuntimeTest {
     args.add(testApp);
     args.addAll(Arrays.asList(cmdArgs));
 
+    args.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(args);
     configureTargetEnvironment(pb);
 
@@ -1317,6 +1333,7 @@ public abstract class RuntimeTest {
               "jdk.attach/sun.tools.attach=ALL-UNNAMED"));
     }
 
+    argVals.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(argVals);
 
     pb.environment().remove("JAVA_TOOL_OPTIONS");
@@ -1467,6 +1484,7 @@ public abstract class RuntimeTest {
           1,
           Arrays.asList("--add-exports", "jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"));
     }
+    argVals.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(argVals);
 
     pb.environment().remove("JAVA_TOOL_OPTIONS");
@@ -1597,6 +1615,7 @@ public abstract class RuntimeTest {
           Arrays.asList("--add-exports", "jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"));
     }
     replaceClientBtraceLibs(argVals);
+    argVals.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(argVals);
 
     pb.environment().remove("JAVA_TOOL_OPTIONS");
@@ -1714,6 +1733,7 @@ public abstract class RuntimeTest {
           1,
           Arrays.asList("--add-exports", "jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"));
     }
+    argVals.addAll(1, coverageJvmArgs());
     ProcessBuilder pb = new ProcessBuilder(argVals);
 
     pb.environment().remove("JAVA_TOOL_OPTIONS");

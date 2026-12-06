@@ -1,4 +1,4 @@
-# Codecov settings for the reports .github/workflows/coverage.yml uploads (unit tests only).
+# Codecov settings for the reports .github/workflows/coverage.yml uploads (flags: unit, integration).
 # The statuses are informational: they show the numbers on a PR but never fail it, and no ruleset
 # requires them.
 codecov:
