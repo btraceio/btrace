@@ -28,6 +28,7 @@ public final class ClientLauncher {
       throws IOException {
     List<String> cmd = new ArrayList<>();
     cmd.add(env.javaExecutable());
+    cmd.addAll(env.coverageJvmArgs());
     cmd.add("-XX:+IgnoreUnrecognizedVMOptions");
     if (env.isModularJdk()) {
       cmd.add("-XX:+AllowRedefinitionToAddDeleteMethods");

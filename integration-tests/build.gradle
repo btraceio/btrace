@@ -298,3 +298,12 @@ test {
         systemProperty 'CI', System.getenv('CI')
     }
 }
+
+// Integration-test coverage, only with -Pcoverage (gradle/coverage.gradle, .github/workflows/coverage.yml).
+// RuntimeTest passes the btraceit.coverageAgent JVM argument to every target and client JVM it starts;
+// integrationCoverageReport is built against the classes shipped in btrace.jar.
+if (project.hasProperty('coverage')) {
+    def integrationExec = layout.buildDirectory.file('jacoco/integration.exec').get().asFile
+    passJacocoAgent(tasks.test, 'btraceit.coverageAgent', integrationExec)
+    registerShippedClassesReport('integrationCoverageReport', [integrationExec], [tasks.test])
+}

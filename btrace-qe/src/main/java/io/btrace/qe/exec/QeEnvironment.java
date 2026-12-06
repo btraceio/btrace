@@ -22,6 +22,8 @@ import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
 
 public final class QeEnvironment {
   public static final long DEFAULT_TIMEOUT_MS = 30_000L;
@@ -87,6 +89,16 @@ public final class QeEnvironment {
 
   public String javaExecutable() {
     return Paths.get(javaHome, "bin", "java").toString();
+  }
+
+  /**
+   * JVM arguments to put right after {@link #javaExecutable()} in every target and client command:
+   * the JaCoCo agent from the {@code qe.coverageAgent} system property, which
+   * btrace-qe/build.gradle sets only when Gradle runs with -Pcoverage. Empty otherwise.
+   */
+  public List<String> coverageJvmArgs() {
+    String agent = System.getProperty("qe.coverageAgent", "");
+    return agent.isEmpty() ? Collections.emptyList() : Collections.singletonList(agent);
   }
 
   public String jcmdPath() {

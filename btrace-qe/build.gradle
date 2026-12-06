@@ -103,3 +103,14 @@ task qeSelfTest(type: Test) {
         events 'passed', 'skipped', 'failed'
     }
 }
+
+// Coverage of the shipped btrace.jar under the QE harness, only with -Pcoverage (gradle/coverage.gradle,
+// .github/workflows/coverage.yml). TargetLauncher and ClientLauncher pass the qe.coverageAgent JVM
+// argument to every JVM they start; qeCoverageReport is built against the classes in btrace.jar.
+if (project.hasProperty('coverage')) {
+    def qeExec = layout.buildDirectory.file('jacoco/qe.exec').get().asFile
+    def qeSelfTestExec = layout.buildDirectory.file('jacoco/qe-self-test.exec').get().asFile
+    passJacocoAgent(tasks.qe, 'qe.coverageAgent', qeExec)
+    passJacocoAgent(tasks.qeSelfTest, 'qe.coverageAgent', qeSelfTestExec)
+    registerShippedClassesReport('qeCoverageReport', [qeExec, qeSelfTestExec], [tasks.qe, tasks.qeSelfTest])
+}
