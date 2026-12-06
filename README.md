@@ -2,7 +2,7 @@
 
 **Trace a running JVM in one line. No restart, nothing left behind.**
 
-[![CI](https://github.com/btraceio/btrace/workflows/BTrace%20CI%2FCD/badge.svg?branch=main)](https://github.com/btraceio/btrace/actions)
+[![CI](https://github.com/btraceio/btrace/actions/workflows/continuous.yml/badge.svg?branch=main)](https://github.com/btraceio/btrace/actions/workflows/continuous.yml)
 [![Release](https://img.shields.io/github/v/release/btraceio/btrace?sort=semver&include_prereleases)](https://github.com/btraceio/btrace/releases)
 [![codecov](https://codecov.io/github/btraceio/btrace/coverage.svg?branch=main)](https://codecov.io/github/btraceio/btrace?branch=main)
 
