@@ -756,6 +756,15 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       private final int[] sHitSlot = {-1}; // shared Adaptive sampling decision (0=skip, 1=sample)
       private final boolean[] entryInjected = {false};
       private Label startLabel;
+      // A constructor's prologue (entry timestamp, entry probes, start of the exception-exit
+      // range) runs once this(...)/super(...) has initialized 'this', as in the ASM backend.
+      // Before that, code that uses 'this' fails verification, and so does a handler covering
+      // code where 'this' is uninitialized. Until then, count the 'new' allocations whose <init>
+      // is still to come, so the delegating call is the first <init> invoked while none is
+      // outstanding.
+      private final boolean isConstructor = Constants.CONSTRUCTOR.equals(methodName);
+      private boolean tryStartBound = false;
+      private int uninitializedAllocations = 0;
       private int pendingLine = -1;
       private int lastLine = -1;
       private final Deque<PendingNew> pendingNewStack = new ArrayDeque<>();
@@ -778,6 +787,34 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
 
       @Override
       public void accept(CodeBuilder cb, CodeElement ce) {
+        if (!isConstructor || entryInjected[0]) {
+          acceptElement(cb, ce);
+          return;
+        }
+        if (ce instanceof ReturnInstruction) {
+          // A constructor that calls no this(...)/super(...) (only java.lang.Object's)
+          injectPrologue(cb);
+        }
+        acceptElement(cb, ce);
+        if (ce instanceof NewObjectInstruction) {
+          uninitializedAllocations++;
+        } else if (ce instanceof InvokeInstruction ii
+            && ii.opcode() == Opcode.INVOKESPECIAL
+            && isConstructorCall(ii)) {
+          if (uninitializedAllocations > 0) {
+            uninitializedAllocations--;
+          } else {
+            // this(...)/super(...) has returned: 'this' is initialized from here on
+            injectPrologue(cb);
+            // The LINE BEFORE probe held back for the delegating call's line fires now
+            if (lastLine != -1) {
+              emitLineHandlers(cb, Where.BEFORE, lastLine);
+            }
+          }
+        }
+      }
+
+      private void acceptElement(CodeBuilder cb, CodeElement ce) {
         if (ce instanceof LineNumber lineNumber) {
           if (lastLine != -1) {
             emitLineHandlers(cb, Where.AFTER, lastLine);
@@ -788,61 +825,15 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
           return;
         }
 
-        if (!entryInjected[0] && !(ce instanceof PseudoInstruction)) {
-          entryInjected[0] = true;
-          if (hasDuration) {
-            entryTsSlot[0] = cb.allocateLocal(TypeKind.LONG);
-            cb.invokestatic(
-                ClassDesc.ofInternalName("java/lang/System"),
-                "nanoTime",
-                MethodTypeDesc.ofDescriptor("()J"));
-            cb.storeLocal(TypeKind.LONG, entryTsSlot[0]);
-          }
-          if (needsExceptionHandler) {
-            // Bind try-region start AFTER the entry-timestamp store so that entryTsSlot is
-            // always LONG (never TOP) at every throw-point within [startLabel, endLabel).
-            // The exception handler loads entryTsSlot to compute the duration; if startLabel
-            // were bound before the lstore, the verifier would see entryTsSlot as TOP at the
-            // handler entry (because the nanoTime invokestatic before the lstore can throw),
-            // and the subsequent lload would fail verification.
-            cb.labelBinding(startLabel);
-          }
-          // Adaptive sampling: call hitAdaptive once and store the decision.
-          // This must happen before any probe calls, including those for ENTRY handlers that
-          // lack their own Adaptive annotation, so that RETURN/ERROR handlers always find a
-          // valid value in sHitSlot regardless of whether there are any ENTRY probes.
-          if (hasAdaptiveHandlers) {
-            cb.ldc(samplingMethodId);
-            cb.invokestatic(CD_METHOD_TRACKER, "hitAdaptive", HIT_DESC);
-            cb.istore(sHitSlot[0]);
-          }
-          for (ProbeHandler ph : entryHandlers) {
-            if (ph.om.getSamplerKind() == Sampled.Sampler.Adaptive) {
-              // Use pre-computed sHitSlot; do not call hitAdaptive again.
-              Label skipLabel = cb.newLabel();
-              cb.iload(sHitSlot[0]);
-              cb.ifeq(skipLabel);
-              emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1);
-              cb.labelBinding(skipLabel);
-            } else {
-              emitWithSamplingGuard(
-                  cb, ph, samplingMethodId,
-                  () -> emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1));
-            }
-          }
-          if (isSynchronizedMethod) {
-            for (ProbeHandler ph : syncEntryHandlers) {
-              if (ph.om.getLocation().getWhere() == Where.AFTER && canEmitSyncProbe(ph, loader)) {
-                if (emitSyncMethodProbe(cb, ph, javaClassName, methodName, isStatic)) {
-                  anyMatch[0] = true;
-                }
-              }
-            }
-          }
+        if (!isConstructor && !entryInjected[0] && !(ce instanceof PseudoInstruction)) {
+          injectPrologue(cb);
         }
 
         if (pendingLine != -1 && !(ce instanceof PseudoInstruction)) {
-          emitLineHandlers(cb, Where.BEFORE, pendingLine);
+          // In a constructor, LINE BEFORE probes wait for the prologue (see accept)
+          if (entryInjected[0]) {
+            emitLineHandlers(cb, Where.BEFORE, pendingLine);
+          }
           pendingLine = -1;
         }
 
@@ -1592,6 +1583,60 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         cb.with(ce);
       }
 
+      private void injectPrologue(CodeBuilder cb) {
+        entryInjected[0] = true;
+        if (hasDuration) {
+          entryTsSlot[0] = cb.allocateLocal(TypeKind.LONG);
+          cb.invokestatic(
+              ClassDesc.ofInternalName("java/lang/System"),
+              "nanoTime",
+              MethodTypeDesc.ofDescriptor("()J"));
+          cb.storeLocal(TypeKind.LONG, entryTsSlot[0]);
+        }
+        if (needsExceptionHandler) {
+          // Bind try-region start AFTER the entry-timestamp store so that entryTsSlot is
+          // always LONG (never TOP) at every throw-point within [startLabel, endLabel).
+          // The exception handler loads entryTsSlot to compute the duration; if startLabel
+          // were bound before the lstore, the verifier would see entryTsSlot as TOP at the
+          // handler entry (because the nanoTime invokestatic before the lstore can throw),
+          // and the subsequent lload would fail verification.
+          cb.labelBinding(startLabel);
+          tryStartBound = true;
+        }
+        // Adaptive sampling: call hitAdaptive once and store the decision.
+        // This must happen before any probe calls, including those for ENTRY handlers that
+        // lack their own Adaptive annotation, so that RETURN/ERROR handlers always find a
+        // valid value in sHitSlot regardless of whether there are any ENTRY probes.
+        if (hasAdaptiveHandlers) {
+          cb.ldc(samplingMethodId);
+          cb.invokestatic(CD_METHOD_TRACKER, "hitAdaptive", HIT_DESC);
+          cb.istore(sHitSlot[0]);
+        }
+        for (ProbeHandler ph : entryHandlers) {
+          if (ph.om.getSamplerKind() == Sampled.Sampler.Adaptive) {
+            // Use pre-computed sHitSlot; do not call hitAdaptive again.
+            Label skipLabel = cb.newLabel();
+            cb.iload(sHitSlot[0]);
+            cb.ifeq(skipLabel);
+            emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1);
+            cb.labelBinding(skipLabel);
+          } else {
+            emitWithSamplingGuard(
+                cb, ph, samplingMethodId,
+                () -> emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1));
+          }
+        }
+        if (isSynchronizedMethod) {
+          for (ProbeHandler ph : syncEntryHandlers) {
+            if (ph.om.getLocation().getWhere() == Where.AFTER && canEmitSyncProbe(ph, loader)) {
+              if (emitSyncMethodProbe(cb, ph, javaClassName, methodName, isStatic)) {
+                anyMatch[0] = true;
+              }
+            }
+          }
+        }
+      }
+
       private void emitLineHandlers(CodeBuilder cb, Where where, int line) {
         for (ProbeHandler ph : lineHandlers) {
           if (ph.om.getLocation().getWhere() == where
@@ -1611,9 +1656,10 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         }
 
         // Inject an exception-exit handler for @Duration (on RETURN probes) and ERROR probes.
-        // startLabel is non-null iff needsExceptionHandler; entryInjected guards against
-        // methods that have no real instructions (impossible for valid class files).
-        if (startLabel == null || !entryInjected[0]) return;
+        // startLabel is non-null iff needsExceptionHandler. It stays unbound in a method with no
+        // real instructions (impossible for valid class files) and in a constructor that never
+        // calls this(...)/super(...) (only java.lang.Object's); such methods get no handler.
+        if (startLabel == null || !tryStartBound) return;
 
         List<ProbeHandler> durationHandlers = new ArrayList<>();
         for (ProbeHandler ph : returnHandlers) {
@@ -3486,7 +3532,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
 
     for (int i = 0; i < argTypes.length; i++) {
       if (i == om.getSelfParameter()) {
-        if (isStatic || (isEntry && methodName.equals("<init>"))) {
+        if (isStatic) {
           cb.aconst_null();
         } else {
           cb.aload(0);

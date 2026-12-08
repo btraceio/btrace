@@ -1,0 +1,38 @@
+# Traces on which the ASM and ClassFile API backends are known to behave differently, checked
+# by BackendParityTest. One per line: <trace>: <why>. Remove a line once the difference is fixed.
+# The test fails on a difference not listed here and on a listed one that no longer occurs.
+
+# The ClassFile API output fails verification where ASM drops the handler or emits valid code.
+onmethod/ArgsBadSelf: VerifyError; ASM skips a handler whose @Self type does not match the class
+onmethod/ArgsMismatch: VerifyError; ASM skips a handler whose argument types do not match
+onmethod/ArgsMismatchTwice: VerifyError; ASM skips a handler whose argument types do not match
+onmethod/NewArrayIntAfter: VerifyError for NEWARRAY AFTER with @Return
+onmethod/NewArrayStringAfter: VerifyError for NEWARRAY AFTER with @Return
+onmethod/leveled/NewArrayIntAfter: VerifyError for NEWARRAY AFTER with @Return
+onmethod/leveled/NewArrayStringAfter: VerifyError for NEWARRAY AFTER with @Return
+
+# Handlers that return a value (RETURN and CALL AFTER) are not supported: the class is skipped.
+onmethod/ArgsReturnAugmented: handler with a non-void return type is not supported
+onmethod/ArgsReturnAugmented1: handler with a non-void return type is not supported
+onmethod/MethodCallReturnAugmented: handler with a non-void return type is not supported
+onmethod/MethodCallReturnAugmented1: handler with a non-void return type is not supported
+onmethod/leveled/ArgsReturnAugmented: handler with a non-void return type is not supported
+onmethod/leveled/ArgsReturnAugmented1: handler with a non-void return type is not supported
+onmethod/leveled/MethodCallReturnAugmented: handler with a non-void return type is not supported
+onmethod/leveled/MethodCallReturnAugmented1: handler with a non-void return type is not supported
+
+# Matching
+onmethod/MatchAnnotated: methods matched by annotation (method = "@...") are not matched
+issues/BTRACE106: methods matched by annotation (method = "@/.*Deprecated/") are not matched
+onmethod/ArgsSigMatch: exactTypeMatch is ignored, so a handler declaring List fires for ArrayList
+
+# Handler arguments
+TraceAllTest: @ProbeMethodName(fqn = true) passes the simple method name
+issues/BTRACE256: @ProbeMethodName(fqn = true) passes the simple method name
+onmethod/ArgsNoSelf: @ProbeMethodName(fqn = true) passes the simple method name
+onmethod/leveled/ArgsNoSelf: @ProbeMethodName(fqn = true) passes the simple method name
+onmethod/ArgsReturnVoid: a RETURN handler with @Return Void on a void method is skipped; ASM passes null
+
+# Order: two RETURN handlers on one method fire in declaration order; ASM fires them in reverse
+onmethod/ArgsDuration2: handlers at the same return fire in the opposite order
+onmethod/leveled/ArgsDuration2: handlers at the same return fire in the opposite order

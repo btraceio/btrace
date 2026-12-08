@@ -52,9 +52,9 @@ class BackendSelectorTest {
   @Test
   void loadedClassFileApiBackendHandlesVersionsAboveTheAsmCeiling() {
     InstrumentationBackend classFileApi = new StubBackend();
-    assertSame(classFileApi, BackendSelector.choose(72, classFileApi, null));
+    assertSame(classFileApi, BackendSelector.choose(72, false, classFileApi, null));
     assertInstanceOf(
-        AsmInstrumentationBackend.class, BackendSelector.choose(71, classFileApi, null));
+        AsmInstrumentationBackend.class, BackendSelector.choose(71, false, classFileApi, null));
   }
 
   @Test
@@ -62,10 +62,69 @@ class BackendSelectorTest {
     Throwable loadFailure = new NoClassDefFoundError("java/lang/classfile/ClassFile");
     IllegalStateException e =
         assertThrows(
-            IllegalStateException.class, () -> BackendSelector.choose(72, null, loadFailure));
+            IllegalStateException.class,
+            () -> BackendSelector.choose(72, false, null, loadFailure));
     assertSame(loadFailure, e.getCause());
     assertTrue(e.getMessage().contains("major version 72"), e.getMessage());
     assertTrue(e.getMessage().contains("java/lang/classfile/ClassFile"), e.getMessage());
+  }
+
+  @Test
+  void preferredClassFileApiBackendHandlesEveryVersionFromJava7() {
+    InstrumentationBackend classFileApi = new StubBackend();
+    assertSame(classFileApi, BackendSelector.choose(51, true, classFileApi, null));
+    assertSame(classFileApi, BackendSelector.choose(65, true, classFileApi, null));
+    assertSame(classFileApi, BackendSelector.choose(72, true, classFileApi, null));
+  }
+
+  @Test
+  void preferredClassFileApiBackendLeavesPreJava7ClassFilesToAsm() {
+    // Probes are invokedynamic calls; only the ASM backend raises older class files to version 51
+    InstrumentationBackend classFileApi = new StubBackend();
+    assertInstanceOf(
+        AsmInstrumentationBackend.class, BackendSelector.choose(50, true, classFileApi, null));
+    assertInstanceOf(
+        AsmInstrumentationBackend.class, BackendSelector.choose(49, true, classFileApi, null));
+  }
+
+  @Test
+  void unavailablePreferredClassFileApiBackendFallsBackToAsm() {
+    Throwable loadFailure = new NoClassDefFoundError("java/lang/classfile/ClassFile");
+    assertInstanceOf(
+        AsmInstrumentationBackend.class, BackendSelector.choose(65, true, null, loadFailure));
+    // Above the ASM ceiling there is nothing to fall back to
+    assertThrows(
+        IllegalStateException.class, () -> BackendSelector.choose(72, true, null, loadFailure));
+  }
+
+  @Test
+  void backendPropertyValues() {
+    assertFalse(BackendSelector.isClassFileApiPreferred(null));
+    assertFalse(BackendSelector.isClassFileApiPreferred(""));
+    assertFalse(BackendSelector.isClassFileApiPreferred("auto"));
+    assertFalse(BackendSelector.isClassFileApiPreferred("asm"));
+    assertTrue(BackendSelector.isClassFileApiPreferred("classfile"));
+    assertTrue(BackendSelector.isClassFileApiPreferred(" ClassFile "));
+  }
+
+  @Test
+  void backendPropertySelectsClassFileApiBackendForJava21Classes() {
+    String previous = System.getProperty(BackendSelector.BACKEND_PROPERTY);
+    System.setProperty(BackendSelector.BACKEND_PROPERTY, "classfile");
+    try {
+      String expected =
+          javaFeatureVersion() >= 24
+              ? "io.btrace.instr.ClassFileApiBackend"
+              : AsmInstrumentationBackend.class.getName();
+      assertEquals(expected, BackendSelector.select(65).getClass().getName());
+    } finally {
+      if (previous == null) {
+        System.clearProperty(BackendSelector.BACKEND_PROPERTY);
+      } else {
+        System.setProperty(BackendSelector.BACKEND_PROPERTY, previous);
+      }
+    }
+    assertInstanceOf(AsmInstrumentationBackend.class, BackendSelector.select(65));
   }
 
   private static int javaFeatureVersion() {

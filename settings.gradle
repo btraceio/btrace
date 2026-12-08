@@ -38,6 +38,7 @@ subDirs.each { File dir ->
 include "integration-tests"
 include "benchmarks:agent-benchmark"
 include "benchmarks:runtime-benchmarks"
+include "benchmarks:instrumentation-backends"
 
 // Explicitly include nested extension modules
 include 'btrace-extensions:btrace-metrics'

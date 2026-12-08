@@ -24,25 +24,38 @@ import org.slf4j.LoggerFactory;
  * handles versions &le; {@link AsmInstrumentationBackend#MAX_ASM_MAJOR_VERSION}. For higher
  * versions the JDK ClassFile API backend is attempted; it is loaded reflectively so there is no
  * compile-time dependency on {@code java.lang.classfile} in the main (Java 8-compiled) source set.
+ *
+ * <p>The {@value #BACKEND_PROPERTY} system property overrides that split. {@code classfile} sends
+ * every class from Java 7 on to the ClassFile API backend when it can load (JDK 24+), and falls
+ * back to ASM where it cannot. The default, {@code auto}, keeps the split by version. The property
+ * is read for each class, so the agent argument {@code $btrace.instr.backend=classfile} also works
+ * on attach.
  */
 final class BackendSelector {
+  /** System property naming the preferred backend: {@code auto} (default) or {@code classfile}. */
+  static final String BACKEND_PROPERTY = "btrace.instr.backend";
+
   private static final Logger log = LoggerFactory.getLogger(BackendSelector.class);
 
   private static final InstrumentationBackend ASM = new AsmInstrumentationBackend();
 
+  // Probes are invokedynamic calls, which need class file version 51 (Java 7). The ASM backend
+  // raises older class files to 51 and recomputes every method's frames; the ClassFile API backend
+  // does not change the version, so those older class files stay on ASM even when it is preferred.
+  private static final int MIN_CLASS_FILE_API_MAJOR_VERSION = 51;
+
   // Lazily initialized: only loaded the first time a class-file version > MAX_ASM_MAJOR_VERSION is
-  // seen. On JDK 8-25 that version never appears, so this never causes a disk read or a
-  // defineClass() failure — avoiding a startup-path JAR-read that was delaying first-transform
-  // on slow CI machines and intermittently pushing tests over their 10-second timeout.
+  // seen, or the first class when the ClassFile API backend is preferred. With the default setting
+  // on JDK 8-27 neither happens, so this never causes a disk read or a defineClass() failure,
+  // avoiding a startup-path JAR-read that was delaying first-transform on slow CI machines and
+  // intermittently pushing tests over their 10-second timeout.
   private static volatile InstrumentationBackend classFileApiBackend;
   private static volatile Throwable classFileApiFailure;
   private static volatile boolean classFileApiAttempted;
+  private static volatile boolean preferenceFallbackReported;
 
   private BackendSelector() {}
 
-  // Attempted only when a class newer than ASM supports arrives, which happens only on a JVM that
-  // has
-  // the ClassFile API. A failure here is therefore a broken installation, never an expected state.
   private static InstrumentationBackend loadClassFileApiBackend() {
     try {
       Class<?> cls =
@@ -51,9 +64,48 @@ final class BackendSelector {
       return (InstrumentationBackend) cls.getDeclaredConstructor().newInstance();
     } catch (Throwable t) {
       classFileApiFailure = t;
-      log.warn("ClassFile API backend failed to load; newer class files cannot be instrumented", t);
+      log.warn(
+          "ClassFile API backend failed to load; class files newer than major version "
+              + AsmInstrumentationBackend.MAX_ASM_MAJOR_VERSION
+              + " cannot be instrumented",
+          t);
       return null;
     }
+  }
+
+  private static InstrumentationBackend classFileApiBackend() {
+    InstrumentationBackend cfApi = classFileApiBackend;
+    if (cfApi != null || classFileApiAttempted) {
+      return cfApi;
+    }
+    synchronized (BackendSelector.class) {
+      if (!classFileApiAttempted) {
+        // Publish the backend before the flag: a caller that reads the flag outside the lock
+        // must never see "attempted" while the backend is still null (it would fall back to ASM).
+        classFileApiBackend = loadClassFileApiBackend();
+        classFileApiAttempted = true;
+      }
+    }
+    return classFileApiBackend;
+  }
+
+  /** Whether {@value #BACKEND_PROPERTY} asks for the ClassFile API backend for every class. */
+  static boolean prefersClassFileApi() {
+    return isClassFileApiPreferred(System.getProperty(BACKEND_PROPERTY));
+  }
+
+  static boolean isClassFileApiPreferred(String value) {
+    if (value == null) {
+      return false;
+    }
+    String v = value.trim();
+    if (v.equalsIgnoreCase("classfile")) {
+      return true;
+    }
+    if (!v.isEmpty() && !v.equalsIgnoreCase("auto")) {
+      reportOnce("Unknown " + BACKEND_PROPERTY + " value '" + value + "'; using 'auto'");
+    }
+    return false;
   }
 
   /**
@@ -61,36 +113,38 @@ final class BackendSelector {
    *
    * <p>Uses the ASM backend for versions &le; {@link
    * AsmInstrumentationBackend#MAX_ASM_MAJOR_VERSION} (71, Java 27). For higher versions uses the
-   * ClassFile API backend.
+   * ClassFile API backend. With {@value #BACKEND_PROPERTY}{@code =classfile}, uses the ClassFile
+   * API backend for every version from 51 (Java 7) on, if it loads.
    *
    * @throws IllegalStateException if the version needs the ClassFile API backend and it failed to
    *     load; the message names the load failure, which ASM's own "unsupported class file version"
    *     error would hide
    */
   static InstrumentationBackend select(int classFileMajorVersion) {
-    if (ASM.supports(classFileMajorVersion)) {
+    boolean preferClassFileApi = prefersClassFileApi();
+    if (!preferClassFileApi && ASM.supports(classFileMajorVersion)) {
       return ASM;
     }
-    InstrumentationBackend cfApi = classFileApiBackend;
-    if (cfApi != null) {
-      return cfApi;
+    InstrumentationBackend cfApi = classFileApiBackend();
+    if (preferClassFileApi && cfApi == null) {
+      reportOnce(
+          BACKEND_PROPERTY
+              + "=classfile needs the ClassFile API backend (JDK 24+), which is unavailable;"
+              + " using ASM");
     }
-    if (!classFileApiAttempted) {
-      synchronized (BackendSelector.class) {
-        if (!classFileApiAttempted) {
-          // Publish the backend before the flag: a caller that reads the flag outside the lock
-          // must never see "attempted" while the backend is still null (it would fall back to ASM).
-          classFileApiBackend = loadClassFileApiBackend();
-          classFileApiAttempted = true;
-        }
-      }
-      cfApi = classFileApiBackend;
-    }
-    return choose(classFileMajorVersion, cfApi, classFileApiFailure);
+    return choose(classFileMajorVersion, preferClassFileApi, cfApi, classFileApiFailure);
   }
 
   static InstrumentationBackend choose(
-      int classFileMajorVersion, InstrumentationBackend classFileApi, Throwable loadFailure) {
+      int classFileMajorVersion,
+      boolean preferClassFileApi,
+      InstrumentationBackend classFileApi,
+      Throwable loadFailure) {
+    if (preferClassFileApi
+        && classFileApi != null
+        && classFileMajorVersion >= MIN_CLASS_FILE_API_MAJOR_VERSION) {
+      return classFileApi;
+    }
     if (ASM.supports(classFileMajorVersion)) {
       return ASM;
     }
@@ -103,5 +157,12 @@ final class BackendSelector {
             + " needs the ClassFile API backend, which failed to load: "
             + loadFailure,
         loadFailure);
+  }
+
+  private static void reportOnce(String message) {
+    if (!preferenceFallbackReported) {
+      preferenceFallbackReported = true;
+      log.warn(message);
+    }
   }
 }
