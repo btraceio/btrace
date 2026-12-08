@@ -67,6 +67,16 @@ import io.btrace.core.MethodID;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
 import io.btrace.core.annotations.Where;
+import io.btrace.instr.ClassFileApiContexts.ArrayGetContext;
+import io.btrace.instr.ClassFileApiContexts.ArraySetContext;
+import io.btrace.instr.ClassFileApiContexts.CallContext;
+import io.btrace.instr.ClassFileApiContexts.FieldGetContext;
+import io.btrace.instr.ClassFileApiContexts.FieldSetContext;
+import io.btrace.instr.ClassFileApiContexts.NewArrayContext;
+import io.btrace.instr.ClassFileApiContexts.PendingNew;
+import io.btrace.instr.ClassFileApiContexts.ProbeHandler;
+import io.btrace.instr.ClassFileApiContexts.ThrowContext;
+import io.btrace.instr.ClassFileApiContexts.TypeCheckContext;
 
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -270,157 +280,6 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
                 syncExitHandlers,
                 anyMatch));
     return anyMatch[0] ? result : null;
-  }
-
-  private static final class ProbeHandler {
-    final BTraceProbe probe;
-    final OnMethod om;
-
-    ProbeHandler(BTraceProbe probe, OnMethod om) {
-      this.probe = probe;
-      this.om = om;
-    }
-  }
-
-  private static final class CallContext {
-    final InvokeInstruction instruction;
-    final Type[] argumentTypes;
-    final boolean staticCall;
-    final int[] argumentSlots;
-    final int receiverSlot;
-
-    CallContext(
-        InvokeInstruction instruction,
-        Type[] argumentTypes,
-        boolean staticCall,
-        int[] argumentSlots,
-        int receiverSlot) {
-      this.instruction = instruction;
-      this.argumentTypes = argumentTypes;
-      this.staticCall = staticCall;
-      this.argumentSlots = argumentSlots;
-      this.receiverSlot = receiverSlot;
-    }
-  }
-
-  private static final class FieldGetContext {
-    final FieldInstruction instruction;
-    final Type fieldType;
-    final boolean staticAccess;
-    final int ownerSlot;
-
-    FieldGetContext(FieldInstruction instruction, Type fieldType, boolean staticAccess, int ownerSlot) {
-      this.instruction = instruction;
-      this.fieldType = fieldType;
-      this.staticAccess = staticAccess;
-      this.ownerSlot = ownerSlot;
-    }
-  }
-
-  private static final class FieldSetContext {
-    final FieldInstruction instruction;
-    final Type fieldType;
-    final boolean staticAccess;
-    final int ownerSlot;
-    final int valueSlot;
-
-    FieldSetContext(
-        FieldInstruction instruction,
-        Type fieldType,
-        boolean staticAccess,
-        int ownerSlot,
-        int valueSlot) {
-      this.instruction = instruction;
-      this.fieldType = fieldType;
-      this.staticAccess = staticAccess;
-      this.ownerSlot = ownerSlot;
-      this.valueSlot = valueSlot;
-    }
-  }
-
-  private static final class ArrayGetContext {
-    final Type arrayType;
-    final Type elementType;
-    final TypeKind elementKind;
-    final int arraySlot;
-    final int indexSlot;
-
-    ArrayGetContext(
-        Type arrayType, Type elementType, TypeKind elementKind, int arraySlot, int indexSlot) {
-      this.arrayType = arrayType;
-      this.elementType = elementType;
-      this.elementKind = elementKind;
-      this.arraySlot = arraySlot;
-      this.indexSlot = indexSlot;
-    }
-  }
-
-  private static final class ArraySetContext {
-    final Type arrayType;
-    final Type elementType;
-    final TypeKind elementKind;
-    final int arraySlot;
-    final int indexSlot;
-    final int valueSlot;
-
-    ArraySetContext(
-        Type arrayType,
-        Type elementType,
-        TypeKind elementKind,
-        int arraySlot,
-        int indexSlot,
-        int valueSlot) {
-      this.arrayType = arrayType;
-      this.elementType = elementType;
-      this.elementKind = elementKind;
-      this.arraySlot = arraySlot;
-      this.indexSlot = indexSlot;
-      this.valueSlot = valueSlot;
-    }
-  }
-
-  private static final class TypeCheckContext {
-    final String typeName;
-    final int targetSlot;
-
-    TypeCheckContext(String typeName, int targetSlot) {
-      this.typeName = typeName;
-      this.targetSlot = targetSlot;
-    }
-  }
-
-  private static final class ThrowContext {
-    final int throwableSlot;
-
-    ThrowContext(int throwableSlot) {
-      this.throwableSlot = throwableSlot;
-    }
-  }
-
-  private static final class NewArrayContext {
-    final String extName;
-    final int dims;
-    final Type arrayType;
-    final int returnSlot;
-
-    NewArrayContext(String extName, int dims, Type arrayType, int returnSlot) {
-      this.extName = extName;
-      this.dims = dims;
-      this.arrayType = arrayType;
-      this.returnSlot = returnSlot;
-    }
-  }
-
-  private static final class PendingNew {
-    final String extName;
-    final String internalName;
-    final List<ProbeHandler> afterHandlers;
-
-    PendingNew(String extName, String internalName, List<ProbeHandler> afterHandlers) {
-      this.extName = extName;
-      this.internalName = internalName;
-      this.afterHandlers = afterHandlers;
-    }
   }
 
   private static Collection<String> collectAnnotationTypes(ClassModel classModel) {

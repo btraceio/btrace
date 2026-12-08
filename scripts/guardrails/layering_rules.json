@@ -13,6 +13,26 @@
       "btrace-dist"
     ],
     [
+      "benchmarks:instrumentation-backends",
+      "btrace-agent"
+    ],
+    [
+      "benchmarks:instrumentation-backends",
+      "btrace-compiler"
+    ],
+    [
+      "benchmarks:instrumentation-backends",
+      "btrace-core"
+    ],
+    [
+      "benchmarks:instrumentation-backends",
+      "btrace-dist"
+    ],
+    [
+      "benchmarks:instrumentation-backends",
+      "btrace-runtime"
+    ],
+    [
       "benchmarks:runtime-benchmarks",
       "btrace-agent"
     ],
