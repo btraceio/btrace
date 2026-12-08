@@ -149,19 +149,15 @@ already known are listed with their reasons in
 `btrace-agent/src/test/resources/backendParityKnownDifferences.txt`; the test fails on any other
 difference and on a listed one that no longer occurs.
 
-At the time of writing 184 of the 209 traces behave the same. The others fall into these groups:
+At the time of writing 191 of the 209 traces behave the same. The others fall into these groups:
 
-- **Output that fails verification** where ASM drops the handler or emits valid code: a handler
-  whose `@Self` or argument types do not match the probed method, and `NEWARRAY` with
-  `Where.AFTER` and `@Return`.
 - **Handlers that return a value** (`RETURN`, `CALL` with `Where.AFTER`) are not supported; the
   class is left uninstrumented.
-- **Matching:** methods matched by annotation (`method = "@..."`) are not matched, and
-  `exactTypeMatch` is ignored.
+- **Matching:** methods matched by annotation (`method = "@..."`) are not matched.
 - **Handler arguments:** `@ProbeMethodName(fqn = true)` passes the simple name, and a `RETURN`
   handler with `@Return Void` on a void method is skipped (ASM passes `null`).
-- **Order:** several `RETURN` handlers on one method fire in declaration order; ASM fires them in
-  reverse.
+- **Order:** several handlers at one point (`ENTRY` or `RETURN` of one method) fire in declaration
+  order; ASM fires them in reverse.
 
 One more difference lies outside the test's targets, which are all classes: ASM never instruments
 interfaces (`Instrumentor.create` returns null for them), while the ClassFile API backend

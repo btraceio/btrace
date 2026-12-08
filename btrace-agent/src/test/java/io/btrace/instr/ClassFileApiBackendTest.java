@@ -4148,6 +4148,126 @@ class ClassFileApiBackendTest {
   }
 
   @Test
+  void entryProbeWithIncompatibleSelfIsSkipped() {
+    Location entryLoc = new Location();
+    entryLoc.setValue(Kind.ENTRY);
+    // @Self String cannot receive a com.example.Target; ASM drops such a handler
+    BTraceProbe probe =
+        buildStubProbeWithCoreParams(
+            "com/example/MyTrace",
+            "com.example.Target",
+            "take",
+            entryLoc,
+            "(Ljava/lang/String;)V",
+            0,
+            -1,
+            -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(0, countInvokeDynamic(result, "take"), "no probe call for a mismatched @Self");
+    }
+  }
+
+  @Test
+  void entryProbeWithIncompatibleArgumentIsSkipped() {
+    // The handler wants a java.util.Date where take() has a String; ASM drops such a handler
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "take", Kind.ENTRY, "(Ljava/util/Date;)V");
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(
+          0, countInvokeDynamic(result, "take"), "no probe call for a mismatched argument");
+    }
+  }
+
+  @Test
+  void newArrayAfterProbeReturnMatchesTheAllocatedArrayType() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int");
+    loc.setWhere(Where.AFTER);
+    // clazz = "int" matches new int[1] and new int[1][1]; @Return int[] fits only the first
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "arrays", loc, "([I)V", 0, -1, -1, -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    assertNotNull(result, "Expected the probe on new int[1] to be injected");
+    assertPassesVerification(result, "com.example.Target");
+    assertEquals(1, countInvokeDynamic(result, "arrays"), "probe calls in arrays()");
+  }
+
+  /**
+   * A version 68 class with {@code take(String)} and {@code arrays()}, which allocates {@code new
+   * int[1]} and then {@code new int[1][1]}.
+   */
+  private static byte[] buildArgumentTypesTarget() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V24, Opcodes.ACC_PUBLIC, "com/example/Target", null, "java/lang/Object", null);
+
+    MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "take", "(Ljava/lang/String;)V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "arrays", "()V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitIntInsn(Opcodes.NEWARRAY, Opcodes.T_INT);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitMultiANewArrayInsn("[[I", 2);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  private static int countInvokeDynamic(byte[] classBytes, String methodName) {
+    ClassNode cn = new ClassNode();
+    new ClassReader(classBytes).accept(cn, 0);
+    int count = 0;
+    for (MethodNode mn : cn.methods) {
+      if (mn.name.equals(methodName)) {
+        for (AbstractInsnNode insn : mn.instructions) {
+          if (insn instanceof InvokeDynamicInsnNode
+              && ((InvokeDynamicInsnNode) insn).name.contains("$btrace$")) {
+            count++;
+          }
+        }
+      }
+    }
+    return count;
+  }
+
+  @Test
   void entryProbeOnConstructorsRunsAfterDelegatingCallWithSelf() {
     Location entryLoc = new Location();
     entryLoc.setValue(Kind.ENTRY);

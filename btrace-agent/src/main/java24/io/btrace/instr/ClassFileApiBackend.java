@@ -372,8 +372,18 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         Type methodReturnType = Type.getReturnType(methodDesc);
         boolean isStatic = mm.flags().has(AccessFlag.STATIC);
         boolean isSynchronizedMethod = mm.flags().has(AccessFlag.SYNCHRONIZED);
-        List<ProbeHandler> mEntry = filterForMethod(entryHandlers, methodName, methodDesc, loader);
-        List<ProbeHandler> mReturn = filterForMethod(returnHandlers, methodName, methodDesc, loader);
+        List<ProbeHandler> mEntry =
+            filterArgumentsFit(
+                filterForMethod(entryHandlers, methodName, methodDesc, loader),
+                internalClassName,
+                methodDesc,
+                loader);
+        List<ProbeHandler> mReturn =
+            filterArgumentsFit(
+                filterForMethod(returnHandlers, methodName, methodDesc, loader),
+                internalClassName,
+                methodDesc,
+                loader);
         List<ProbeHandler> mCall = filterForMethod(callHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mLine = filterForMethod(lineHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mFieldGet =
@@ -1340,7 +1350,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
             List<ProbeHandler> emittableBefore = new ArrayList<>();
             List<ProbeHandler> emittableAfter = new ArrayList<>();
             for (ProbeHandler ph : matchedHandlers) {
-              if (!canEmitNewArrayProbe(ph, loader)) continue;
+              if (!canEmitNewArrayProbe(ph, arrayType, loader)) continue;
               Where where = ph.om.getLocation().getWhere();
               if (where == Where.BEFORE) emittableBefore.add(ph);
               else if (where == Where.AFTER) emittableAfter.add(ph);
@@ -1658,6 +1668,59 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       result.add(ph);
     }
     return result != null ? result : Collections.emptyList();
+  }
+
+  /**
+   * Keeps the ENTRY/RETURN handlers whose {@code @Self} and ordinary parameters fit the probed
+   * method, as the ASM backend's {@code MethodInstrumentor.checkArguments} does. A handler that does
+   * not fit gets no call: loading a mismatched argument for it would fail verification.
+   */
+  private static List<ProbeHandler> filterArgumentsFit(
+      List<ProbeHandler> handlers, String internalClassName, String methodDesc, ClassLoader loader) {
+    if (handlers.isEmpty()) {
+      return handlers;
+    }
+    List<ProbeHandler> fitting = new ArrayList<>(handlers.size());
+    for (ProbeHandler ph : handlers) {
+      if (argumentsFit(ph.om, internalClassName, methodDesc, loader)) {
+        fitting.add(ph);
+      }
+    }
+    return fitting;
+  }
+
+  private static boolean argumentsFit(
+      OnMethod om, String internalClassName, String methodDesc, ClassLoader loader) {
+    Type[] handlerArgTypes = Type.getArgumentTypes(om.getTargetDescriptor());
+    int self = om.getSelfParameter();
+    if (self != -1
+        && !InstrumentUtils.isAssignable(
+            handlerArgTypes[self],
+            Type.getObjectType(internalClassName),
+            loader,
+            om.isExactTypeMatch())) {
+      return false;
+    }
+    List<Type> ordinary = new ArrayList<>();
+    for (int i = 0; i < handlerArgTypes.length; i++) {
+      if (i != self
+          && i != om.getClassNameParameter()
+          && i != om.getMethodParameter()
+          && i != om.getReturnParameter()
+          && i != om.getTargetInstanceParameter()
+          && i != om.getTargetMethodOrFieldParameter()
+          && i != om.getDurationParameter()) {
+        ordinary.add(handlerArgTypes[i]);
+      }
+    }
+    if (ordinary.isEmpty() || TypeUtils.isAnyTypeArray(ordinary.get(0))) {
+      return true;
+    }
+    return InstrumentUtils.isAssignable(
+        ordinary.toArray(new Type[0]),
+        Type.getArgumentTypes(methodDesc),
+        loader,
+        om.isExactTypeMatch());
   }
 
   private static boolean typeMatches(
@@ -2248,7 +2311,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
     return true;
   }
 
-  private static boolean canEmitNewArrayProbe(ProbeHandler ph, ClassLoader loader) {
+  private static boolean canEmitNewArrayProbe(ProbeHandler ph, Type arrayType, ClassLoader loader) {
     OnMethod om = ph.om;
     String rawDesc =
         om.getTargetDescriptor().replace(Constants.ANYTYPE_DESC, Constants.OBJECT_DESC);
@@ -2267,7 +2330,12 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       }
       if (i == om.getReturnParameter()) {
         if (om.getLocation().getWhere() != Where.AFTER) return false;
-        if (typeKind(handlerArgTypes[i]) != TypeKind.REFERENCE) return false;
+        // The allocated array, which for a match on the element type can have more dimensions than
+        // the handler declares (new int[1][1] for clazz = "int")
+        if (!InstrumentUtils.isAssignable(
+            handlerArgTypes[i], arrayType, loader, om.isExactTypeMatch())) {
+          return false;
+        }
         continue;
       }
       if (i == om.getTargetInstanceParameter()

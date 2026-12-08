@@ -111,7 +111,10 @@ public class BackendParityTest extends InstrumentorTestBase {
                 + "\n    ASM:            "
                 + expected.events
                 + "\n    ClassFile API:  "
-                + actual.events);
+                + actual.events
+                + (actual.failureDetail == null
+                    ? ""
+                    : "\n    " + actual.failureDetail.replace("\n", "\n    ")));
         stillDiffering.add(trace);
         if (!known.containsKey(trace)) {
           unexpected.add(trace + " (" + target + "): " + difference);
@@ -171,6 +174,7 @@ public class BackendParityTest extends InstrumentorTestBase {
     } catch (Throwable t) {
       RecordingDispatcher.stop();
       outcome.failure = "does not load: " + rootCause(t);
+      outcome.failureDetail = String.valueOf(t.getMessage());
       return outcome;
     }
     try {
@@ -402,6 +406,8 @@ public class BackendParityTest extends InstrumentorTestBase {
     boolean verifyOnly;
     boolean instrumented;
     String failure;
+    // The full message of a load failure (a VerifyError names the method, offset and reason)
+    String failureDetail;
     final List<String> events = new ArrayList<>();
 
     /** Null when equivalent; otherwise what differs, ASM first. */
