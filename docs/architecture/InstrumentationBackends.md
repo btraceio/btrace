@@ -194,31 +194,37 @@ GRADLE_USER_HOME=$(pwd)/.gradle-user ./gradlew :benchmarks:instrumentation-backe
 ```
 
 The `gc` profiler is on by default: `gc.alloc.rate.norm` is the bytes allocated per call.
-`-PjmhProfilers=none` turns it off.
+`-PjmhProfilers=none` turns it off. To fork another JDK, build the benchmark jar with
+`:benchmarks:instrumentation-backends:jmhJar` and pass that JDK's `java` to it with `-jvm`.
 
-Results from a run on JDK 26 (December 2026; 5 × 1 s warmup, 5 × 1 s measurement, two JVMs
-per pair). The small class was the agent's `OnMethodTest` test fixture, a 4.5 KB class similar to
-the benchmark's `BenchTarget`:
+Results on JDK 26 (December 2026; 5 × 1 s warmup, 5 × 1 s measurement, two JVMs per pair).
+`BenchTarget` is a small (about 4 KB) application class, and its probes aim at one method, or at
+every line:
 
 | Target and probe | ASM µs/op | ClassFile API µs/op | ASM KB/op | ClassFile API KB/op |
 |---|---:|---:|---:|---:|
-| Small class, ENTRY on one method | 10.4 | 14.3 | 51.5 | 67.0 |
-| Small class, RETURN with `@Duration` on one method | 12.3 | 16.4 | 55.9 | 69.4 |
-| Small class, LINE on every line | 138.9 | 104.2 | 450 | 247 |
-| `HashMap` (26 KB), no matching probe | 17.3 | 2.1 | 78.9 | 9.1 |
-| `HashMap`, ENTRY on every method | 864 | 445 | 1,813 | 937 |
-| `HashMap`, CALL on every call site | 1,402 | 768 | 3,095 | 1,456 |
-| `ConcurrentHashMap` (65 KB), no matching probe | 41.1 | 4.5 | 175 | 17.5 |
-| `ConcurrentHashMap`, ENTRY on every method | 2,099 | 1,078 | 4,231 | 1,719 |
+| `BenchTarget`, ENTRY on one method | 8.2 | 10.7 | 40.1 | 51.7 |
+| `BenchTarget`, RETURN with `@Duration` on one method | 9.8 | 12.5 | 44.6 | 53.9 |
+| `BenchTarget`, CALL in one method | 8.9 | 10.7 | 42.3 | 51.5 |
+| `BenchTarget`, FIELD_GET in one method | 9.1 | 11.1 | 44.8 | 52.7 |
+| `BenchTarget`, LINE on every line | 68.4 | 72.6 | 261 | 302 |
+| `HashMap` (26 KB), no matching probe | 15.8 | 2.0 | 78.9 | 9.1 |
+| `HashMap`, ENTRY on every method | 790 | 429 | 1,836 | 956 |
+| `HashMap`, RETURN with `@Duration` on every method | 1,061 | 599 | 2,404 | 1,143 |
+| `HashMap`, CALL on every call site | 1,304 | 725 | 3,134 | 1,496 |
+| `ConcurrentHashMap` (65 KB), no matching probe | 38.7 | 4.2 | 175 | 17.5 |
+| `ConcurrentHashMap`, ENTRY on every method | 1,914 | 1,032 | 4,264 | 1,738 |
+| `ConcurrentHashMap`, RETURN with `@Duration` on every method | 2,435 | 1,348 | 5,380 | 2,046 |
+| `ConcurrentHashMap`, CALL on every call site | 3,253 | 1,768 | 7,818 | 3,024 |
 
 - **Rejecting a class** costs the ClassFile API backend about a tenth of what it costs ASM. Its
   `parse()` is lazy and reads little more than the header before the probes rule the class out,
   while `BTraceClassReader` indexes the whole constant pool first. Most classes an agent sees match
   no probe.
-- **Instrumenting a large class** takes the ClassFile API backend about half the time and less
-  than half the allocation, despite recomputing stack maps for every method it rewrites.
-- **Instrumenting a small class with a narrow probe** is where ASM is ahead, by a fixed 3–4 µs.
-  Both backends pay a cost proportional to the constant pool: ASM copies it into the
+- **Instrumenting a large class** takes the ClassFile API backend a little over half the time and
+  40–50% of the allocation, despite recomputing stack maps for every method it rewrites.
+- **Instrumenting a small class with a narrow probe** is where ASM is ahead, by a fixed 2–3 µs and
+  about 10 KB. Both backends pay a cost proportional to the constant pool: ASM copies it into the
   `ClassWriter`'s symbol table up front, and the ClassFile API indexes it (`SplitConstantPool`'s
   full scan) when the transform adds its first entry. On a small class with little to rewrite that
   cost dominates, and the ClassFile API's is the larger. Caching the stack-map class hierarchy
@@ -227,21 +233,25 @@ the benchmark's `BenchTarget`:
   probes on `HashMap`.
 
 The ClassFile API is faster on JDK 26 than on JDK 24, so the benchmark's default JDK 24 forks
-understate its lead. A Gradle run of the module on JDK 24 forks (same iteration settings):
+understate its lead. The same run on JDK 24 forks:
 
 | Target and probe | ASM µs/op | ClassFile API µs/op |
 |---|---:|---:|
-| `BenchTarget`, ENTRY on one method | 9.1 | 12.0 |
-| `BenchTarget`, LINE on every line | 83.5 | 177.7 |
-| `HashMap`, no matching probe | 18.3 | 2.1 |
-| `HashMap`, ENTRY on every method | 895 | 692 |
-| `HashMap`, RETURN with `@Duration` on every method | 1,188 | 884 |
-| `HashMap`, CALL on every call site | 1,514 | 1,010 |
-| `ConcurrentHashMap`, ENTRY on every method | 2,089 | 1,299 |
-| `ConcurrentHashMap`, CALL on every call site | 3,712 | 2,212 |
+| `BenchTarget`, ENTRY on one method | 8.5 | 10.8 |
+| `BenchTarget`, RETURN with `@Duration` on one method | 9.7 | 13.0 |
+| `BenchTarget`, CALL in one method | 9.1 | 11.2 |
+| `BenchTarget`, LINE on every line | 86.8 | 158.6 |
+| `HashMap`, no matching probe | 16.1 | 2.0 |
+| `HashMap`, ENTRY on every method | 769 | 602 |
+| `HashMap`, RETURN with `@Duration` on every method | 1,015 | 805 |
+| `HashMap`, CALL on every call site | 1,306 | 964 |
+| `ConcurrentHashMap`, ENTRY on every method | 1,983 | 1,180 |
+| `ConcurrentHashMap`, CALL on every call site | 3,209 | 2,069 |
 
 Rejection is just as cheap, but on large classes the ClassFile API's lead shrinks to roughly
-1.3–1.7×, and LINE probes on every line of a small class take it twice as long as ASM.
+1.3–1.7×, and LINE probes on every line of a small class take it nearly twice as long as ASM.
+Allocation is the same as on JDK 26 to within a few percent, except that the ClassFile API backend
+allocates up to 20% more on `HashMap`.
 
 ### Cold start
 
@@ -259,17 +269,16 @@ classes. `java.base` has 7,434 classes on JDK 26.
 
 | Probe | Backend | First 1 | First 100 | First 1,000 | All |
 |---|---|---:|---:|---:|---:|
-| No matching probe | ASM | 11.5 / 0.8 | 24.2 / 3.1 | 43.1 / 15.7 | 131 / 140 |
-| No matching probe | ClassFile API | 4.1 / 0.3 | 16.2 / 1.0 | 28.5 / 3.3 | 59 / 22 |
-| ENTRY on every method | ASM | 29.3 / 1.6 | 155.5 / 23.4 | 441 / 155 | 1,426 / 1,368 |
-| ENTRY on every method | ClassFile API | 30.8 / 1.8 | 198.1 / 15.3 | 460 / 113 | 1,137 / 892 |
+| No matching probe | ASM | 11.4 / 0.8 | 24.1 / 3.1 | 44.0 / 15.7 | 126 / 140 |
+| No matching probe | ClassFile API | 4.1 / 0.3 | 15.0 / 1.0 | 27.3 / 3.3 | 56 / 22 |
+| ENTRY on every method | ASM | 29.4 / 1.6 | 152.5 / 23.4 | 425 / 155 | 1,318 / 1,369 |
+| ENTRY on every method | ClassFile API | 29.7 / 1.8 | 186.4 / 15.5 | 435 / 115 | 1,112 / 903 |
 
-JDK 24 and 27 give the same picture. Loading the ClassFile API costs nothing measurable: the first
-class is rejected in a third of ASM's time. Rejection stays about twice as fast cold, with a sixth
-of the allocation. When every class is instrumented, the ClassFile API backend is up to about 25% slower
-over the first few hundred classes, while its code is still interpreted, and faster from there
-on, finishing about 20% sooner with a third less allocation, despite also instrumenting the
-interfaces ASM skips.
+Loading the ClassFile API costs nothing measurable: the first class is rejected in a third of
+ASM's time. Rejection stays about twice as fast cold, with a sixth of the allocation. When every
+class is instrumented, the ClassFile API backend is up to about 20% slower over the first few
+hundred classes, while its code is still interpreted, and faster from there on, finishing about
+15% sooner with a third less allocation, despite also instrumenting the interfaces ASM skips.
 
 ## Related Documents
 
