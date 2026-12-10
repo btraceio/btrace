@@ -56,12 +56,14 @@ public class ArrayAllocInstrumentor extends MethodInstrumentor {
 
   @Override
   public void visitTypeInsn(int opcode, String desc) {
+    // The operand of new int[2][] is the array type [I, not a class name
+    String componentDesc = desc.startsWith("[") ? desc : "L" + desc + ";";
     if (opcode == ANEWARRAY) {
-      onBeforeArrayNew("L" + desc + ";", 1);
+      onBeforeArrayNew(componentDesc, 1);
     }
     super.visitTypeInsn(opcode, desc);
     if (opcode == ANEWARRAY) {
-      onAfterArrayNew("L" + desc + ";", 1);
+      onAfterArrayNew(componentDesc, 1);
     }
   }
 

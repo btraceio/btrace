@@ -4211,9 +4211,61 @@ class ClassFileApiBackendTest {
     assertEquals(1, countInvokeDynamic(result, "arrays"), "probe calls in arrays()");
   }
 
+  @Test
+  void newArrayProbeWithIncompatibleSelfIsSkipped() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int");
+    loc.setWhere(Where.BEFORE);
+    // @Self String cannot receive a com.example.Target; ASM drops such a handler for every kind
+    BTraceProbe probe =
+        buildStubProbeWithCoreParams(
+            "com/example/MyTrace",
+            "com.example.Target",
+            "arrays",
+            loc,
+            "(Ljava/lang/String;)V",
+            0,
+            -1,
+            -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(0, countInvokeDynamic(result, "arrays"), "no probe call for a mismatched @Self");
+    }
+  }
+
+  @Test
+  void newArrayOfArraysIsReportedByItsComponentType() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int[]");
+    loc.setWhere(Where.AFTER);
+    // new int[2][] is anewarray [I: its component type is int[] and it allocates an int[][]
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "nested", loc, "([[I)V", 0, -1, -1, -1);
+
+    for (InstrumentationBackend backend :
+        Arrays.asList(BackendSelector.select(72), new AsmInstrumentationBackend())) {
+      byte[] result =
+          backend.instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+      String name = backend.getClass().getSimpleName();
+      assertNotNull(result, name + ": expected the probe on new int[2][] to be injected");
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(1, countInvokeDynamic(result, "nested"), name + ": probe calls in nested()");
+    }
+  }
+
   /**
-   * A version 68 class with {@code take(String)} and {@code arrays()}, which allocates {@code new
-   * int[1]} and then {@code new int[1][1]}.
+   * A version 68 class with {@code take(String)}, {@code arrays()}, which allocates {@code new
+   * int[1]} and then {@code new int[1][1]}, and {@code nested()}, which allocates {@code new
+   * int[2][]}.
    */
   private static byte[] buildArgumentTypesTarget() {
     ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
@@ -4241,6 +4293,15 @@ class ClassFileApiBackendTest {
     mv.visitInsn(Opcodes.ICONST_1);
     mv.visitInsn(Opcodes.ICONST_1);
     mv.visitMultiANewArrayInsn("[[I", 2);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "nested", "()V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.ICONST_2);
+    mv.visitTypeInsn(Opcodes.ANEWARRAY, "[I");
     mv.visitInsn(Opcodes.POP);
     mv.visitInsn(Opcodes.RETURN);
     mv.visitMaxs(0, 0);

@@ -214,6 +214,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
     List<ProbeHandler> syncEntryHandlers = new ArrayList<>();
     List<ProbeHandler> syncExitHandlers = new ArrayList<>();
     for (ProbeHandler ph : handlers) {
+      if (!selfFits(ph.om, internalName, loader)) continue;
       Kind kind = ph.om.getLocation().getValue();
       if (kind == Kind.ENTRY) entryHandlers.add(ph);
       else if (kind == Kind.RETURN) returnHandlers.add(ph);
@@ -374,16 +375,10 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         boolean isSynchronizedMethod = mm.flags().has(AccessFlag.SYNCHRONIZED);
         List<ProbeHandler> mEntry =
             filterArgumentsFit(
-                filterForMethod(entryHandlers, methodName, methodDesc, loader),
-                internalClassName,
-                methodDesc,
-                loader);
+                filterForMethod(entryHandlers, methodName, methodDesc, loader), methodDesc, loader);
         List<ProbeHandler> mReturn =
             filterArgumentsFit(
-                filterForMethod(returnHandlers, methodName, methodDesc, loader),
-                internalClassName,
-                methodDesc,
-                loader);
+                filterForMethod(returnHandlers, methodName, methodDesc, loader), methodDesc, loader);
         List<ProbeHandler> mCall = filterForMethod(callHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mLine = filterForMethod(lineHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mFieldGet =
@@ -1330,10 +1325,11 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
             dims = 1;
             arrayType = primitiveArrayType(pi.typeKind());
           } else if (ce instanceof NewReferenceArrayInstruction ri) {
-            String internalName = ri.componentType().asInternalName();
-            extName = TypeUtils.getJavaType("L" + internalName + ";");
+            // The component of new int[2][] is the array type [I, not a class name
+            String componentDesc = ri.componentType().asSymbol().descriptorString();
+            extName = TypeUtils.getJavaType(componentDesc);
             dims = 1;
-            arrayType = Type.getType("[L" + internalName + ";");
+            arrayType = Type.getType("[" + componentDesc);
           } else {
             NewMultiArrayInstruction mi = (NewMultiArrayInstruction) ce;
             String fullDesc = mi.arrayType().asInternalName();
@@ -1671,36 +1667,43 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
   }
 
   /**
-   * Keeps the ENTRY/RETURN handlers whose {@code @Self} and ordinary parameters fit the probed
-   * method, as the ASM backend's {@code MethodInstrumentor.checkArguments} does. A handler that does
-   * not fit gets no call: loading a mismatched argument for it would fail verification.
+   * Keeps the ENTRY/RETURN handlers whose ordinary parameters fit the probed method, as the ASM
+   * backend's {@code MethodInstrumentor.checkArguments} does ({@code @Self} is checked earlier, by
+   * {@link #selfFits}). A handler that does not fit gets no call: loading a mismatched argument for
+   * it would fail verification.
    */
   private static List<ProbeHandler> filterArgumentsFit(
-      List<ProbeHandler> handlers, String internalClassName, String methodDesc, ClassLoader loader) {
+      List<ProbeHandler> handlers, String methodDesc, ClassLoader loader) {
     if (handlers.isEmpty()) {
       return handlers;
     }
     List<ProbeHandler> fitting = new ArrayList<>(handlers.size());
     for (ProbeHandler ph : handlers) {
-      if (argumentsFit(ph.om, internalClassName, methodDesc, loader)) {
+      if (argumentsFit(ph.om, methodDesc, loader)) {
         fitting.add(ph);
       }
     }
     return fitting;
   }
 
-  private static boolean argumentsFit(
-      OnMethod om, String internalClassName, String methodDesc, ClassLoader loader) {
-    Type[] handlerArgTypes = Type.getArgumentTypes(om.getTargetDescriptor());
+  /**
+   * Whether the handler's {@code @Self} parameter, if it has one, accepts the probed class. The ASM
+   * backend checks this for every probe kind, static methods included, and skips the handler
+   * otherwise.
+   */
+  private static boolean selfFits(OnMethod om, String internalClassName, ClassLoader loader) {
     int self = om.getSelfParameter();
-    if (self != -1
-        && !InstrumentUtils.isAssignable(
-            handlerArgTypes[self],
+    return self == -1
+        || InstrumentUtils.isAssignable(
+            Type.getArgumentTypes(om.getTargetDescriptor())[self],
             Type.getObjectType(internalClassName),
             loader,
-            om.isExactTypeMatch())) {
-      return false;
-    }
+            om.isExactTypeMatch());
+  }
+
+  private static boolean argumentsFit(OnMethod om, String methodDesc, ClassLoader loader) {
+    Type[] handlerArgTypes = Type.getArgumentTypes(om.getTargetDescriptor());
+    int self = om.getSelfParameter();
     List<Type> ordinary = new ArrayList<>();
     for (int i = 0; i < handlerArgTypes.length; i++) {
       if (i != self
