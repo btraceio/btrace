@@ -48,10 +48,10 @@ import java.util.stream.Stream;
  * {@link InstrumentationBackendBenchmark} measures the steady state instead.
  *
  * <p>Each measurement runs in a fresh JVM. It reads every class of {@code java.base} into memory,
- * then times {@code instrument()} on them in a fixed order, reporting the elapsed time and the bytes
- * allocated after the first 1, 10, 100 and 1,000 classes and after all of them. The time includes
- * creating the backend and, for the ClassFile API backend, loading and initializing the ClassFile
- * API. Run with no arguments to launch all measurements and print medians.
+ * then times {@code instrument()} on them in a fixed order, reporting the elapsed time and the
+ * bytes allocated after the first 1, 10, 100 and 1,000 classes and after all of them. The time
+ * includes creating the backend and, for the ClassFile API backend, loading and initializing the
+ * ClassFile API. Run with no arguments to launch all measurements and print medians.
  */
 public final class ColdStart {
   private static final String[] BACKENDS = {"asm", "classfile"};
@@ -78,7 +78,8 @@ public final class ColdStart {
         "JDK %s, %d fresh JVMs per row; ms and MB at the first N classes of java.base%n%n",
         System.getProperty("java.version"),
         RUNS);
-    StringBuilder header = new StringBuilder(String.format(Locale.ROOT, "%-10s %-9s", "probe", "backend"));
+    StringBuilder header =
+        new StringBuilder(String.format(Locale.ROOT, "%-10s %-9s", "probe", "backend"));
     for (int n : CHECKPOINTS) {
       header.append(String.format(Locale.ROOT, " %13s", "first " + n));
     }
@@ -92,18 +93,13 @@ public final class ColdStart {
         for (int i = 0; i < RUNS; i++) {
           Process p =
               new ProcessBuilder(
-                      java,
-                      "-cp",
-                      classpath,
-                      ColdStart.class.getName(),
-                      "measure",
-                      backend,
-                      probe)
+                      java, "-cp", classpath, ColdStart.class.getName(), "measure", backend, probe)
                   .redirectErrorStream(true)
                   .start();
           Map<String, double[]> run = new LinkedHashMap<>();
           try (BufferedReader r =
-              new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+              new BufferedReader(
+                  new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
               if (line.startsWith("@")) {
@@ -117,11 +113,13 @@ public final class ColdStart {
             }
           }
           if (p.waitFor() != 0) {
-            throw new IllegalStateException(backend + " " + probe + " exited with " + p.exitValue());
+            throw new IllegalStateException(
+                backend + " " + probe + " exited with " + p.exitValue());
           }
           runs.add(run);
         }
-        StringBuilder row = new StringBuilder(String.format(Locale.ROOT, "%-10s %-9s", probe, backend));
+        StringBuilder row =
+            new StringBuilder(String.format(Locale.ROOT, "%-10s %-9s", probe, backend));
         for (String key : runs.get(0).keySet()) {
           double ms = median(runs, key, 0);
           double mb = median(runs, key, 1);
@@ -169,7 +167,13 @@ public final class ColdStart {
     }
     report("all", t0, threads, thread, allocated0);
     System.out.println(
-        "classes " + classes.size() + " read, " + instrumented + " instrumented, " + failed + " failed");
+        "classes "
+            + classes.size()
+            + " read, "
+            + instrumented
+            + " instrumented, "
+            + failed
+            + " failed");
   }
 
   private static void report(
@@ -223,8 +227,11 @@ public final class ColdStart {
   private static byte[] readResource(String resource) throws IOException {
     try (InputStream is = ClassLoader.getSystemResourceAsStream(resource)) {
       if (is == null) {
-        throw new IOException("Resource not found: " + resource + " on " + Arrays.toString(
-            System.getProperty("java.class.path").split(File.pathSeparator)));
+        throw new IOException(
+            "Resource not found: "
+                + resource
+                + " on "
+                + Arrays.toString(System.getProperty("java.class.path").split(File.pathSeparator)));
       }
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       is.transferTo(bytes);
