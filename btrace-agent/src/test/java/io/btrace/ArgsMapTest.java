@@ -70,4 +70,33 @@ public class ArgsMapTest {
     String value = instance.template(orig);
     assertEquals(orig, value);
   }
+
+  @Test
+  public void templateRegexArgumentPreservesBackslashes() {
+    String regex = "^com\\.example\\..*Service$";
+    instance.put("m", regex);
+
+    String value = instance.template("${m}");
+
+    assertEquals(regex, value);
+  }
+
+  @Test
+  public void templateValueWithDollarSignIsLiteral() {
+    instance.put("m", "com$Foo");
+
+    String value = instance.template("${m}");
+
+    assertEquals("com$Foo", value);
+  }
+
+  @Test
+  public void templateMultipleRegexArguments() {
+    instance.put("clazz", "/javax\\.swing\\..*/");
+    instance.put("method", "get$Value");
+
+    String value = instance.template("${clazz}::${method}");
+
+    assertEquals("/javax\\.swing\\..*/::get$Value", value);
+  }
 }
