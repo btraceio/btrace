@@ -232,3 +232,25 @@ tasks.register('classFileApiBackendTest', Test) {
 }
 
 check.dependsOn tasks.named('classFileApiBackendTest')
+
+// BackendParityTest runs every instrumentor test trace through both backends and compares how the
+// results behave. It needs the ClassFile API backend, so it runs on JDK 24, the oldest JDK that
+// backend supports; on the JDK that runs the rest of the tests it is skipped below 24.
+tasks.register('backendParityTest', Test) {
+    group = 'verification'
+    description = 'Compares the ASM and ClassFile API backends on the instrumentor test traces (JDK 24).'
+    dependsOn testClasses, compileTestProbes
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    shouldRunAfter test
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(24))
+    }
+    filter {
+        includeTestsMatching 'io.btrace.instr.BackendParityTest'
+    }
+    configureAgentTestTask(delegate)
+}
+
+check.dependsOn tasks.named('backendParityTest')

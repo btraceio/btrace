@@ -67,6 +67,16 @@ import io.btrace.core.MethodID;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
 import io.btrace.core.annotations.Where;
+import io.btrace.instr.ClassFileApiContexts.ArrayGetContext;
+import io.btrace.instr.ClassFileApiContexts.ArraySetContext;
+import io.btrace.instr.ClassFileApiContexts.CallContext;
+import io.btrace.instr.ClassFileApiContexts.FieldGetContext;
+import io.btrace.instr.ClassFileApiContexts.FieldSetContext;
+import io.btrace.instr.ClassFileApiContexts.NewArrayContext;
+import io.btrace.instr.ClassFileApiContexts.PendingNew;
+import io.btrace.instr.ClassFileApiContexts.ProbeHandler;
+import io.btrace.instr.ClassFileApiContexts.ThrowContext;
+import io.btrace.instr.ClassFileApiContexts.TypeCheckContext;
 
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -204,6 +214,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
     List<ProbeHandler> syncEntryHandlers = new ArrayList<>();
     List<ProbeHandler> syncExitHandlers = new ArrayList<>();
     for (ProbeHandler ph : handlers) {
+      if (!selfFits(ph.om, internalName, loader)) continue;
       Kind kind = ph.om.getLocation().getValue();
       if (kind == Kind.ENTRY) entryHandlers.add(ph);
       else if (kind == Kind.RETURN) returnHandlers.add(ph);
@@ -270,157 +281,6 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
                 syncExitHandlers,
                 anyMatch));
     return anyMatch[0] ? result : null;
-  }
-
-  private static final class ProbeHandler {
-    final BTraceProbe probe;
-    final OnMethod om;
-
-    ProbeHandler(BTraceProbe probe, OnMethod om) {
-      this.probe = probe;
-      this.om = om;
-    }
-  }
-
-  private static final class CallContext {
-    final InvokeInstruction instruction;
-    final Type[] argumentTypes;
-    final boolean staticCall;
-    final int[] argumentSlots;
-    final int receiverSlot;
-
-    CallContext(
-        InvokeInstruction instruction,
-        Type[] argumentTypes,
-        boolean staticCall,
-        int[] argumentSlots,
-        int receiverSlot) {
-      this.instruction = instruction;
-      this.argumentTypes = argumentTypes;
-      this.staticCall = staticCall;
-      this.argumentSlots = argumentSlots;
-      this.receiverSlot = receiverSlot;
-    }
-  }
-
-  private static final class FieldGetContext {
-    final FieldInstruction instruction;
-    final Type fieldType;
-    final boolean staticAccess;
-    final int ownerSlot;
-
-    FieldGetContext(FieldInstruction instruction, Type fieldType, boolean staticAccess, int ownerSlot) {
-      this.instruction = instruction;
-      this.fieldType = fieldType;
-      this.staticAccess = staticAccess;
-      this.ownerSlot = ownerSlot;
-    }
-  }
-
-  private static final class FieldSetContext {
-    final FieldInstruction instruction;
-    final Type fieldType;
-    final boolean staticAccess;
-    final int ownerSlot;
-    final int valueSlot;
-
-    FieldSetContext(
-        FieldInstruction instruction,
-        Type fieldType,
-        boolean staticAccess,
-        int ownerSlot,
-        int valueSlot) {
-      this.instruction = instruction;
-      this.fieldType = fieldType;
-      this.staticAccess = staticAccess;
-      this.ownerSlot = ownerSlot;
-      this.valueSlot = valueSlot;
-    }
-  }
-
-  private static final class ArrayGetContext {
-    final Type arrayType;
-    final Type elementType;
-    final TypeKind elementKind;
-    final int arraySlot;
-    final int indexSlot;
-
-    ArrayGetContext(
-        Type arrayType, Type elementType, TypeKind elementKind, int arraySlot, int indexSlot) {
-      this.arrayType = arrayType;
-      this.elementType = elementType;
-      this.elementKind = elementKind;
-      this.arraySlot = arraySlot;
-      this.indexSlot = indexSlot;
-    }
-  }
-
-  private static final class ArraySetContext {
-    final Type arrayType;
-    final Type elementType;
-    final TypeKind elementKind;
-    final int arraySlot;
-    final int indexSlot;
-    final int valueSlot;
-
-    ArraySetContext(
-        Type arrayType,
-        Type elementType,
-        TypeKind elementKind,
-        int arraySlot,
-        int indexSlot,
-        int valueSlot) {
-      this.arrayType = arrayType;
-      this.elementType = elementType;
-      this.elementKind = elementKind;
-      this.arraySlot = arraySlot;
-      this.indexSlot = indexSlot;
-      this.valueSlot = valueSlot;
-    }
-  }
-
-  private static final class TypeCheckContext {
-    final String typeName;
-    final int targetSlot;
-
-    TypeCheckContext(String typeName, int targetSlot) {
-      this.typeName = typeName;
-      this.targetSlot = targetSlot;
-    }
-  }
-
-  private static final class ThrowContext {
-    final int throwableSlot;
-
-    ThrowContext(int throwableSlot) {
-      this.throwableSlot = throwableSlot;
-    }
-  }
-
-  private static final class NewArrayContext {
-    final String extName;
-    final int dims;
-    final Type arrayType;
-    final int returnSlot;
-
-    NewArrayContext(String extName, int dims, Type arrayType, int returnSlot) {
-      this.extName = extName;
-      this.dims = dims;
-      this.arrayType = arrayType;
-      this.returnSlot = returnSlot;
-    }
-  }
-
-  private static final class PendingNew {
-    final String extName;
-    final String internalName;
-    final List<ProbeHandler> afterHandlers;
-
-    PendingNew(String extName, String internalName, List<ProbeHandler> afterHandlers) {
-      this.extName = extName;
-      this.internalName = internalName;
-      this.afterHandlers = afterHandlers;
-    }
   }
 
   private static Collection<String> collectAnnotationTypes(ClassModel classModel) {
@@ -513,8 +373,12 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         Type methodReturnType = Type.getReturnType(methodDesc);
         boolean isStatic = mm.flags().has(AccessFlag.STATIC);
         boolean isSynchronizedMethod = mm.flags().has(AccessFlag.SYNCHRONIZED);
-        List<ProbeHandler> mEntry = filterForMethod(entryHandlers, methodName, methodDesc, loader);
-        List<ProbeHandler> mReturn = filterForMethod(returnHandlers, methodName, methodDesc, loader);
+        List<ProbeHandler> mEntry =
+            filterArgumentsFit(
+                filterForMethod(entryHandlers, methodName, methodDesc, loader), methodDesc, loader);
+        List<ProbeHandler> mReturn =
+            filterArgumentsFit(
+                filterForMethod(returnHandlers, methodName, methodDesc, loader), methodDesc, loader);
         List<ProbeHandler> mCall = filterForMethod(callHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mLine = filterForMethod(lineHandlers, methodName, methodDesc, loader);
         List<ProbeHandler> mFieldGet =
@@ -756,6 +620,15 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       private final int[] sHitSlot = {-1}; // shared Adaptive sampling decision (0=skip, 1=sample)
       private final boolean[] entryInjected = {false};
       private Label startLabel;
+      // A constructor's prologue (entry timestamp, entry probes, start of the exception-exit
+      // range) runs once this(...)/super(...) has initialized 'this', as in the ASM backend.
+      // Before that, code that uses 'this' fails verification, and so does a handler covering
+      // code where 'this' is uninitialized. Until then, count the 'new' allocations whose <init>
+      // is still to come, so the delegating call is the first <init> invoked while none is
+      // outstanding.
+      private final boolean isConstructor = Constants.CONSTRUCTOR.equals(methodName);
+      private boolean tryStartBound = false;
+      private int uninitializedAllocations = 0;
       private int pendingLine = -1;
       private int lastLine = -1;
       private final Deque<PendingNew> pendingNewStack = new ArrayDeque<>();
@@ -778,6 +651,34 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
 
       @Override
       public void accept(CodeBuilder cb, CodeElement ce) {
+        if (!isConstructor || entryInjected[0]) {
+          acceptElement(cb, ce);
+          return;
+        }
+        if (ce instanceof ReturnInstruction) {
+          // A constructor that calls no this(...)/super(...) (only java.lang.Object's)
+          injectPrologue(cb);
+        }
+        acceptElement(cb, ce);
+        if (ce instanceof NewObjectInstruction) {
+          uninitializedAllocations++;
+        } else if (ce instanceof InvokeInstruction ii
+            && ii.opcode() == Opcode.INVOKESPECIAL
+            && isConstructorCall(ii)) {
+          if (uninitializedAllocations > 0) {
+            uninitializedAllocations--;
+          } else {
+            // this(...)/super(...) has returned: 'this' is initialized from here on
+            injectPrologue(cb);
+            // The LINE BEFORE probe held back for the delegating call's line fires now
+            if (lastLine != -1) {
+              emitLineHandlers(cb, Where.BEFORE, lastLine);
+            }
+          }
+        }
+      }
+
+      private void acceptElement(CodeBuilder cb, CodeElement ce) {
         if (ce instanceof LineNumber lineNumber) {
           if (lastLine != -1) {
             emitLineHandlers(cb, Where.AFTER, lastLine);
@@ -788,61 +689,15 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
           return;
         }
 
-        if (!entryInjected[0] && !(ce instanceof PseudoInstruction)) {
-          entryInjected[0] = true;
-          if (hasDuration) {
-            entryTsSlot[0] = cb.allocateLocal(TypeKind.LONG);
-            cb.invokestatic(
-                ClassDesc.ofInternalName("java/lang/System"),
-                "nanoTime",
-                MethodTypeDesc.ofDescriptor("()J"));
-            cb.storeLocal(TypeKind.LONG, entryTsSlot[0]);
-          }
-          if (needsExceptionHandler) {
-            // Bind try-region start AFTER the entry-timestamp store so that entryTsSlot is
-            // always LONG (never TOP) at every throw-point within [startLabel, endLabel).
-            // The exception handler loads entryTsSlot to compute the duration; if startLabel
-            // were bound before the lstore, the verifier would see entryTsSlot as TOP at the
-            // handler entry (because the nanoTime invokestatic before the lstore can throw),
-            // and the subsequent lload would fail verification.
-            cb.labelBinding(startLabel);
-          }
-          // Adaptive sampling: call hitAdaptive once and store the decision.
-          // This must happen before any probe calls, including those for ENTRY handlers that
-          // lack their own Adaptive annotation, so that RETURN/ERROR handlers always find a
-          // valid value in sHitSlot regardless of whether there are any ENTRY probes.
-          if (hasAdaptiveHandlers) {
-            cb.ldc(samplingMethodId);
-            cb.invokestatic(CD_METHOD_TRACKER, "hitAdaptive", HIT_DESC);
-            cb.istore(sHitSlot[0]);
-          }
-          for (ProbeHandler ph : entryHandlers) {
-            if (ph.om.getSamplerKind() == Sampled.Sampler.Adaptive) {
-              // Use pre-computed sHitSlot; do not call hitAdaptive again.
-              Label skipLabel = cb.newLabel();
-              cb.iload(sHitSlot[0]);
-              cb.ifeq(skipLabel);
-              emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1);
-              cb.labelBinding(skipLabel);
-            } else {
-              emitWithSamplingGuard(
-                  cb, ph, samplingMethodId,
-                  () -> emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1));
-            }
-          }
-          if (isSynchronizedMethod) {
-            for (ProbeHandler ph : syncEntryHandlers) {
-              if (ph.om.getLocation().getWhere() == Where.AFTER && canEmitSyncProbe(ph, loader)) {
-                if (emitSyncMethodProbe(cb, ph, javaClassName, methodName, isStatic)) {
-                  anyMatch[0] = true;
-                }
-              }
-            }
-          }
+        if (!isConstructor && !entryInjected[0] && !(ce instanceof PseudoInstruction)) {
+          injectPrologue(cb);
         }
 
         if (pendingLine != -1 && !(ce instanceof PseudoInstruction)) {
-          emitLineHandlers(cb, Where.BEFORE, pendingLine);
+          // In a constructor, LINE BEFORE probes wait for the prologue (see accept)
+          if (entryInjected[0]) {
+            emitLineHandlers(cb, Where.BEFORE, pendingLine);
+          }
           pendingLine = -1;
         }
 
@@ -1470,10 +1325,11 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
             dims = 1;
             arrayType = primitiveArrayType(pi.typeKind());
           } else if (ce instanceof NewReferenceArrayInstruction ri) {
-            String internalName = ri.componentType().asInternalName();
-            extName = TypeUtils.getJavaType("L" + internalName + ";");
+            // The component of new int[2][] is the array type [I, not a class name
+            String componentDesc = ri.componentType().asSymbol().descriptorString();
+            extName = TypeUtils.getJavaType(componentDesc);
             dims = 1;
-            arrayType = Type.getType("[L" + internalName + ";");
+            arrayType = Type.getType("[" + componentDesc);
           } else {
             NewMultiArrayInstruction mi = (NewMultiArrayInstruction) ce;
             String fullDesc = mi.arrayType().asInternalName();
@@ -1490,7 +1346,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
             List<ProbeHandler> emittableBefore = new ArrayList<>();
             List<ProbeHandler> emittableAfter = new ArrayList<>();
             for (ProbeHandler ph : matchedHandlers) {
-              if (!canEmitNewArrayProbe(ph, loader)) continue;
+              if (!canEmitNewArrayProbe(ph, arrayType, loader)) continue;
               Where where = ph.om.getLocation().getWhere();
               if (where == Where.BEFORE) emittableBefore.add(ph);
               else if (where == Where.AFTER) emittableAfter.add(ph);
@@ -1592,6 +1448,60 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         cb.with(ce);
       }
 
+      private void injectPrologue(CodeBuilder cb) {
+        entryInjected[0] = true;
+        if (hasDuration) {
+          entryTsSlot[0] = cb.allocateLocal(TypeKind.LONG);
+          cb.invokestatic(
+              ClassDesc.ofInternalName("java/lang/System"),
+              "nanoTime",
+              MethodTypeDesc.ofDescriptor("()J"));
+          cb.storeLocal(TypeKind.LONG, entryTsSlot[0]);
+        }
+        if (needsExceptionHandler) {
+          // Bind try-region start AFTER the entry-timestamp store so that entryTsSlot is
+          // always LONG (never TOP) at every throw-point within [startLabel, endLabel).
+          // The exception handler loads entryTsSlot to compute the duration; if startLabel
+          // were bound before the lstore, the verifier would see entryTsSlot as TOP at the
+          // handler entry (because the nanoTime invokestatic before the lstore can throw),
+          // and the subsequent lload would fail verification.
+          cb.labelBinding(startLabel);
+          tryStartBound = true;
+        }
+        // Adaptive sampling: call hitAdaptive once and store the decision.
+        // This must happen before any probe calls, including those for ENTRY handlers that
+        // lack their own Adaptive annotation, so that RETURN/ERROR handlers always find a
+        // valid value in sHitSlot regardless of whether there are any ENTRY probes.
+        if (hasAdaptiveHandlers) {
+          cb.ldc(samplingMethodId);
+          cb.invokestatic(CD_METHOD_TRACKER, "hitAdaptive", HIT_DESC);
+          cb.istore(sHitSlot[0]);
+        }
+        for (ProbeHandler ph : entryHandlers) {
+          if (ph.om.getSamplerKind() == Sampled.Sampler.Adaptive) {
+            // Use pre-computed sHitSlot; do not call hitAdaptive again.
+            Label skipLabel = cb.newLabel();
+            cb.iload(sHitSlot[0]);
+            cb.ifeq(skipLabel);
+            emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1);
+            cb.labelBinding(skipLabel);
+          } else {
+            emitWithSamplingGuard(
+                cb, ph, samplingMethodId,
+                () -> emitProbeCall(cb, ph, javaClassName, methodName, isStatic, true, methodArgTypes, -1, TypeKind.VOID, -1));
+          }
+        }
+        if (isSynchronizedMethod) {
+          for (ProbeHandler ph : syncEntryHandlers) {
+            if (ph.om.getLocation().getWhere() == Where.AFTER && canEmitSyncProbe(ph, loader)) {
+              if (emitSyncMethodProbe(cb, ph, javaClassName, methodName, isStatic)) {
+                anyMatch[0] = true;
+              }
+            }
+          }
+        }
+      }
+
       private void emitLineHandlers(CodeBuilder cb, Where where, int line) {
         for (ProbeHandler ph : lineHandlers) {
           if (ph.om.getLocation().getWhere() == where
@@ -1611,9 +1521,10 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         }
 
         // Inject an exception-exit handler for @Duration (on RETURN probes) and ERROR probes.
-        // startLabel is non-null iff needsExceptionHandler; entryInjected guards against
-        // methods that have no real instructions (impossible for valid class files).
-        if (startLabel == null || !entryInjected[0]) return;
+        // startLabel is non-null iff needsExceptionHandler. It stays unbound in a method with no
+        // real instructions (impossible for valid class files) and in a constructor that never
+        // calls this(...)/super(...) (only java.lang.Object's); such methods get no handler.
+        if (startLabel == null || !tryStartBound) return;
 
         List<ProbeHandler> durationHandlers = new ArrayList<>();
         for (ProbeHandler ph : returnHandlers) {
@@ -1753,6 +1664,66 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       result.add(ph);
     }
     return result != null ? result : Collections.emptyList();
+  }
+
+  /**
+   * Keeps the ENTRY/RETURN handlers whose ordinary parameters fit the probed method, as the ASM
+   * backend's {@code MethodInstrumentor.checkArguments} does ({@code @Self} is checked earlier, by
+   * {@link #selfFits}). A handler that does not fit gets no call: loading a mismatched argument for
+   * it would fail verification.
+   */
+  private static List<ProbeHandler> filterArgumentsFit(
+      List<ProbeHandler> handlers, String methodDesc, ClassLoader loader) {
+    if (handlers.isEmpty()) {
+      return handlers;
+    }
+    List<ProbeHandler> fitting = new ArrayList<>(handlers.size());
+    for (ProbeHandler ph : handlers) {
+      if (argumentsFit(ph.om, methodDesc, loader)) {
+        fitting.add(ph);
+      }
+    }
+    return fitting;
+  }
+
+  /**
+   * Whether the handler's {@code @Self} parameter, if it has one, accepts the probed class. The ASM
+   * backend checks this for every probe kind, static methods included, and skips the handler
+   * otherwise.
+   */
+  private static boolean selfFits(OnMethod om, String internalClassName, ClassLoader loader) {
+    int self = om.getSelfParameter();
+    return self == -1
+        || InstrumentUtils.isAssignable(
+            Type.getArgumentTypes(om.getTargetDescriptor())[self],
+            Type.getObjectType(internalClassName),
+            loader,
+            om.isExactTypeMatch());
+  }
+
+  private static boolean argumentsFit(OnMethod om, String methodDesc, ClassLoader loader) {
+    Type[] handlerArgTypes = Type.getArgumentTypes(om.getTargetDescriptor());
+    int self = om.getSelfParameter();
+    List<Type> ordinary = new ArrayList<>();
+    for (int i = 0; i < handlerArgTypes.length; i++) {
+      if (i != self
+          && i != om.getClassNameParameter()
+          && i != om.getMethodParameter()
+          && i != om.getReturnParameter()
+          && i != om.getTargetInstanceParameter()
+          && i != om.getTargetMethodOrFieldParameter()
+          && i != om.getDurationParameter()) {
+        ordinary.add(handlerArgTypes[i]);
+      }
+    }
+    if (ordinary.isEmpty() || TypeUtils.isAnyTypeArray(ordinary.get(0))) {
+      return true;
+    }
+    return InstrumentUtils.isAssignable(
+        ordinary.toArray(new Type[0]),
+        Type.getArgumentTypes(methodDesc),
+        loader,
+        om.isExactTypeMatch());
   }
 
   private static boolean typeMatches(
@@ -2343,7 +2314,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
     return true;
   }
 
-  private static boolean canEmitNewArrayProbe(ProbeHandler ph, ClassLoader loader) {
+  private static boolean canEmitNewArrayProbe(ProbeHandler ph, Type arrayType, ClassLoader loader) {
     OnMethod om = ph.om;
     String rawDesc =
         om.getTargetDescriptor().replace(Constants.ANYTYPE_DESC, Constants.OBJECT_DESC);
@@ -2362,7 +2333,12 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       }
       if (i == om.getReturnParameter()) {
         if (om.getLocation().getWhere() != Where.AFTER) return false;
-        if (typeKind(handlerArgTypes[i]) != TypeKind.REFERENCE) return false;
+        // The allocated array, which for a match on the element type can have more dimensions than
+        // the handler declares (new int[1][1] for clazz = "int")
+        if (!InstrumentUtils.isAssignable(
+            handlerArgTypes[i], arrayType, loader, om.isExactTypeMatch())) {
+          return false;
+        }
         continue;
       }
       if (i == om.getTargetInstanceParameter()
@@ -3486,7 +3462,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
 
     for (int i = 0; i < argTypes.length; i++) {
       if (i == om.getSelfParameter()) {
-        if (isStatic || (isEntry && methodName.equals("<init>"))) {
+        if (isStatic) {
           cb.aconst_null();
         } else {
           cb.aload(0);

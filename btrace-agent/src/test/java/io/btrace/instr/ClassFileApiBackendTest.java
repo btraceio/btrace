@@ -4102,6 +4102,394 @@ class ClassFileApiBackendTest {
         desc.contains("Ljava/lang/Throwable;"), "Expected Throwable in descriptor, got: " + desc);
   }
 
+  // ---------------------------------------------------------------------------
+  // Constructors: the exception-exit range must start after this(...)/super(...)
+  // ---------------------------------------------------------------------------
+
+  // A handler whose range covers code where 'this' is still uninitialized fails verification
+  // ("Current frame's flags are not assignable to stack map frame's"). Version 68 fixtures need
+  // no JDK 28: the backend processes any class file version the running JDK's ClassFile API reads.
+
+  @Test
+  void returnDurationProbeOnConstructorsPassesVerification() {
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "<init>", Kind.RETURN, "(J)V", -1, 0);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildClassWithConstructors(), Collections.singletonList(probe));
+
+    assertNotNull(result, "Expected RETURN+@Duration probe on constructors to be injected");
+    assertPassesVerification(result, "com.example.Target");
+    for (String desc : CONSTRUCTOR_DESCRIPTORS) {
+      // normal return + exception-exit handler: proves the handler was emitted, not skipped
+      assertEquals(2, countConstructorInvokeDynamic(result, desc), "probe calls in <init>" + desc);
+    }
+  }
+
+  @Test
+  void errorProbeOnConstructorsPassesVerification() {
+    Location errorLoc = new Location();
+    errorLoc.setValue(Kind.ERROR);
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "<init>", errorLoc, "(J)V", -1, 0, -1, -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildClassWithConstructors(), Collections.singletonList(probe));
+
+    assertNotNull(result, "Expected ERROR probe on constructors to be injected");
+    assertPassesVerification(result, "com.example.Target");
+    for (String desc : CONSTRUCTOR_DESCRIPTORS) {
+      assertEquals(1, countConstructorInvokeDynamic(result, desc), "probe calls in <init>" + desc);
+    }
+  }
+
+  @Test
+  void entryProbeWithIncompatibleSelfIsSkipped() {
+    Location entryLoc = new Location();
+    entryLoc.setValue(Kind.ENTRY);
+    // @Self String cannot receive a com.example.Target; ASM drops such a handler
+    BTraceProbe probe =
+        buildStubProbeWithCoreParams(
+            "com/example/MyTrace",
+            "com.example.Target",
+            "take",
+            entryLoc,
+            "(Ljava/lang/String;)V",
+            0,
+            -1,
+            -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(0, countInvokeDynamic(result, "take"), "no probe call for a mismatched @Self");
+    }
+  }
+
+  @Test
+  void entryProbeWithIncompatibleArgumentIsSkipped() {
+    // The handler wants a java.util.Date where take() has a String; ASM drops such a handler
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "take", Kind.ENTRY, "(Ljava/util/Date;)V");
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(
+          0, countInvokeDynamic(result, "take"), "no probe call for a mismatched argument");
+    }
+  }
+
+  @Test
+  void newArrayAfterProbeReturnMatchesTheAllocatedArrayType() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int");
+    loc.setWhere(Where.AFTER);
+    // clazz = "int" matches new int[1] and new int[1][1]; @Return int[] fits only the first
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "arrays", loc, "([I)V", 0, -1, -1, -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    assertNotNull(result, "Expected the probe on new int[1] to be injected");
+    assertPassesVerification(result, "com.example.Target");
+    assertEquals(1, countInvokeDynamic(result, "arrays"), "probe calls in arrays()");
+  }
+
+  @Test
+  void newArrayProbeWithIncompatibleSelfIsSkipped() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int");
+    loc.setWhere(Where.BEFORE);
+    // @Self String cannot receive a com.example.Target; ASM drops such a handler for every kind
+    BTraceProbe probe =
+        buildStubProbeWithCoreParams(
+            "com/example/MyTrace",
+            "com.example.Target",
+            "arrays",
+            loc,
+            "(Ljava/lang/String;)V",
+            0,
+            -1,
+            -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+    if (result != null) {
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(0, countInvokeDynamic(result, "arrays"), "no probe call for a mismatched @Self");
+    }
+  }
+
+  @Test
+  void newArrayOfArraysIsReportedByItsComponentType() {
+    Location loc = new Location();
+    loc.setValue(Kind.NEWARRAY);
+    loc.setClazz("int[]");
+    loc.setWhere(Where.AFTER);
+    // new int[2][] is anewarray [I: its component type is int[] and it allocates an int[][]
+    BTraceProbe probe =
+        buildStubProbe(
+            "com/example/MyTrace", "com.example.Target", "nested", loc, "([[I)V", 0, -1, -1, -1);
+
+    for (InstrumentationBackend backend :
+        Arrays.asList(BackendSelector.select(72), new AsmInstrumentationBackend())) {
+      byte[] result =
+          backend.instrument(null, buildArgumentTypesTarget(), Collections.singletonList(probe));
+
+      String name = backend.getClass().getSimpleName();
+      assertNotNull(result, name + ": expected the probe on new int[2][] to be injected");
+      assertPassesVerification(result, "com.example.Target");
+      assertEquals(1, countInvokeDynamic(result, "nested"), name + ": probe calls in nested()");
+    }
+  }
+
+  /**
+   * A version 68 class with {@code take(String)}, {@code arrays()}, which allocates {@code new
+   * int[1]} and then {@code new int[1][1]}, and {@code nested()}, which allocates {@code new
+   * int[2][]}.
+   */
+  private static byte[] buildArgumentTypesTarget() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V24, Opcodes.ACC_PUBLIC, "com/example/Target", null, "java/lang/Object", null);
+
+    MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "take", "(Ljava/lang/String;)V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "arrays", "()V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitIntInsn(Opcodes.NEWARRAY, Opcodes.T_INT);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitMultiANewArrayInsn("[[I", 2);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "nested", "()V", null, null);
+    mv.visitCode();
+    mv.visitInsn(Opcodes.ICONST_2);
+    mv.visitTypeInsn(Opcodes.ANEWARRAY, "[I");
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  private static int countInvokeDynamic(byte[] classBytes, String methodName) {
+    ClassNode cn = new ClassNode();
+    new ClassReader(classBytes).accept(cn, 0);
+    int count = 0;
+    for (MethodNode mn : cn.methods) {
+      if (mn.name.equals(methodName)) {
+        for (AbstractInsnNode insn : mn.instructions) {
+          if (insn instanceof InvokeDynamicInsnNode
+              && ((InvokeDynamicInsnNode) insn).name.contains("$btrace$")) {
+            count++;
+          }
+        }
+      }
+    }
+    return count;
+  }
+
+  @Test
+  void entryProbeOnConstructorsRunsAfterDelegatingCallWithSelf() {
+    Location entryLoc = new Location();
+    entryLoc.setValue(Kind.ENTRY);
+    BTraceProbe probe =
+        buildStubProbeWithCoreParams(
+            "com/example/MyTrace",
+            "com.example.Target",
+            "<init>",
+            entryLoc,
+            "(Ljava/lang/Object;)V",
+            0,
+            -1,
+            -1);
+
+    byte[] result =
+        BackendSelector.select(72)
+            .instrument(null, buildClassWithConstructors(), Collections.singletonList(probe));
+
+    assertNotNull(result, "Expected ENTRY probe on constructors to be injected");
+    assertPassesVerification(result, "com.example.Target");
+    for (String desc : CONSTRUCTOR_DESCRIPTORS) {
+      assertEquals(1, countConstructorInvokeDynamic(result, desc), "probe calls in <init>" + desc);
+      // As in the ASM backend: the probe runs once this(...)/super(...) has returned, and
+      // @Self is the initialized instance rather than null
+      AbstractInsnNode probeCall = entryProbeAfterDelegatingCall(result, desc);
+      AbstractInsnNode self = previousExecutable(probeCall);
+      assertTrue(
+          self instanceof VarInsnNode
+              && self.getOpcode() == Opcodes.ALOAD
+              && ((VarInsnNode) self).var == 0,
+          "@Self in <init>" + desc + " must load 'this'");
+    }
+  }
+
+  /** The probe call in a constructor, asserting it follows the this(...)/super(...) call. */
+  private static AbstractInsnNode entryProbeAfterDelegatingCall(byte[] classBytes, String desc) {
+    ClassNode cn = new ClassNode();
+    new ClassReader(classBytes).accept(cn, 0);
+    for (MethodNode mn : cn.methods) {
+      if (!mn.name.equals("<init>") || !mn.desc.equals(desc)) {
+        continue;
+      }
+      int pendingNews = 0;
+      boolean delegated = false;
+      for (AbstractInsnNode insn : mn.instructions) {
+        if (insn instanceof InvokeDynamicInsnNode
+            && ((InvokeDynamicInsnNode) insn).name.contains("$btrace$")) {
+          assertTrue(delegated, "probe in <init>" + desc + " runs before this(...)/super(...)");
+          return insn;
+        }
+        if (insn.getOpcode() == Opcodes.NEW) {
+          pendingNews++;
+        } else if (insn.getOpcode() == Opcodes.INVOKESPECIAL
+            && ((MethodInsnNode) insn).name.equals("<init>")) {
+          if (pendingNews > 0) {
+            pendingNews--;
+          } else {
+            delegated = true;
+          }
+        }
+      }
+      throw new AssertionError("No probe call in <init>" + desc);
+    }
+    throw new AssertionError("No <init>" + desc);
+  }
+
+  // Defining a class does not verify it: HotSpot verifies when the class is linked, so this
+  // initializes it. (assertLoadsWithoutVerifyError only defines the class.)
+  private static void assertPassesVerification(byte[] code, String className) {
+    ClassLoader cl =
+        new ClassLoader(null) {
+          @Override
+          protected Class<?> findClass(String name) throws ClassNotFoundException {
+            if (name.equals(className)) {
+              return defineClass(name, code, 0, code.length);
+            }
+            throw new ClassNotFoundException(name);
+          }
+        };
+    try {
+      Class.forName(className, true, cl);
+    } catch (ClassNotFoundException | LinkageError e) {
+      throw new AssertionError("Instrumented class must pass verification", e);
+    }
+  }
+
+  private static final String[] CONSTRUCTOR_DESCRIPTORS = {
+    "()V", "(Ljava/lang/String;)V", "(Ljava/lang/Object;)V"
+  };
+
+  /**
+   * A version 68 subclass of {@code java.util.ArrayList} with three constructor shapes:
+   *
+   * <ul>
+   *   <li>{@code ()V} calls {@code super(new ArrayList())}: an {@code <init>} of the superclass
+   *       itself runs, on a fresh allocation, before the delegating call;
+   *   <li>{@code (String)V} delegates with {@code this()};
+   *   <li>{@code (Object)V} calls {@code super()} and then allocates and stores a field.
+   * </ul>
+   */
+  private static byte[] buildClassWithConstructors() {
+    String self = "com/example/Target";
+    String list = "java/util/ArrayList";
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V24, Opcodes.ACC_PUBLIC, self, null, list, null);
+    cw.visitField(Opcodes.ACC_PRIVATE, "value", "Ljava/lang/Object;", null, null).visitEnd();
+
+    MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitTypeInsn(Opcodes.NEW, list);
+    mv.visitInsn(Opcodes.DUP);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, list, "<init>", "()V", false);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, list, "<init>", "(Ljava/util/Collection;)V", false);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(Ljava/lang/String;)V", null, null);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, self, "<init>", "()V", false);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(Ljava/lang/Object;)V", null, null);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, list, "<init>", "()V", false);
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitTypeInsn(Opcodes.NEW, "java/lang/Object");
+    mv.visitInsn(Opcodes.DUP);
+    mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+    mv.visitFieldInsn(Opcodes.PUTFIELD, self, "value", "Ljava/lang/Object;");
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  private static int countConstructorInvokeDynamic(byte[] classBytes, String descriptor) {
+    ClassNode cn = new ClassNode();
+    new ClassReader(classBytes).accept(cn, 0);
+    for (MethodNode mn : cn.methods) {
+      if (mn.name.equals("<init>") && mn.desc.equals(descriptor)) {
+        int count = 0;
+        for (AbstractInsnNode insn : mn.instructions) {
+          if (insn instanceof InvokeDynamicInsnNode
+              && ((InvokeDynamicInsnNode) insn).name.contains("$btrace$")) {
+            count++;
+          }
+        }
+        return count;
+      }
+    }
+    throw new AssertionError("No <init>" + descriptor);
+  }
+
   @Test
   void errorProbeWithDuration() {
     requireJdk28ForVersion72();

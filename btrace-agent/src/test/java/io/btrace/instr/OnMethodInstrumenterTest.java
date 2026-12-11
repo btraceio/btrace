@@ -59,7 +59,7 @@ public class OnMethodInstrumenterTest extends InstrumentorTestBase {
     verifyFlagMap.put("ServicesTest", Boolean.FALSE);
   }
 
-  private static String getTargetClass(String name) {
+  static String getTargetClass(String name) {
     return targetClassMap.getOrDefault(name, "OnMethodTest");
   }
 
@@ -89,7 +89,7 @@ public class OnMethodInstrumenterTest extends InstrumentorTestBase {
       Pattern.compile("@BTrace\\([^)]*\\b(trusted|unsafe)\\s*=\\s*true");
 
   /** Whether the trace's source (src/test/btrace/<trace>.java) asks for trusted mode. */
-  private static boolean requestsTrustedMode(String trace) throws IOException {
+  static boolean requestsTrustedMode(String trace) throws IOException {
     Path source = Paths.get("src/test/btrace", trace + ".java");
     return Files.isRegularFile(source)
         && TRUSTED_ANNOTATION

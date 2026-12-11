@@ -31,16 +31,18 @@ ext.getToolsJar = {
     }
 }
 
+// executablePath resolves the platform's file name (javac.exe on Windows); a hand-built
+// "bin/javac" path does not exist there.
 ext.getJavac = { int version = 11 ->
     return javaToolchains.compilerFor {
         languageVersion.set(JavaLanguageVersion.of(version))
-    }.get().metadata.installationPath.file("bin/javac")
+    }.get().executablePath
 }
 
 ext.getJavadoc = {
-    return javaToolchains.compilerFor {
+    return javaToolchains.javadocToolFor {
         languageVersion.set(JavaLanguageVersion.of(8))
-    }.get().metadata.installationPath.file("bin/javadoc")
+    }.get().executablePath
 }
 
 ext.getGitCommit = {
