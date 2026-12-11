@@ -145,11 +145,11 @@ public class BTraceDslVerifierTest {
   }
 
   /**
-   * A guarded handler calling another handler compiled, but the called handler's re-entrancy guard
-   * made it return at once, so the call silently did nothing.
+   * A guarded handler calling another handler now compiles: the agent splits the guarded entry
+   * from the handler body and redirects the call to the body, so it really runs.
    */
   @Test
-  void handlerCallingHandlerFailsSourceVerifier() {
+  void handlerCallingHandlerCompiles() {
     StringWriter err = new StringWriter();
     Map<String, byte[]> result =
         compileSource(
@@ -157,10 +157,7 @@ public class BTraceDslVerifierTest {
             "  @OnTimer(1000) public static void tick() { println(\"tick\"); report(); }\n"
                 + "  @OnEvent public static void report() { println(\"report\"); }\n",
             err);
-    assertNull(result, "Compilation should fail: " + err);
-    assertTrue(
-        err.toString().contains("a handler cannot call another handler"),
-        "Expected the handler-call diagnostic: " + err);
+    assertNotNull(result, "Compilation should succeed: " + err);
   }
 
   @Test

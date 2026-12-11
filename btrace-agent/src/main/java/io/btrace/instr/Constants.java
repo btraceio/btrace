@@ -54,6 +54,14 @@ import org.objectweb.asm.Type;
 public abstract class Constants {
   public static final String BTRACE_METHOD_PREFIX = "$btrace$";
 
+  /**
+   * Prefix of the unguarded body method synthesized for a guarded handler: the handler keeps its
+   * original name (the guarded entry, still reached through the runtime guard) while the actual
+   * handler code moves into a method named with this prefix, so probe-internal calls can target
+   * it without re-entering the guard.
+   */
+  public static final String HANDLER_BODY_PREFIX = BTRACE_METHOD_PREFIX + "body$";
+
   public static final String CONSTRUCTOR = "<init>";
   public static final String CLASS_INITIALIZER = "<clinit>";
 

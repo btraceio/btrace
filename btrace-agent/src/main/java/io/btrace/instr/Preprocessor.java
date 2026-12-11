@@ -34,6 +34,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -265,8 +266,206 @@ final class Preprocessor {
       preprocessMethod(cn, mn);
     }
 
+    if (cn instanceof BTraceProbeNode) {
+      splitGuardedHandlers((BTraceProbeNode) cn);
+    }
+
     InsnList eventsInit = initJfrEventFields(cn);
     clinit.instructions.insertBefore(clinitEntryPoint, eventsInit);
+  }
+
+  /**
+   * Splits every guarded handler into a guarded entry (which keeps the original method name, so
+   * the invokedynamic dispatch and every reflective handler lookup keep resolving through the
+   * runtime guard) and an unguarded body method that carries the original handler code. Calls
+   * from inside the probe class are rewritten to target the body, which makes a handler-to-handler
+   * call legal: the caller already runs inside the probe context, so redirecting the call past the
+   * callee's guard is what makes the callee actually run instead of silently returning. External
+   * dispatch through invokedynamic still enters through the guarded entry.
+   *
+   * <p>Recursion through handler bodies stays rejected: the call graph is built and checked
+   * against the source-level bytecode before preprocessing, and the synthesized entry-to-body edge
+   * cannot introduce a cycle that was not already present (the body carries exactly the handler's
+   * original outgoing edges).
+   */
+  private void splitGuardedHandlers(BTraceProbeNode bpn) {
+    ClassNode cn = bpn;
+    Map<String, String> bodyNames = new LinkedHashMap<>();
+    List<MethodNode> guardedHandlers = new ArrayList<>();
+    for (MethodNode mn : getMethods(cn)) {
+      if (mn.name.startsWith("<")
+          || mn.instructions == null
+          || mn.instructions.size() == 0) {
+        continue;
+      }
+      if (getClassifiers(mn).contains(MethodClassifier.GUARDED)) {
+        guardedHandlers.add(mn);
+        bodyNames.put(CallGraph.methodId(mn.name, mn.desc), bodyMethodName(cn, mn.name));
+      }
+    }
+    if (guardedHandlers.isEmpty()) {
+      return;
+    }
+
+    rewriteHandlerCalls(cn, bodyNames);
+
+    for (MethodNode mn : guardedHandlers) {
+      splitGuardedHandler(cn, mn, bodyNames.get(CallGraph.methodId(mn.name, mn.desc)));
+    }
+  }
+
+  private String bodyMethodName(ClassNode cn, String handlerName) {
+    String base = Constants.HANDLER_BODY_PREFIX + handlerName;
+    String candidate = base;
+    int i = 0;
+    Set<String> existing = new HashSet<>();
+    for (MethodNode mn : getMethods(cn)) {
+      existing.add(mn.name);
+    }
+    while (existing.contains(candidate)) {
+      candidate = base + "_" + (++i);
+    }
+    return candidate;
+  }
+
+  /**
+   * Rewrites same-class invocations targeting a guarded handler so they call its body instead.
+   * Must run before the handlers are split, while the original instruction lists are still in
+   * place; the rewritten instructions travel with the code when it moves into the body.
+   */
+  private void rewriteHandlerCalls(ClassNode cn, Map<String, String> bodyNames) {
+    for (MethodNode mn : getMethods(cn)) {
+      if (mn.instructions == null) {
+        continue;
+      }
+      for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; n = n.getNext()) {
+        if (n.getType() != AbstractInsnNode.METHOD_INSN) {
+          continue;
+        }
+        MethodInsnNode mi = (MethodInsnNode) n;
+        if (mi.getOpcode() != Opcodes.INVOKESTATIC || !mi.owner.equals(cn.name)) {
+          continue;
+        }
+        String bodyName = bodyNames.get(CallGraph.methodId(mi.name, mi.desc));
+        if (bodyName != null) {
+          mi.name = bodyName;
+          // the body is emitted with Object in place of AnyType, mirroring the descriptor
+          // transformation applied to handler methods in the data holder
+          mi.desc = mi.desc.replace(Constants.ANYTYPE_DESC, Constants.OBJECT_DESC);
+        }
+      }
+    }
+  }
+
+  /**
+   * Moves the handler code (everything after the injected runtime-guard slice, including its
+   * error handler and the return-specific runtime exits) into a fresh unguarded body method and
+   * reduces the handler to a guarded entry: guard slice, argument load, body call, return. The
+   * guard slice stays byte-identical, so the entry behaves exactly like the handler did before
+   * the split.
+   */
+  void splitGuardedHandler(ClassNode cn, MethodNode mn, String bodyName) {
+    InsnList il = mn.instructions;
+    AbstractInsnNode sliceEnd = null;
+    for (AbstractInsnNode n = il.getFirst(); n != null; n = n.getNext()) {
+      if (n.getType() == AbstractInsnNode.FRAME) {
+        sliceEnd = n;
+        break;
+      }
+    }
+    if (sliceEnd == null || !isGuardSlice(il, sliceEnd)) {
+      return;
+    }
+
+    String bodyDesc = mn.desc.replace(Constants.ANYTYPE_DESC, Constants.OBJECT_DESC);
+    MethodNode body =
+        new MethodNode(
+            Opcodes.ASM9,
+            mn.access,
+            bodyName,
+            bodyDesc,
+            mn.signature != null
+                ? mn.signature.replace(Constants.ANYTYPE_DESC, Constants.OBJECT_DESC)
+                : null,
+            mn.exceptions != null ? mn.exceptions.toArray(new String[0]) : null);
+    AbstractInsnNode n = sliceEnd.getNext();
+    while (n != null) {
+      AbstractInsnNode next = n.getNext();
+      il.remove(n);
+      body.instructions.add(n);
+      n = next;
+    }
+    body.tryCatchBlocks = mn.tryCatchBlocks;
+    mn.tryCatchBlocks = new ArrayList<>();
+    body.localVariables = mn.localVariables;
+    mn.localVariables = null;
+    body.maxStack = mn.maxStack;
+    body.maxLocals = mn.maxLocals;
+    // the body is an internal implementation detail: it must not classify as a handler again
+    body.visibleAnnotations = null;
+    body.invisibleAnnotations = null;
+    body.visibleParameterAnnotations = null;
+    body.invisibleParameterAnnotations = null;
+    getMethods(cn).add(body);
+
+    // the leading slice is the guard emitted by addBTraceRuntimeEnter; keep it byte-identical
+    InsnList guardSlice = new InsnList();
+    n = il.getFirst();
+    while (n != null) {
+      AbstractInsnNode next = n.getNext();
+      il.remove(n);
+      guardSlice.add(n);
+      n = next;
+    }
+
+    InsnList entryIl = new InsnList();
+    entryIl.add(guardSlice);
+    int slot = 0;
+    for (Type t : Type.getArgumentTypes(bodyDesc)) {
+      entryIl.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
+      slot += t.getSize();
+    }
+    entryIl.add(
+        new MethodInsnNode(
+            Opcodes.INVOKESTATIC, cn.name, bodyName, bodyDesc, false));
+    entryIl.add(
+        new InsnNode(Type.getReturnType(bodyDesc).getOpcode(Opcodes.IRETURN)));
+    mn.instructions = entryIl;
+    // the entry loads every argument to pass it on, so account for the widest stack shape
+    int argsSize = 0;
+    for (Type t : Type.getArgumentTypes(bodyDesc)) {
+      argsSize += t.getSize();
+    }
+    mn.maxStack = Math.max(mn.maxStack, Math.max(argsSize, 2));
+  }
+
+  /**
+   * Validates that the leading slice (up to {@code sliceEnd}, inclusive) is the runtime guard
+   * emitted by {@link #addRuntimeCheck}: a runtime load, {@code BTraceRuntimeAccess.enter()},
+   * a conditional jump over a return sequence, and the guarded-entry-point label followed by its
+   * stack frame. A handler that does not match this shape is left unsplit rather than corrupted.
+   */
+  private boolean isGuardSlice(InsnList il, AbstractInsnNode sliceEnd) {
+    boolean sawEnter = false;
+    boolean sawJump = false;
+    AbstractInsnNode prev = sliceEnd.getPrevious();
+    if (prev == null || prev.getType() != AbstractInsnNode.LABEL) {
+      return false;
+    }
+    for (AbstractInsnNode n = il.getFirst(); n != null && n != sliceEnd; n = n.getNext()) {
+      if (n.getType() == AbstractInsnNode.METHOD_INSN) {
+        MethodInsnNode mi = (MethodInsnNode) n;
+        if (mi.getOpcode() == Opcodes.INVOKESTATIC
+            && mi.owner.equals(Constants.BTRACERTACCESS_INTERNAL)
+            && mi.name.equals("enter")) {
+          sawEnter = true;
+        }
+      } else if (n.getType() == AbstractInsnNode.JUMP_INSN
+          && n.getOpcode() == Opcodes.IFNE) {
+        sawJump = true;
+      }
+    }
+    return sawEnter && sawJump;
   }
 
   @SuppressWarnings("unchecked")
