@@ -452,7 +452,10 @@ final class Preprocessor {
    * After the split those returns live in the body: leaving them there would clear the thread-local
    * runtime state while the calling handler is still on the stack (breaking the re-entrancy guard
    * and {@code BTraceRuntimeAccess.currentContext()}); the guarded entry performs the single exit
-   * instead.
+   * instead. The body's error handler catches every {@code Throwable}, so the entry's exit runs
+   * whenever the body completes normally or through that handler. The one hole is {@code
+   * handleException} itself rethrowing, which skips the entry's exit exactly as it skipped the exit
+   * inside the pre-split handler's catch block.
    */
   private void stripRuntimeExits(ClassNode cn, MethodNode mn) {
     for (AbstractInsnNode n = mn.instructions.getFirst(); n != null; ) {
