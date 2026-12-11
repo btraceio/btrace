@@ -1,0 +1,22 @@
+id: demos.04-handler-calls-handler
+surface: demos
+intent: conformance
+tier: smoke
+title: "a guarded handler calling another guarded handler really runs the callee"
+spec:
+  doc: docs/BTraceTutorial.md
+  claim: "issue #1028: HandlerCallProbe's @OnTimer tick calls the @OnError report handler; 'report' lines appear on the client, proving the call reaches the callee's body instead of silently returning on the callee's re-entrancy guard"
+given:
+  mode: attach
+  target: SteadyStateTarget
+  readyRegex: "^ready:"
+  clientArgs:
+    - "-p"
+    - "${port}"
+    - "${pid}"
+    - "${probeClassesDir}/io/btrace/qe/probe/HandlerCallProbe.class"
+steps: [launch, awaitReady, attach, awaitOutput, detach, shutdown, awaitExit]
+expect:
+  outputMustMatch:
+    - "^tick$"
+    - "^report$"
