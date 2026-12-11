@@ -145,8 +145,8 @@ public class BTraceDslVerifierTest {
   }
 
   /**
-   * A guarded handler calling another handler now compiles: the agent splits the guarded entry
-   * from the handler body and redirects the call to the body, so it really runs.
+   * A guarded handler calling another handler now compiles: the agent splits the guarded entry from
+   * the handler body and redirects the call to the body, so it really runs.
    */
   @Test
   void handlerCallingHandlerCompiles() {

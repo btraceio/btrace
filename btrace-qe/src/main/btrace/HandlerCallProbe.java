@@ -19,14 +19,14 @@ package io.btrace.qe.probe;
 import static io.btrace.core.BTraceUtils.println;
 
 import io.btrace.core.annotations.BTrace;
-import io.btrace.core.annotations.OnError;
+import io.btrace.core.annotations.OnEvent;
 import io.btrace.core.annotations.OnTimer;
 
 /**
- * Issue #1028: a guarded handler calling another guarded handler. The {@code @OnError} handler
- * never fires on its own in a healthy probe, so a "report" line can only come from {@code tick}
- * calling it - and it only really runs because the preprocessor redirects that call past the
- * callee's re-entrancy guard into the callee's body.
+ * Issue #1028: a guarded handler calling another guarded handler. No event is sent to the probe, so
+ * a "report" line can only come from {@code tick} calling {@code report} - and it only really runs
+ * because the preprocessor redirects that call past the callee's re-entrancy guard into the
+ * callee's body.
  */
 @BTrace
 public class HandlerCallProbe {
@@ -37,7 +37,7 @@ public class HandlerCallProbe {
     report();
   }
 
-  @OnError
+  @OnEvent
   public static void report() {
     println("report");
   }

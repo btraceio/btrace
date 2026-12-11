@@ -57,8 +57,8 @@ public abstract class Constants {
   /**
    * Prefix of the unguarded body method synthesized for a guarded handler: the handler keeps its
    * original name (the guarded entry, still reached through the runtime guard) while the actual
-   * handler code moves into a method named with this prefix, so probe-internal calls can target
-   * it without re-entering the guard.
+   * handler code moves into a method named with this prefix, so probe-internal calls can target it
+   * without re-entering the guard.
    */
   public static final String HANDLER_BODY_PREFIX = BTRACE_METHOD_PREFIX + "body$";
 

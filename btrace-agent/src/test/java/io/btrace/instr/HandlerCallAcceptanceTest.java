@@ -17,6 +17,7 @@
 package io.btrace.instr;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.objectweb.asm.Opcodes.ACC_PRIVATE;
@@ -115,6 +116,36 @@ class HandlerCallAcceptanceTest {
     return callees;
   }
 
+  /** Counts the {@code BTraceRuntimeBridge.leave()} calls emitted in {@code methodName}. */
+  private static int runtimeExitCalls(byte[] code, String methodName) {
+    int[] count = {0};
+    new ClassReader(code)
+        .accept(
+            new ClassVisitor(Opcodes.ASM9) {
+              @Override
+              public MethodVisitor visitMethod(
+                  int access, String name, String desc, String sig, String[] exceptions) {
+                if (!name.equals(methodName)) {
+                  return null;
+                }
+                return new MethodVisitor(Opcodes.ASM9) {
+                  @Override
+                  public void visitMethodInsn(
+                      int opcode, String owner, String callee, String calleeDesc, boolean itf) {
+                    if (opcode == Opcodes.INVOKEINTERFACE
+                        && owner.equals(Constants.BTRACERTBRIDGE_INTERNAL)
+                        && callee.equals("leave")
+                        && calleeDesc.equals("()V")) {
+                      count[0]++;
+                    }
+                  }
+                };
+              }
+            },
+            ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    return count[0];
+  }
+
   @Test
   void guardedHandlerCallingGuardedHandlerRuns() {
     byte[] bytes = probe(ON_TIMER, "()V", ON_EVENT);
@@ -127,16 +158,27 @@ class HandlerCallAcceptanceTest {
     // handler-to-handler call inside the body is redirected to the callee's body: left on the
     // guarded entry it would return at once on the callee's re-entrancy guard and silently do
     // nothing
-    Set<String> entryCalls = sameClassCalls(probe.getDataHolderBytecode(), "caller");
+    byte[] dataHolder = probe.getDataHolderBytecode();
+    Set<String> entryCalls = sameClassCalls(dataHolder, "caller");
     assertTrue(
         entryCalls.contains(Constants.HANDLER_BODY_PREFIX + "caller"),
         "entry should call its own body, got " + entryCalls);
-    Set<String> bodyCalls =
-        sameClassCalls(probe.getDataHolderBytecode(), Constants.HANDLER_BODY_PREFIX + "caller");
+    Set<String> bodyCalls = sameClassCalls(dataHolder, Constants.HANDLER_BODY_PREFIX + "caller");
     assertTrue(
         bodyCalls.contains(Constants.HANDLER_BODY_PREFIX + "callee"),
         "body should call the callee body, got " + bodyCalls);
     assertFalse(bodyCalls.contains("callee"), "body must not call the guarded entry: " + bodyCalls);
+    // the entry owns the enter/leave pair: a leave left in the body would clear the re-entrancy
+    // guard while the calling handler is still running
+    assertEquals(1, runtimeExitCalls(dataHolder, "caller"), "entry must leave exactly once");
+    assertEquals(
+        0,
+        runtimeExitCalls(dataHolder, Constants.HANDLER_BODY_PREFIX + "caller"),
+        "body must not call leave()");
+    assertEquals(
+        0,
+        runtimeExitCalls(dataHolder, Constants.HANDLER_BODY_PREFIX + "callee"),
+        "callee body must not call leave()");
   }
 
   @Test
@@ -146,7 +188,8 @@ class HandlerCallAcceptanceTest {
     BTraceProbe helperProbe = factory.createProbe(probe(ON_TIMER, "()V", null));
     assertDoesNotThrow(helperProbe::checkVerified);
     Set<String> bodyCalls =
-        sameClassCalls(helperProbe.getDataHolderBytecode(), Constants.HANDLER_BODY_PREFIX + "caller");
+        sameClassCalls(
+            helperProbe.getDataHolderBytecode(), Constants.HANDLER_BODY_PREFIX + "caller");
     assertTrue(bodyCalls.contains("callee"), "helper calls must stay untouched: " + bodyCalls);
 
     // @OnExit runs unguarded; its call to a guarded handler is redirected to the body too
