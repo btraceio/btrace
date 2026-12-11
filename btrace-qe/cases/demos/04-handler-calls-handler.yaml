@@ -5,7 +5,7 @@ tier: smoke
 title: "a guarded handler calling another guarded handler really runs the callee"
 spec:
   doc: docs/BTraceTutorial.md
-  claim: "issue #1028: HandlerCallProbe's @OnTimer tick calls the @OnError report handler; 'report' lines appear on the client, proving the call reaches the callee's body instead of silently returning on the callee's re-entrancy guard"
+  claim: "issue #1028: HandlerCallProbe's @OnTimer tick calls the @OnEvent report handler; no event is sent, so 'report' lines can only come from the call reaching the callee's body instead of silently returning on the callee's re-entrancy guard"
 given:
   mode: attach
   target: SteadyStateTarget

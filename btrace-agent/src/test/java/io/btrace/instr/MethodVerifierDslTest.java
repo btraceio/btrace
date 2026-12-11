@@ -176,8 +176,7 @@ public class MethodVerifierDslTest {
     assertDoesNotThrow(restored::checkVerified);
     // and the pack round trip keeps the split: the caller entry invokes only its own body, and
     // the handler-to-handler call inside the body targets the callee's body
-    Set<String> entryCalls =
-        sameClassCalls(restored.getDataHolderBytecode(), "caller");
+    Set<String> entryCalls = sameClassCalls(restored.getDataHolderBytecode(), "caller");
     assertTrue(
         entryCalls.contains(Constants.HANDLER_BODY_PREFIX + "caller"),
         "entry should call its own body, got " + entryCalls);
