@@ -219,7 +219,8 @@ public final class CaseExecutor {
                         runDir,
                         def.given().isSourceTarget()
                             ? TargetLauncher.targetDir(env.repoRoot(), def.given().target())
-                            : null),
+                            : null,
+                        env.probeClassesDir()),
                     env,
                     runDir);
         break;
@@ -249,17 +250,19 @@ public final class CaseExecutor {
 
   /**
    * Substitutes {@code ${pid}} (the launched target's PID), {@code ${port}} (the port the harness
-   * reserved for the target), {@code ${runDir}} and {@code ${targetDir}} (the demo source file's
-   * directory, null for class targets) in the client arguments.
+   * reserved for the target), {@code ${runDir}}, {@code ${targetDir}} (the demo source file's
+   * directory, null for class targets) and {@code ${probeClassesDir}} (the directory holding the
+   * probes compiled by {@code compileQeProbes}) in the client arguments.
    */
   static List<String> resolveClientArgs(
-      List<String> raw, TargetProcess target, Path runDir, Path targetDir) {
+      List<String> raw, TargetProcess target, Path runDir, Path targetDir, Path probeClassesDir) {
     List<String> out = new ArrayList<>(raw.size());
     for (String arg : raw) {
       String resolved =
           arg.replace("${pid}", String.valueOf(target.pid()))
               .replace("${port}", String.valueOf(target.assignedPort()))
-              .replace("${runDir}", runDir.toString());
+              .replace("${runDir}", runDir.toString())
+              .replace("${probeClassesDir}", probeClassesDir.toString());
       if (targetDir != null) {
         resolved = resolved.replace("${targetDir}", targetDir.toString());
       }

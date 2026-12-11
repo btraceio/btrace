@@ -1730,7 +1730,8 @@ public class LlmTrace {
     }
 
     // Print a summary on demand (Ctrl-C in the client, then "send an event") or every 60 seconds.
-    // A handler can not call another handler, so the timer prints the summary itself.
+    // A handler may call another handler: the agent routes the call past the callee's
+    // re-entrancy guard, so the timer simply reuses the event handler.
     @OnEvent
     public static void printSummary() {
         println(llm.getSummary());
@@ -1740,7 +1741,7 @@ public class LlmTrace {
 
     @OnTimer(60000)
     public static void periodicSummary() {
-        println(llm.getSummary());
+        printSummary();
     }
 }
 ```

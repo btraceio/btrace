@@ -25,8 +25,12 @@ import io.btrace.core.SharedSettings;
 import io.btrace.core.VerifierException;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.AnnotationVisitor;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
@@ -157,6 +161,34 @@ public class MethodVerifierDslTest {
   }
 
   @Test
+  void persistedHandlerCallProbeKeepsBodyRedirect() throws Exception {
+    BTraceProbeNode probe =
+        (BTraceProbeNode)
+            new BTraceProbeFactory(SharedSettings.GLOBAL)
+                .createProbe(handlerCallingHandler("TestProbe"));
+    assertDoesNotThrow(probe::checkVerified);
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    BTraceProbePersisted.from(probe).write(new DataOutputStream(bytes));
+
+    BTraceProbe restored =
+        new BTraceProbeFactory(SharedSettings.GLOBAL).createProbe(bytes.toByteArray());
+    // the pack verifier accepts the split bytecode, body methods included
+    assertDoesNotThrow(restored::checkVerified);
+    // and the pack round trip keeps the split: the caller entry invokes only its own body, and
+    // the handler-to-handler call inside the body targets the callee's body
+    Set<String> entryCalls = sameClassCalls(restored.getDataHolderBytecode(), "caller");
+    assertTrue(
+        entryCalls.contains(Constants.HANDLER_BODY_PREFIX + "caller"),
+        "entry should call its own body, got " + entryCalls);
+    Set<String> bodyCalls =
+        sameClassCalls(restored.getDataHolderBytecode(), Constants.HANDLER_BODY_PREFIX + "caller");
+    assertTrue(
+        bodyCalls.contains(Constants.HANDLER_BODY_PREFIX + "callee"),
+        "body should call the callee body, got " + bodyCalls);
+    assertFalse(bodyCalls.contains("callee"), "body must not call the guarded entry: " + bodyCalls);
+  }
+
+  @Test
   void lowMemoryHandlerSignatures() {
     assertDoesNotThrow(() -> verifyProbeBytes(probeWithLowMemoryHandler("()V")));
     assertDoesNotThrow(
@@ -268,5 +300,48 @@ public class MethodVerifierDslTest {
     handler.visitEnd();
     cw.visitEnd();
     return cw.toByteArray();
+  }
+
+  /** A probe whose {@code caller} handler calls the {@code callee} handler. */
+  private static byte[] handlerCallingHandler(String owner) {
+    ClassWriter cw = newProbeWriter();
+    MethodVisitor caller = handler(cw, "caller");
+    caller.visitMethodInsn(Opcodes.INVOKESTATIC, owner, "callee", "()V", false);
+    caller.visitInsn(Opcodes.RETURN);
+    caller.visitMaxs(0, 0);
+    caller.visitEnd();
+    MethodVisitor callee = handler(cw, "callee");
+    callee.visitInsn(Opcodes.RETURN);
+    callee.visitMaxs(0, 0);
+    callee.visitEnd();
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  /** Collects the same-class static methods invoked from {@code methodName}. */
+  private static Set<String> sameClassCalls(byte[] code, String methodName) {
+    Set<String> callees = new HashSet<>();
+    new ClassReader(code)
+        .accept(
+            new ClassVisitor(Opcodes.ASM9) {
+              @Override
+              public MethodVisitor visitMethod(
+                  int access, String name, String desc, String sig, String[] exceptions) {
+                if (!name.equals(methodName)) {
+                  return null;
+                }
+                return new MethodVisitor(Opcodes.ASM9) {
+                  @Override
+                  public void visitMethodInsn(
+                      int opcode, String owner, String callee, String calleeDesc, boolean itf) {
+                    if (opcode == Opcodes.INVOKESTATIC && owner.equals("TestProbe")) {
+                      callees.add(callee);
+                    }
+                  }
+                };
+              }
+            },
+            ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    return callees;
   }
 }
