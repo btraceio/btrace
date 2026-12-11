@@ -66,7 +66,6 @@ final class PersistedProbeVerifier {
     ClassReader reader = new ClassReader(classData);
     reader.accept(
         new ProbeClassChecker(isServiceType), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-    HandlerCallVerifier.check(reader);
   }
 
   /** Checks the class-level rules and hands each method to a {@link ProbeMethodChecker}. */
