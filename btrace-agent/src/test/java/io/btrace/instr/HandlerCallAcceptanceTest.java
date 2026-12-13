@@ -92,27 +92,28 @@ class HandlerCallAcceptanceTest {
   /** Collects the same-class static methods invoked from {@code methodName}. */
   private static Set<String> sameClassCalls(byte[] code, String methodName) {
     Set<String> callees = new HashSet<>();
-    new ClassReader(code)
-        .accept(
-            new ClassVisitor(Opcodes.ASM9) {
+    ClassReader cr = new ClassReader(code);
+    String probeClass = cr.getClassName();
+    cr.accept(
+        new ClassVisitor(Opcodes.ASM9) {
+          @Override
+          public MethodVisitor visitMethod(
+              int access, String name, String desc, String sig, String[] exceptions) {
+            if (!name.equals(methodName)) {
+              return null;
+            }
+            return new MethodVisitor(Opcodes.ASM9) {
               @Override
-              public MethodVisitor visitMethod(
-                  int access, String name, String desc, String sig, String[] exceptions) {
-                if (!name.equals(methodName)) {
-                  return null;
+              public void visitMethodInsn(
+                  int opcode, String owner, String callee, String calleeDesc, boolean itf) {
+                if (opcode == INVOKESTATIC && owner.equals(probeClass)) {
+                  callees.add(callee);
                 }
-                return new MethodVisitor(Opcodes.ASM9) {
-                  @Override
-                  public void visitMethodInsn(
-                      int opcode, String owner, String callee, String calleeDesc, boolean itf) {
-                    if (opcode == INVOKESTATIC && owner.equals("test/Probe")) {
-                      callees.add(callee);
-                    }
-                  }
-                };
               }
-            },
-            ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            };
+          }
+        },
+        ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
     return callees;
   }
 
@@ -149,11 +150,15 @@ class HandlerCallAcceptanceTest {
   @Test
   void guardedHandlerCallingGuardedHandlerRuns() {
     byte[] bytes = probe(ON_TIMER, "()V", ON_EVENT);
-    // the pack passes the persisted-probe checks
-    assertDoesNotThrow(() -> PersistedProbeVerifier.verify(bytes, t -> false));
     // a plain class goes through the probe factory, which splits the handlers
     BTraceProbe probe = new BTraceProbeFactory(new SharedSettings()).createProbe(bytes);
     assertDoesNotThrow(probe::checkVerified);
+    // the pack built from the split probe passes the persisted-probe checks: entries call
+    // unannotated bodies, so the pack-path HandlerCallVerifier sees no guarded-to-guarded call
+    assertDoesNotThrow(
+        () ->
+            PersistedProbeVerifier.verify(
+                BTraceProbePersisted.from(probe).getFullBytecode(), t -> false));
     // the split reduces the caller to a guarded entry that only invokes its own body, and the
     // handler-to-handler call inside the body is redirected to the callee's body: left on the
     // guarded entry it would return at once on the callee's re-entrancy guard and silently do
@@ -195,5 +200,12 @@ class HandlerCallAcceptanceTest {
     // @OnExit runs unguarded; its call to a guarded handler is redirected to the body too
     BTraceProbe onExitProbe = factory.createProbe(probe(ON_EXIT, "(I)V", ON_EVENT));
     assertDoesNotThrow(onExitProbe::checkVerified);
+    Set<String> onExitCalls = sameClassCalls(onExitProbe.getDataHolderBytecode(), "caller");
+    assertTrue(
+        onExitCalls.contains(Constants.HANDLER_BODY_PREFIX + "callee"),
+        "the unguarded caller should call the callee body, got " + onExitCalls);
+    assertFalse(
+        onExitCalls.contains("callee"),
+        "the unguarded caller must not call the guarded entry: " + onExitCalls);
   }
 }
