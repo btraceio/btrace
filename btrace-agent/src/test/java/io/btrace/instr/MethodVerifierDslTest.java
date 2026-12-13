@@ -321,27 +321,28 @@ public class MethodVerifierDslTest {
   /** Collects the same-class static methods invoked from {@code methodName}. */
   private static Set<String> sameClassCalls(byte[] code, String methodName) {
     Set<String> callees = new HashSet<>();
-    new ClassReader(code)
-        .accept(
-            new ClassVisitor(Opcodes.ASM9) {
+    ClassReader cr = new ClassReader(code);
+    String probeClass = cr.getClassName();
+    cr.accept(
+        new ClassVisitor(Opcodes.ASM9) {
+          @Override
+          public MethodVisitor visitMethod(
+              int access, String name, String desc, String sig, String[] exceptions) {
+            if (!name.equals(methodName)) {
+              return null;
+            }
+            return new MethodVisitor(Opcodes.ASM9) {
               @Override
-              public MethodVisitor visitMethod(
-                  int access, String name, String desc, String sig, String[] exceptions) {
-                if (!name.equals(methodName)) {
-                  return null;
+              public void visitMethodInsn(
+                  int opcode, String owner, String callee, String calleeDesc, boolean itf) {
+                if (opcode == Opcodes.INVOKESTATIC && owner.equals(probeClass)) {
+                  callees.add(callee);
                 }
-                return new MethodVisitor(Opcodes.ASM9) {
-                  @Override
-                  public void visitMethodInsn(
-                      int opcode, String owner, String callee, String calleeDesc, boolean itf) {
-                    if (opcode == Opcodes.INVOKESTATIC && owner.equals("TestProbe")) {
-                      callees.add(callee);
-                    }
-                  }
-                };
               }
-            },
-            ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            };
+          }
+        },
+        ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
     return callees;
   }
 }
