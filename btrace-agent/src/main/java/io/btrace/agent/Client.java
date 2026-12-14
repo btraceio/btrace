@@ -276,7 +276,7 @@ abstract class Client implements CommandListener {
     return fName;
   }
 
-  private String replaceSysProps(String str) {
+  static String replaceSysProps(String str) {
     int replaced = 0;
     do {
       StringBuffer sb = new StringBuffer();
@@ -286,7 +286,7 @@ abstract class Client implements CommandListener {
     return str;
   }
 
-  private int replaceSysProps(String str, StringBuffer sb) {
+  static int replaceSysProps(String str, StringBuffer sb) {
     int cnt = 0;
     Matcher m = SYSPROP_PTN.matcher(str);
     while (m.find()) {
@@ -294,9 +294,9 @@ abstract class Client implements CommandListener {
       String val = System.getProperty(key);
       if (val != null) {
         cnt++;
-        m.appendReplacement(sb, val);
+        m.appendReplacement(sb, Matcher.quoteReplacement(val));
       } else {
-        m.appendReplacement(sb, m.group(0));
+        m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
       }
     }
     m.appendTail(sb);
