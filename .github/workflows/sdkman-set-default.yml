@@ -28,18 +28,24 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.tool_cache }}/Java_*
-          key: java-${{ runner.os }}-temurin-11
+          key: java-${{ runner.os }}-temurin-21
 
       - name: Set up Java 8 (Gradle toolchain; the ubuntu-26.04 runner image has no JDK 8)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: 8
           distribution: temurin
-      - name: Set up Java
-        if: steps.cache-java.outputs.cache-hit != 'true'
+      - name: Set up JDK 24 (toolchain for the btrace-agent java24 source set)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
-          java-version: 11
+          java-version: 24
+          distribution: temurin
+      # Last, and even on a tool-cache hit: setup-java sets JAVA_HOME, and Gradle 9.x needs
+      # JVM 17+ to run (same JDK layout as release.yml).
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 21
           distribution: temurin
 
       - name: Grant execute permission for gradlew
