@@ -611,30 +611,36 @@ BTrace gracefully degrades on Java 9-10: JFR event methods return empty events t
 
 ### Does BTrace work with JDK 21 and newer versions?
 
-**Yes**, but with important considerations due to **JEP 451** (introduced in JDK 21):
+**Yes.** Attaching to a running JVM is still allowed by default, but it is on its way out, so set up
+production JVMs for it now.
 
-**Current behavior (JDK 21+):**
-- Dynamic agent loading (BTrace attach mode) still **works** but triggers warnings:
-  ```
-  WARNING: A Java agent has been loaded dynamically
-  ```
-- The warning advises using `-XX:+EnableDynamicAgentLoading` flag
-
-**Solution for JDK 21+:**
-```bash
-# Start your application with this flag to suppress warnings
-java -XX:+EnableDynamicAgentLoading -jar your-application.jar
+**Today (JDK 21 to 27):** dynamic agent loading, which BTrace's attach mode uses, is allowed by
+default. Since JDK 21 ([JEP 451](https://openjdk.org/jeps/451)) the target JVM prints a warning when
+it happens:
+```
+WARNING: A Java agent has been loaded dynamically
 ```
 
-**Future behavior:**
-In a future JDK release, dynamic agent loading will be **disabled by default**. The `-XX:+EnableDynamicAgentLoading` flag will be **required** to use BTrace's attach mode.
+**Later:** JEP 451 is the first step towards disallowing dynamic agent loading by default; no JDK
+release has been named for that yet. Once it lands, attach mode works only on JVMs started with
+`-XX:+EnableDynamicAgentLoading`.
 
-**Alternatives:**
-1. **Use agent mode** (no attach warnings):
+**Recommended now**, pick one for each JVM you may want to trace:
+1. **Allow dynamic attach explicitly.** This also silences the warning:
    ```bash
-   java -javaagent:/path/to/btrace.jar=script=YourScript.class -jar app.jar
+   java -XX:+EnableDynamicAgentLoading -jar your-application.jar
    ```
-2. **Prepare now**: Add `-XX:+EnableDynamicAgentLoading` to your JVM startup scripts for future compatibility
+2. **Start in prepared mode.** The agent is loaded at startup, so no dynamic loading is needed; it
+   waits on a loopback, token-protected endpoint for a later `btrace <pid>`:
+   ```bash
+   java -javaagent:/path/to/btrace.jar=port=0 -jar your-application.jar
+   ```
+3. **Start with a script** (agent mode), when you know the probe in advance:
+   ```bash
+   java -javaagent:/path/to/btrace.jar=script=YourScript.class -jar your-application.jar
+   ```
+
+If a JVM refuses dynamic loading, `btrace` says so and prints options 1 and 2 instead of a stack trace.
 
 For details, see [JEP 451: Prepare to Disallow the Dynamic Loading of Agents](https://openjdk.org/jeps/451) and [Troubleshooting: JVM Attachment Issues](Troubleshooting.md#jvm-attachment-issues).
 

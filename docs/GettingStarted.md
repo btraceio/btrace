@@ -970,10 +970,10 @@ resolved.
 **Solutions:**
 - Ensure BTrace and target app run as the same user
 - **Any JDK**: Check if target JVM has `-XX:+DisableAttachMechanism` (remove it)
-- **JDK 21+**: Add `-XX:+EnableDynamicAgentLoading` to target JVM to suppress warnings and ensure compatibility
+- **JDK 21+**: Add `-XX:+EnableDynamicAgentLoading` to the target JVM, which silences the warning and keeps attach working once the JDK disallows it by default; or start the target in prepared mode (`-javaagent:/path/to/btrace.jar=port=0`)
 - Verify JDK (not JRE) is installed
 
-**Note**: Starting with JDK 21, dynamic agent loading triggers warnings. In a future JDK release, it will be disabled by default, requiring `-XX:+EnableDynamicAgentLoading` to use BTrace's attach mode. See [Troubleshooting: JVM Attachment Issues](Troubleshooting.md#jvm-attachment-issues) for details.
+**Note**: JDK 21 to 27 allow dynamic agent loading by default and print a warning when it happens. JEP 451 prepares to disallow it by default in a later JDK release, not yet named; from then on, attach mode needs `-XX:+EnableDynamicAgentLoading` on the target or a target started in prepared mode. See [Troubleshooting: JVM Attachment Issues](Troubleshooting.md#jvm-attachment-issues) for details.
 
 ### 2. Script Verification Errors
 
