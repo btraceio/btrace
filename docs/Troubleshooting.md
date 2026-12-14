@@ -61,13 +61,13 @@ com.sun.tools.attach.AttachNotSupportedException: Unable to attach to target VM
    - **Solution**: Remove this flag and restart the application
 
    **For JDK 21+ (JEP 451):**
-   - **Cause**: Dynamic agent loading triggers warnings (still works but shows warning)
+   - **Cause**: Dynamic agent loading is allowed by default on JDK 21 to 27 but prints a warning
    - **Warning message**: `WARNING: A Java agent has been loaded dynamically`
-   - **Solution**: Add `-XX:+EnableDynamicAgentLoading` to target JVM startup to suppress warnings:
+   - **Solution**: Add `-XX:+EnableDynamicAgentLoading` to target JVM startup, which suppresses the warning and keeps attach working once the JDK disallows it by default:
      ```bash
      java -XX:+EnableDynamicAgentLoading -jar your-application.jar
      ```
-   - **Note**: In a future JDK release, dynamic agent loading will be **disabled by default**. The `-XX:+EnableDynamicAgentLoading` flag will be required to use BTrace's attach mode.
+   - **Note**: JEP 451 prepares to **disallow dynamic agent loading by default** in a later JDK release, not yet named. From then on, attach mode needs `-XX:+EnableDynamicAgentLoading`, or a target started in prepared mode (`-javaagent:/path/to/btrace.jar=port=0`), which loads the agent at startup and waits for a later `btrace <pid>`.
    - **Alternative**: Use BTrace in agent mode (attach at startup) instead of dynamic attach:
      ```bash
      java -javaagent:/path/to/btrace.jar=script=YourScript.class -jar your-application.jar

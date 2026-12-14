@@ -11,7 +11,9 @@ jbang io.btrace:btrace:3.0.0-RC2 -n 'com.myapp.**::* @return if duration>100ms {
 ```
 
 That attaches to the live JVM and prints every method in `com.myapp` slower than 100 ms. Press Ctrl-C and
-the probe is removed and the original bytecode restored. No agent flag at startup, no script file, no restart.
+the probe is removed and the original bytecode restored. No script file, no restart. (On JDK 21+, start
+production JVMs with `-XX:+EnableDynamicAgentLoading` or in prepared mode so attaching keeps working once
+the JDK disallows it by default; see [the FAQ](docs/FAQ.md#does-btrace-work-with-jdk-21-and-newer-versions).)
 
 > **Quick links:** [Project site](https://btrace.io/btrace/) · [Quick Reference](docs/QuickReference.md) · [Step-by-Step Tutorial](docs/GettingStarted.md)
 
