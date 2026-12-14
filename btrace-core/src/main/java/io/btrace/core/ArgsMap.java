@@ -130,7 +130,8 @@ public final class ArgsMap implements Iterable<Map.Entry<String, String>> {
 
     while (matcher.find()) {
       String val = get(matcher.group(1));
-      matcher.appendReplacement(buffer, val != null ? val : "$0");
+      String replacement = val != null ? val : matcher.group();
+      matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
     }
     matcher.appendTail(buffer);
 
