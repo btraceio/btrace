@@ -22,6 +22,7 @@ This directory contains GitHub Actions workflows for continuous integration and 
   - Parallel build with caching
   - **V2 Protocol Tests:** Runs dedicated v2 protocol test suite
   - Uploads dist build artifacts
+- **core-windows:** Runs the `btrace-core` unit tests on `windows-latest` (Gradle on Java 21 with Java 8, 11 and 24 toolchains); every other job runs on Linux only
 - **test:** Runs integration tests on multiple Java versions
   - Matrix: Java 8, 11, 17, 21, 25, 27 and 28-ea (see `docs/JDKCompatibility.md`)
   - Lane JDKs from actions/setup-java (newest Temurin build of each major); SDKMAN only for a major Adoptium has not published yet
@@ -31,7 +32,7 @@ This directory contains GitHub Actions workflows for continuous integration and 
   replay of `demos/`) on Java 21 with the Java 24 toolchain
 - **gradle-plugin:** Runs the `btrace-gradle-plugin` tests (`../gradlew test` in that directory)
 - **guardrails:** Runs the `scripts/guardrails` checks (agent configuration, documented commands and versions, layering, launchers, and the growth and swallow checks)
-- **tests-passed:** The single required check; fails unless build, every test lane, qe, guardrails and gradle-plugin succeeded
+- **tests-passed:** The single required check; fails unless build, every test lane, qe, guardrails, gradle-plugin and core-windows succeeded
 - **publish:** Publishes snapshot artifacts (`./gradlew -x test :btrace-dist:publish`)
   - Only on `main` branch
   - Skipped with a notice when the GPG signing or Sonatype credentials are not configured

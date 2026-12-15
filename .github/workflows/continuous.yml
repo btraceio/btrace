@@ -95,6 +95,47 @@ jobs:
     outputs:
       cache-key: ${{ steps.cache-key.outputs.cache-key }}
 
+  # btrace-core unit tests on Windows. Everything else runs on Linux only, which let a
+  # Windows-only failure ship: embedded extension paths containing ':' made the single agent
+  # jar load no bundled extensions on Windows (#1064), although the tests covering them would
+  # have failed here.
+  core-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Set up Java 8 (Gradle toolchain)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 8
+          distribution: temurin
+      - name: Set up Java 11 (Gradle toolchain)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 11
+          distribution: temurin
+      - name: Set up Java 24
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 24
+          distribution: temurin
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - name: Run btrace-core tests
+        run: ./gradlew --no-daemon --build-cache :btrace-core:test
+      - name: btrace-core test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: core-windows-test-reports
+          path: btrace-core/build/reports/tests/**/*
+
   test:
     needs: build
     runs-on: ubuntu-latest
@@ -373,20 +414,22 @@ jobs:
       - qe
       - guardrails
       - gradle-plugin
+      - core-windows
     runs-on: ubuntu-latest
     steps:
-      - name: Require build, every test lane, the harness, the guardrails and the plugin tests to succeed
+      - name: Require build, every test lane, the harness, the guardrails, the plugin tests and the Windows core tests to succeed
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           TEST_RESULT: ${{ needs.test.result }}
           QE_RESULT: ${{ needs.qe.result }}
           GUARDRAILS_RESULT: ${{ needs.guardrails.result }}
           PLUGIN_RESULT: ${{ needs.gradle-plugin.result }}
+          CORE_WINDOWS_RESULT: ${{ needs.core-windows.result }}
         run: |
-          echo "build: ${BUILD_RESULT}, test: ${TEST_RESULT}, qe: ${QE_RESULT}, guardrails: ${GUARDRAILS_RESULT}, gradle-plugin: ${PLUGIN_RESULT}"
-          for result in "${BUILD_RESULT}" "${TEST_RESULT}" "${QE_RESULT}" "${GUARDRAILS_RESULT}" "${PLUGIN_RESULT}"; do
+          echo "build: ${BUILD_RESULT}, test: ${TEST_RESULT}, qe: ${QE_RESULT}, guardrails: ${GUARDRAILS_RESULT}, gradle-plugin: ${PLUGIN_RESULT}, core-windows: ${CORE_WINDOWS_RESULT}"
+          for result in "${BUILD_RESULT}" "${TEST_RESULT}" "${QE_RESULT}" "${GUARDRAILS_RESULT}" "${PLUGIN_RESULT}" "${CORE_WINDOWS_RESULT}"; do
             if [ "${result}" != "success" ]; then
-              echo "::error::build, all test lanes, the qe harness, the guardrails and the plugin tests must succeed (build=${BUILD_RESULT}, test=${TEST_RESULT}, qe=${QE_RESULT}, guardrails=${GUARDRAILS_RESULT}, gradle-plugin=${PLUGIN_RESULT})"
+              echo "::error::build, all test lanes, the qe harness, the guardrails, the plugin tests and the Windows core tests must succeed (build=${BUILD_RESULT}, test=${TEST_RESULT}, qe=${QE_RESULT}, guardrails=${GUARDRAILS_RESULT}, gradle-plugin=${PLUGIN_RESULT}, core-windows=${CORE_WINDOWS_RESULT})"
               exit 1
             fi
           done
