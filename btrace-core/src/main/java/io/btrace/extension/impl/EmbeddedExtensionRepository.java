@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -198,7 +199,11 @@ public final class EmbeddedExtensionRepository implements ExtensionRepository {
         // Same JAR reached through another class path entry; nothing new to learn from it
         continue;
       }
-      try (InputStream is = url.openStream()) {
+      // Bypass the JVM-wide JarFile cache: url.openStream() on a jar: URL leaves the JAR open
+      // after the stream is closed, which on Windows locks every scanned class path JAR.
+      URLConnection connection = url.openConnection();
+      connection.setUseCaches(false);
+      try (InputStream is = connection.getInputStream()) {
         Manifest manifest = new Manifest(is);
         Attributes attrs = manifest.getMainAttributes();
         String embeddedExtensions = attrs.getValue(MANIFEST_ATTR);
@@ -298,14 +303,15 @@ public final class EmbeddedExtensionRepository implements ExtensionRepository {
       PermissionSet requiredPermissions =
           ExtensionMetadata.parsePermissions(props.getProperty("permissions", ""));
 
-      // For embedded extensions, jarPath points to a virtual path
-      // The actual loading happens via ClassDataLoader
+      // For embedded extensions, jarPath is a placeholder used only for logging; the actual
+      // loading happens via ClassDataLoader. It must not contain ':' - Windows rejects a colon
+      // in a path, which made every embedded extension fail to parse there.
       return new ExtensionDescriptorDTO.Builder()
           .id(id)
           .version(version)
           .name(name)
           .description(description)
-          .jarPath(Paths.get("embedded:" + extensionId))
+          .jarPath(Paths.get("embedded", extensionId))
           .btraceApiVersion(btraceApiVersion)
           .javaVersion(javaVersion)
           .services(services)
