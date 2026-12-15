@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -198,7 +199,11 @@ public final class EmbeddedExtensionRepository implements ExtensionRepository {
         // Same JAR reached through another class path entry; nothing new to learn from it
         continue;
       }
-      try (InputStream is = url.openStream()) {
+      // Bypass the JVM-wide JarFile cache: url.openStream() on a jar: URL leaves the JAR open
+      // after the stream is closed, which on Windows locks every scanned class path JAR.
+      URLConnection connection = url.openConnection();
+      connection.setUseCaches(false);
+      try (InputStream is = connection.getInputStream()) {
         Manifest manifest = new Manifest(is);
         Attributes attrs = manifest.getMainAttributes();
         String embeddedExtensions = attrs.getValue(MANIFEST_ATTR);

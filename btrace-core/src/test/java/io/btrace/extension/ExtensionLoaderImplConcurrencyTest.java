@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.impl.ExtensionConfig;
 import io.btrace.extension.impl.ExtensionLoaderImpl;
+import java.io.Closeable;
 import java.io.IOException;
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.ClassFileTransformer;
@@ -33,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -108,11 +110,22 @@ class ExtensionLoaderImplConcurrencyTest {
       executor.shutdownNow();
     }
 
-    assertEquals(threads, success.get());
-    assertEquals(1, instrumentation.appendCount.get());
-    assertTrue(descriptor.isLoaded());
-    assertNotNull(descriptor.getClassLoader());
-    assertEquals(1, loader.getLoadedExtensions().size());
+    try {
+      assertEquals(threads, success.get());
+      assertEquals(1, instrumentation.appendCount.get());
+      assertTrue(descriptor.isLoaded());
+      assertNotNull(descriptor.getClassLoader());
+      assertEquals(1, loader.getLoadedExtensions().size());
+    } finally {
+      // The loader deliberately keeps the API jar open (the bootstrap loader reads from it) and
+      // the impl class loader alive. Release both, or Windows cannot delete the @TempDir.
+      if (descriptor.getClassLoader() instanceof Closeable) {
+        ((Closeable) descriptor.getClassLoader()).close();
+      }
+      for (JarFile jar : instrumentation.appendedJars) {
+        jar.close();
+      }
+    }
   }
 
   private static void writeJar(Path jarPath, String implJarName) throws IOException {
@@ -129,6 +142,7 @@ class ExtensionLoaderImplConcurrencyTest {
 
   private static final class DummyInstrumentation implements Instrumentation {
     private final AtomicInteger appendCount = new AtomicInteger();
+    private final List<JarFile> appendedJars = new CopyOnWriteArrayList<>();
 
     @Override
     public void addTransformer(ClassFileTransformer transformer, boolean canRetransform) {}
@@ -180,6 +194,7 @@ class ExtensionLoaderImplConcurrencyTest {
     @Override
     public void appendToBootstrapClassLoaderSearch(JarFile jarfile) {
       appendCount.incrementAndGet();
+      appendedJars.add(jarfile);
     }
 
     @Override
