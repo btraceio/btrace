@@ -298,14 +298,15 @@ public final class EmbeddedExtensionRepository implements ExtensionRepository {
       PermissionSet requiredPermissions =
           ExtensionMetadata.parsePermissions(props.getProperty("permissions", ""));
 
-      // For embedded extensions, jarPath points to a virtual path
-      // The actual loading happens via ClassDataLoader
+      // For embedded extensions, jarPath is a placeholder used only for logging; the actual
+      // loading happens via ClassDataLoader. It must not contain ':' - Windows rejects a colon
+      // in a path, which made every embedded extension fail to parse there.
       return new ExtensionDescriptorDTO.Builder()
           .id(id)
           .version(version)
           .name(name)
           .description(description)
-          .jarPath(Paths.get("embedded:" + extensionId))
+          .jarPath(Paths.get("embedded", extensionId))
           .btraceApiVersion(btraceApiVersion)
           .javaVersion(javaVersion)
           .services(services)
