@@ -389,7 +389,7 @@ If the workflow is waiting for Maven Central and you want to abort:
 
 1. **Cancel the workflow** in GitHub Actions
 2. **Drop the staging repository** via [Central Portal](https://central.sonatype.com/publishing/deployments)
-3. **No tag to delete**: no tag is pushed before the release-smoke job passes, so nothing blocks the next run. The release commit exists only in the run's `release-commit` artifact.
+3. **No tag to delete**: no tag is pushed before the release-smoke job passes, so nothing blocks the next run. For a release candidate the release commit exists only in the run's `release-commit` artifact; a major, minor or patch release has also pushed it to `release/X.Y._`.
 4. **Reset release branch** if needed:
    ```bash
    git checkout release/X.Y._
@@ -413,10 +413,37 @@ Similarly, SDKMan announcements cannot be retracted.
 
 ### Wait for Maven Central times out
 - The workflow waits 30 minutes for you to release via Central Portal
-- If you missed it, manually complete the release:
-  1. Release artifacts via [Central Portal](https://central.sonatype.com/publishing/deployments)
-  2. Create GitHub release manually with artifacts from the workflow
-  3. Run SDKMan update: `./gradlew :btrace-dist:sdkMinorRelease`
+- If you missed it, publish the staged deployment in the
+  [Central Portal](https://central.sonatype.com/publishing/deployments) and finish the release
+  with **Re-run failed jobs** on the same run, or with a new run as described in
+  [Resuming a stopped release](#resuming-a-stopped-release)
+
+### Resuming a stopped release
+
+A major, minor or patch release that stopped after Prepare Release has pushed `release/X.Y._` with
+its `Release vX.Y.Z` commit, so a new run cannot release it from scratch: Prepare Release would
+find the version already set and have nothing to commit, and the ruleset forbids deleting the
+branch. Two ways finish it:
+
+1. **Re-run failed jobs** on the stopped run, while its `release-commit` and
+   `release-distributions` artifacts exist (14 days). Runs before the Cleanup job kept
+   `release-commit` deleted it, so this works only for runs made with the current workflow.
+2. **A new run with `resume`**, with the stopped run's inputs:
+
+   ```bash
+   gh workflow run release.yml -f release_type=minor -f release_version=3.0.0 \
+     -f commit_sha=<the stopped run's commit_sha> -f release_branch=release/3.0._ \
+     -f next_snapshot=3.1.0-SNAPSHOT -f resume=true
+   ```
+
+   It builds and tests the source commit again, then Prepare Release takes the tip of the release
+   branch as the release commit instead of committing one. It refuses to unless the branch tip
+   contains `commit_sha` and differs from it only by the version line set to the release version:
+   a branch that has moved on is not the stopped release. Stage to Maven Central is skipped when
+   Maven Central already serves the version, and staged as usual otherwise. Everything after it
+   runs as in a normal release; the pull requests it opens are not opened twice.
+
+`resume` is refused for a release candidate, which pushes no branch: run the candidate again.
 
 ### Maven Central staging fails
 - Verify credentials are valid (regenerate tokens if needed)
@@ -434,7 +461,7 @@ Similarly, SDKMan announcements cannot be retracted.
   publish the plugins again (portal versions are fixed): it finds both IDs at the release version on
   the portal and goes straight to the availability check. This works while the run's
   `release-commit` and `release-distributions` artifacts exist (14 days); after that, finish the
-  release by hand from the pushed `release/X.Y._` branch.
+  release with a new run with `resume` (see [Resuming a stopped release](#resuming-a-stopped-release)).
 
 ### SDKMan update fails
 - Verify SDKMan API credentials

@@ -26,6 +26,10 @@
 # After staging, go to https://central.sonatype.com/publishing/deployments
 # to review and release. The workflow will wait up to 30 minutes.
 #
+# A release whose run stopped after Prepare Release pushed the release branch (for example when
+# "Wait for Maven Central" gave up before the artifacts were published) is finished by a new run
+# with resume: true and the same inputs; see docs/releasing.md, "Resuming a stopped release".
+#
 # Triggered by scripts/release.sh or manually via workflow_dispatch
 
 name: Release
@@ -60,6 +64,11 @@ on:
         type: string
       dry_run:
         description: 'Dry run (skip publishing and tagging)'
+        required: false
+        type: boolean
+        default: false
+      resume:
+        description: 'Resume a release whose run stopped after Prepare Release pushed the release branch: reuse its release commit, and skip staging if Maven Central already has the version (not for rc)'
         required: false
         type: boolean
         default: false
@@ -100,6 +109,7 @@ jobs:
           echo "  Release Branch: ${{ inputs.release_branch }}"
           echo "  Next Snapshot: ${{ inputs.next_snapshot }}"
           echo "  Dry Run: ${{ inputs.dry_run }}"
+          echo "  Resume: ${{ inputs.resume }}"
 
           # Validate release type
           if [[ ! "${{ inputs.release_type }}" =~ ^(major|minor|patch|rc)$ ]]; then
@@ -122,6 +132,12 @@ jobs:
               echo "::error::release_branch and next_snapshot are required for ${{ inputs.release_type }} releases"
               exit 1
             fi
+          fi
+
+          # A candidate pushes no branch, so a stopped candidate leaves nothing to resume from
+          if [[ "${{ inputs.resume }}" == "true" && "${IS_RC}" == "true" ]]; then
+            echo "::error::resume is not supported for release candidates; run the candidate again"
+            exit 1
           fi
 
           # Validate commit exists
@@ -205,6 +221,9 @@ jobs:
             echo "Release branch ${BRANCH} already exists"
             echo "exists=true" >> $GITHUB_OUTPUT
             echo "create=false" >> $GITHUB_OUTPUT
+          elif [[ "${{ inputs.resume }}" == "true" ]]; then
+            echo "::error::resume needs the release branch ${BRANCH} that the stopped run pushed, and it does not exist; run the release without resume"
+            exit 1
           else
             echo "Release branch ${BRANCH} will be created"
             echo "exists=false" >> $GITHUB_OUTPUT
@@ -533,6 +552,7 @@ jobs:
           fi
 
       - name: Update the project version
+        if: ${{ inputs.resume != true }}
         run: |
           VERSION="${{ inputs.release_version }}"
           # `version = '...'` lives in build.gradle since c354f12b; 2.2.x release branches keep
@@ -546,7 +566,34 @@ jobs:
 
       - name: Commit version change
         id: commit
+        env:
+          RESUME: ${{ inputs.resume }}
+          SOURCE_SHA: ${{ inputs.commit_sha }}
         run: |
+          if [[ "${RESUME}" == "true" ]]; then
+            # The stopped run committed and pushed the release commit; the release branch tip is
+            # that commit. Use it only if it is exactly the version change on top of the source
+            # commit: a branch that moved on since (a fix, a snapshot bump) is not this release.
+            VERSION_FILE=build.gradle
+            grep -qE "^[[:space:]]*version = '" build.gradle || VERSION_FILE=common.gradle
+            if ! git merge-base --is-ancestor "${SOURCE_SHA}" HEAD; then
+              echo "::error::${{ inputs.release_branch }} does not contain the source commit ${SOURCE_SHA}; it is not this release"
+              exit 1
+            fi
+            changed=$(git diff --name-only "${SOURCE_SHA}" HEAD)
+            if [[ "${changed}" != "${VERSION_FILE}" ]]; then
+              echo "::error::${{ inputs.release_branch }} differs from ${SOURCE_SHA} in more than ${VERSION_FILE}: ${changed//$'\n'/ }"
+              exit 1
+            fi
+            if ! grep -qE "^[[:space:]]*(project\.)?version = '${RELEASE_VERSION//./\\.}'" "${VERSION_FILE}"; then
+              echo "::error::${{ inputs.release_branch }} does not set version ${RELEASE_VERSION} in ${VERSION_FILE}"
+              exit 1
+            fi
+            SHA=$(git rev-parse HEAD)
+            echo "sha=${SHA}" >> $GITHUB_OUTPUT
+            echo "Resuming with the pushed release commit ${SHA}"
+            exit 0
+          fi
           git add "${VERSION_FILE}"
           git commit -m "Release ${RELEASE_TAG}"
           SHA=$(git rev-parse HEAD)
@@ -576,7 +623,7 @@ jobs:
           path: release-commit.bundle
 
       - name: Push release branch
-        if: ${{ inputs.dry_run != true && inputs.release_type != 'rc' }}
+        if: ${{ inputs.dry_run != true && inputs.release_type != 'rc' && inputs.resume != true }}
         run: |
           git push origin "${{ inputs.release_branch }}"
           echo "Pushed release branch ${{ inputs.release_branch }}"
@@ -650,7 +697,25 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      # A resumed release may already be on Maven Central: the stopped run staged it and it was
+      # published after "Wait for Maven Central" gave up. Central refuses a second upload of a
+      # published version, so staging is skipped then; anything else stages as usual.
+      - name: Check whether Maven Central already has the release
+        id: central
+        if: ${{ inputs.resume == true }}
+        run: |
+          POM="https://repo1.maven.org/maven2/io/btrace/btrace/${RELEASE_VERSION}/btrace-${RELEASE_VERSION}.pom"
+          code=$(curl -sS -o /dev/null -m 30 -w '%{http_code}' "${POM}" || echo error)
+          echo "${POM}: HTTP ${code}"
+          if [[ "${code}" == "200" ]]; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::io.btrace:btrace:${RELEASE_VERSION} is already on Maven Central; not staging again"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Stage to Maven Central
+        if: ${{ steps.central.outputs.published != 'true' }}
         env:
           GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
           GPG_SIGNING_PWD: ${{ secrets.GPG_SIGNING_PWD }}
@@ -670,6 +735,7 @@ jobs:
             closeSonatypeStagingRepository --no-daemon
 
       - name: Staging complete
+        if: ${{ steps.central.outputs.published != 'true' }}
         run: |
           echo "=============================================="
           echo "ARTIFACTS STAGED - MANUAL RELEASE REQUIRED"
@@ -1899,6 +1965,7 @@ jobs:
           echo "| Source Commit | ${{ inputs.commit_sha }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Release Branch | ${{ inputs.release_branch }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Dry Run | ${{ inputs.dry_run }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Resume | ${{ inputs.resume }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [[ "${{ inputs.dry_run }}" != "true" ]]; then
@@ -1976,10 +2043,12 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
+      # release-commit is not deleted: "Re-run failed jobs" resumes a stalled release only while it
+      # exists (see prepare-release), and this job runs after every run, failed ones included.
+      # It expires with its 14-day retention.
       - name: Cleanup temporary artifacts
         uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6
         with:
           name: |
             dist-build
             test-trace
-            release-commit
