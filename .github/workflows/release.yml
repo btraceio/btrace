@@ -72,6 +72,11 @@ on:
         required: false
         type: boolean
         default: false
+      skip_plugin_portal:
+        description: 'Do not publish or verify the Gradle plugins on the Plugin Portal (for a first publication still awaiting the portal''s approval)'
+        required: false
+        type: boolean
+        default: false
 
 defaults:
   run:
@@ -110,6 +115,7 @@ jobs:
           echo "  Next Snapshot: ${{ inputs.next_snapshot }}"
           echo "  Dry Run: ${{ inputs.dry_run }}"
           echo "  Resume: ${{ inputs.resume }}"
+          echo "  Skip Plugin Portal: ${{ inputs.skip_plugin_portal }}"
 
           # Validate release type
           if [[ ! "${{ inputs.release_type }}" =~ ^(major|minor|patch|rc)$ ]]; then
@@ -846,12 +852,22 @@ jobs:
         # Plugin Portal versions cannot be withdrawn and the newest becomes the default
         run: echo "::notice::Release candidate ${{ inputs.release_version }}; Gradle plugins are not published"
 
+      # A first publication of a plugin ID waits for the portal's manual approval, which can take
+      # days; the rest of the release does not depend on the plugins. skip_plugin_portal finishes
+      # the release without publishing or verifying them: the portal holds the uploaded version
+      # until it is approved, and its availability is checked by hand afterwards.
+      - name: Skip Plugin Portal on request
+        if: ${{ inputs.release_type != 'rc' && inputs.skip_plugin_portal == true }}
+        run: |
+          echo "::warning::skip_plugin_portal is set: io.btrace.extension and io.btrace.fat-agent ${RELEASE_VERSION} are neither published nor verified by this run. Check https://plugins.gradle.org/plugin/io.btrace.extension and https://plugins.gradle.org/plugin/io.btrace.fat-agent once the portal has approved them."
+          echo "- Plugin Portal: skipped (skip_plugin_portal); verify io.btrace.extension and io.btrace.fat-agent ${RELEASE_VERSION} by hand" >> "$GITHUB_STEP_SUMMARY"
+
       # A re-run (for example after the portal approved a first publication) must not publish again:
       # Plugin Portal versions are fixed and cannot be re-published. The portal serves a version it
       # hosts with 200 and redirects (303) anything else to Maven Central, so only 200 counts.
       - name: Check whether the plugins are already on the Plugin Portal
         id: portal
-        if: ${{ inputs.release_type != 'rc' }}
+        if: ${{ inputs.release_type != 'rc' && inputs.skip_plugin_portal != true }}
         run: |
           published=true
           for id in io.btrace.extension io.btrace.fat-agent; do
@@ -866,7 +882,7 @@ jobs:
           fi
 
       - name: Validate Plugin Portal publications
-        if: ${{ inputs.release_type != 'rc' && steps.portal.outputs.published != 'true' }}
+        if: ${{ inputs.release_type != 'rc' && inputs.skip_plugin_portal != true && steps.portal.outputs.published != 'true' }}
         env:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
@@ -875,7 +891,7 @@ jobs:
             publishPlugins --validate-only --no-daemon
 
       - name: Publish Plugin Portal artifacts
-        if: ${{ inputs.release_type != 'rc' && steps.portal.outputs.published != 'true' }}
+        if: ${{ inputs.release_type != 'rc' && inputs.skip_plugin_portal != true && steps.portal.outputs.published != 'true' }}
         env:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
@@ -884,7 +900,7 @@ jobs:
             publishPlugins --no-daemon
 
       - name: Verify Plugin Portal availability
-        if: ${{ inputs.release_type != 'rc' }}
+        if: ${{ inputs.release_type != 'rc' && inputs.skip_plugin_portal != true }}
         run: |
           mkdir -p plugin-portal-smoke
           cat > plugin-portal-smoke/settings.gradle <<'EOF'
@@ -1966,6 +1982,7 @@ jobs:
           echo "| Release Branch | ${{ inputs.release_branch }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Dry Run | ${{ inputs.dry_run }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Resume | ${{ inputs.resume }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Skip Plugin Portal | ${{ inputs.skip_plugin_portal }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [[ "${{ inputs.dry_run }}" != "true" ]]; then

@@ -462,6 +462,15 @@ branch. Two ways finish it:
   the portal and goes straight to the availability check. This works while the run's
   `release-commit` and `release-distributions` artifacts exist (14 days); after that, finish the
   release with a new run with `resume` (see [Resuming a stopped release](#resuming-a-stopped-release)).
+- To finish the release without waiting for the approval, start a new run with `resume` and
+  `skip_plugin_portal` (add `-f skip_plugin_portal=true` to the command in
+  [Resuming a stopped release](#resuming-a-stopped-release)). Publish Gradle Plugins then
+  neither publishes nor verifies the plugins, and the rest of the release runs. The portal keeps
+  the uploaded version until it is approved; check
+  `https://plugins.gradle.org/plugin/<id>/<version>` for both IDs afterwards. The
+  `update-docs-version` pull request rewrites the `doc-version: ga-only` Gradle-plugin lines to
+  the release, so hold it until the plugins resolve. **Re-run failed jobs** cannot set the
+  input: a re-run uses the workflow and inputs of the original run.
 
 ### SDKMan update fails
 - Verify SDKMan API credentials
