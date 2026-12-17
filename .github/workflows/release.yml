@@ -1236,6 +1236,10 @@ jobs:
           fi
           jbang catalog add --name btraceio \
             https://raw.githubusercontent.com/btraceio/jbang-catalog/main/jbang-catalog.json
+          # The alias runs btrace.java from the catalog repository, which JBang refuses to run from
+          # an untrusted URL; with no console it cannot ask, and aborts ("user did not confirm
+          # trust"). Trust that repository only, as a user adding the catalog is told to.
+          jbang trust add https://raw.githubusercontent.com/btraceio/jbang-catalog/main/
           jbang btrace@btraceio --version | tee jbang-catalog.log
           grep -F "${RELEASE_VERSION}" jbang-catalog.log
 
