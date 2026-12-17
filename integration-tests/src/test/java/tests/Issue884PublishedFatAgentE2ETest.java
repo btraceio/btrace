@@ -110,8 +110,13 @@ class Issue884PublishedFatAgentE2ETest {
   }
 
   private void publishFixtureRepository(Path root, Path repository) throws Exception {
+    // The distribution directory carries the build's own version (integration-tests/build.gradle
+    // passes it as project.version); VERSION is only the fixture version published below.
     Path engineJar =
-        root.resolve("btrace-dist/build/resources/main/v3.0.0-SNAPSHOT/libs/btrace.jar");
+        root.resolve(
+            "btrace-dist/build/resources/main/v"
+                + System.getProperty("project.version")
+                + "/libs/btrace.jar");
     assertTrue(Files.isRegularFile(engineJar), "missing masked engine JAR: " + engineJar);
 
     publishPluginArtifacts(root, repository);
