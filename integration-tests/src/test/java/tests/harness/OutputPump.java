@@ -116,8 +116,22 @@ public final class OutputPump {
     return done.await(timeoutMs, TimeUnit.MILLISECONDS);
   }
 
+  /**
+   * Whether {@code line} is the note the {@code java} launcher prints on stderr when the
+   * environment sets {@code JDK_JAVA_OPTIONS}, {@code JAVA_TOOL_OPTIONS} or {@code _JAVA_OPTIONS}.
+   * It depends on the machine running the tests, not on BTrace.
+   */
+  public static boolean isLauncherNote(String line) {
+    return line.startsWith("NOTE: Picked up JDK_JAVA_OPTIONS:")
+        || line.startsWith("Picked up JAVA_TOOL_OPTIONS:")
+        || line.startsWith("Picked up _JAVA_OPTIONS:");
+  }
+
   private static boolean isSkipped(
       String line, List<String> skipSubstrings, List<String> skipPrefixes) {
+    if (isLauncherNote(line)) {
+      return true;
+    }
     for (String s : skipSubstrings) {
       if (line.contains(s)) {
         return true;
