@@ -12,17 +12,14 @@ import java.util.List
 import java.util.Set
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.tree.ClassNode
-import org.objectweb.asm.tree.AbstractInsnNode
-import org.objectweb.asm.tree.MethodInsnNode
-import org.objectweb.asm.tree.FieldInsnNode
-import org.objectweb.asm.Opcodes
-import org.objectweb.asm.tree.LdcInsnNode
+import io.btrace.extension.scan.BytecodePermissionRules
 
 /**
- * Scans a compiled extension implementation JAR to infer required permissions
- * based on referenced JDK/runtime APIs.
+ * Scans a compiled extension implementation JAR, and the classes it references on the class
+ * path, to infer required permissions based on referenced JDK/runtime APIs.
+ *
+ * <p>Which API implies which permission is decided by {@link BytecodePermissionRules}, the same
+ * source file the agent applies before it links an implementation. Only the traversal is here.
  */
 final class PermissionScanner {
 
@@ -55,146 +52,14 @@ final class PermissionScanner {
             InputStream is = openClassStream(cn, sources)
             if (is == null) continue
             try {
-                ClassReader cr = new ClassReader(is)
-                ClassNode node = new ClassNode()
-                cr.accept(node, 0)
-                node.methods.each { m ->
-                    for (AbstractInsnNode insn = m.instructions.first; insn != null; insn = insn.next) {
-                        if (insn instanceof MethodInsnNode) {
-                            MethodInsnNode min = (MethodInsnNode) insn
-                            handleMethod(min, perms, m, insn)
-                            String owner = min.owner
-                            if (owner != null && !owner.startsWith('java/') && !owner.startsWith('javax/')) {
-                                queue.add(owner)
-                            }
-                        } else if (insn instanceof FieldInsnNode) {
-                            handleField(((FieldInsnNode) insn), perms)
-                        }
-                    }
-                }
+                Set<String> owners = [] as Set
+                BytecodePermissionRules.scanClass(is.bytes, perms, owners)
+                queue.addAll(owners)
             } finally {
                 is.close()
             }
         }
         return perms
-    }
-
-    private static void handleMethod(MethodInsnNode min, Set<String> perms, def methodNode, AbstractInsnNode current) {
-        String owner = min.owner
-        String name = min.name
-
-        if (owner.startsWith('java/net/') || owner.startsWith('javax/net/')) {
-            perms.add('NETWORK')
-        }
-        if (owner.startsWith('java/io/') || owner.startsWith('java/nio/file/')) {
-            if (owner == 'java/io/FileOutputStream' || owner == 'java/io/FileWriter' || owner == 'java/io/PrintWriter') {
-                perms.add('FILE_WRITE'); perms.add('FILE_READ')
-            } else if (owner == 'java/io/RandomAccessFile') {
-                String mode = findPreviousLdcString(methodNode, current, 8)
-                if ('r'.equals(mode)) {
-                    perms.add('FILE_READ')
-                } else {
-                    perms.add('FILE_WRITE'); perms.add('FILE_READ')
-                }
-            } else if (owner.startsWith('java/nio/file/Files')) {
-                if (name.startsWith('newOutputStream') || name.startsWith('write') || name.startsWith('create') || name.startsWith('delete')) {
-                    perms.add('FILE_WRITE')
-                } else if (name.startsWith('newInputStream') || name.startsWith('read')) {
-                    perms.add('FILE_READ')
-                }
-            } else if (owner == 'java/io/FileInputStream' || owner == 'java/io/BufferedInputStream' || owner == 'java/io/InputStreamReader') {
-                perms.add('FILE_READ')
-            }
-        }
-        if (owner == 'java/io/File') {
-            if (name in ['delete', 'deleteOnExit', 'renameTo', 'mkdir', 'mkdirs', 'createNewFile', 'setReadable', 'setWritable', 'setExecutable']) {
-                perms.add('FILE_WRITE')
-            }
-        }
-        if (owner == 'java/nio/file/Files') {
-            if (name in ['createFile','createDirectory','createDirectories','delete','deleteIfExists','move','setAttribute','setPosixFilePermissions','copy','write']) {
-                perms.add('FILE_WRITE')
-            }
-        }
-        if ((owner == 'java/nio/channels/FileChannel' || owner == 'java/nio/channels/AsynchronousFileChannel') && name == 'open') {
-            if (hasOpenOptionWrite(methodNode, current, 20)) {
-                perms.add('FILE_WRITE')
-            } else {
-                perms.add('FILE_READ')
-            }
-        }
-        if (owner == 'java/util/logging/FileHandler' && name == '<init>') {
-            perms.add('FILE_WRITE')
-        }
-        if (owner == 'java/lang/Thread' || owner.startsWith('java/util/concurrent/')) {
-            perms.add('THREADS')
-        }
-        if (owner == 'sun/misc/Unsafe' || owner == 'jdk/internal/misc/Unsafe') {
-            perms.add('NATIVE')
-        }
-        if (owner == 'java/lang/System' && (name == 'load' || name == 'loadLibrary')) {
-            perms.add('NATIVE')
-        }
-        if (owner == 'java/lang/Runtime' && name == 'exec') {
-            perms.add('EXEC')
-        }
-        if (owner == 'java/lang/ProcessBuilder' && name == '<init>') {
-            perms.add('EXEC')
-        }
-        if (owner.startsWith('java/lang/reflect/')) {
-            perms.add('REFLECTION')
-        }
-        if (owner == 'java/lang/ClassLoader' || owner == 'java/lang/Class' && name.startsWith('forName')) {
-            perms.add('CLASSLOADER')
-        }
-        if (owner == 'java/lang/System' && name == 'getProperty') {
-            perms.add('SYSTEM_PROPS')
-        }
-        if (owner == 'java/lang/management/ManagementFactory') {
-            perms.add('THREAD_INFO'); perms.add('MEMORY_INFO')
-        }
-        if (owner.startsWith('com/sun/management/')) {
-            perms.add('MEMORY_INFO')
-        }
-        if (owner.startsWith('jdk/jfr/') || owner.startsWith('io/btrace/core/jfr/')) {
-            perms.add('JFR_EVENTS')
-        }
-    }
-
-    private static void handleField(FieldInsnNode fin, Set<String> perms) {
-        String owner = fin.owner
-        String name = fin.name
-        if (owner == 'java/lang/System' && name == 'props') {
-            perms.add('SYSTEM_PROPS')
-        }
-    }
-
-    private static String findPreviousLdcString(def methodNode, AbstractInsnNode from, int window) {
-        if (methodNode == null || from == null) return null
-        int count = 0
-        for (AbstractInsnNode p = from.previous; p != null && count < window; p = p.previous, count++) {
-            if (p.opcode == Opcodes.LDC && p instanceof LdcInsnNode) {
-                def cst = ((LdcInsnNode) p).cst
-                if (cst instanceof String) return (String) cst
-            }
-        }
-        return null
-    }
-
-    private static boolean hasOpenOptionWrite(def methodNode, AbstractInsnNode from, int window) {
-        if (methodNode == null || from == null) return true
-        int count = 0
-        for (AbstractInsnNode p = from.previous; p != null && count < window; p = p.previous, count++) {
-            if (p instanceof FieldInsnNode) {
-                FieldInsnNode fin = (FieldInsnNode) p
-                if (fin.owner == 'java/nio/file/StandardOpenOption') {
-                    if (['WRITE','APPEND','CREATE','CREATE_NEW','TRUNCATE_EXISTING','DELETE_ON_CLOSE'].contains(fin.name)) {
-                        return true
-                    }
-                }
-            }
-        }
-        return false
     }
 
     private static InputStream openClassStream(String internalName, List<File> sources) {

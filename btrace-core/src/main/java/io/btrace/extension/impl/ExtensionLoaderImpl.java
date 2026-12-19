@@ -16,9 +16,12 @@
  */
 package io.btrace.extension.impl;
 
+import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.ExtensionRepository;
+import io.btrace.extension.ImplementationPermissions;
+import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -53,6 +56,12 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
   // Populated by discoverExtensions() and read (and, on re-discovery, cleared) concurrently.
   private final Map<String, ExtensionDescriptorDTO> availableExtensions;
 
+  // Result of reading each extension's implementation bytecode, by extension id. Filled on the
+  // first attempt to link an extension, so an extension no probe uses is never read.
+  private final Map<String, ImplementationPermissions> implementationPermissions =
+      new ConcurrentHashMap<>();
+  private final ClassLoader embeddedResourceLoader;
+
   // Bootstrap-append bookkeeping, all guarded by bootstrapLock. appendedApiJars dedups the
   // appendToBootstrapClassLoaderSearch calls so a hot path (one call per @Injected field per
   // submitted script) does not reopen the same JAR and grow the bootstrap search path without
@@ -75,6 +84,32 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
       ExtensionConfig config,
       Instrumentation instrumentation,
       String btraceVersion) {
+    this(
+        repositories,
+        parentClassLoader,
+        config,
+        instrumentation,
+        btraceVersion,
+        ExtensionLoaderImpl.class.getClassLoader());
+  }
+
+  /**
+   * Create an extension loader that reads embedded extension class data through the given loader.
+   *
+   * @param embeddedResourceLoader loader of the JAR that embeds extensions; {@code null} means the
+   *     system class loader, as for {@link ClassDataLoader}
+   */
+  public ExtensionLoaderImpl(
+      List<ExtensionRepository> repositories,
+      ClassLoader parentClassLoader,
+      ExtensionConfig config,
+      Instrumentation instrumentation,
+      String btraceVersion,
+      ClassLoader embeddedResourceLoader) {
+    this.embeddedResourceLoader =
+        embeddedResourceLoader != null
+            ? embeddedResourceLoader
+            : ClassLoader.getSystemClassLoader();
     this.repositories = new ArrayList<>(repositories);
     this.parentClassLoader = parentClassLoader;
     this.config = config != null ? config : ExtensionConfig.createDefault();
@@ -122,6 +157,7 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
 
     // Store in available extensions map
     availableExtensions.clear();
+    implementationPermissions.clear();
     for (ExtensionDescriptorDTO ext : filtered) {
       availableExtensions.put(ext.getId(), ext);
     }
@@ -284,9 +320,8 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
     // as a well-defined signal meaning "use the bootstrap classloader as parent" — no
     // NullPointerException is thrown. API classes are already on bootstrap via
     // Boot-Class-Path, so bootstrap delegation is the correct behaviour in that case.
-    ClassLoader resourceLoader = ExtensionLoaderImpl.class.getClassLoader();
     ClassDataLoader classLoader =
-        new ClassDataLoader(descriptor.getId(), resourceLoader, parentClassLoader);
+        new ClassDataLoader(descriptor.getId(), embeddedResourceLoader, parentClassLoader);
 
     descriptor.setClassLoader(classLoader);
     loadedExtensions.put(descriptor.getId(), descriptor);
@@ -297,6 +332,52 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
         descriptor.getVersion());
 
     return true;
+  }
+
+  @Override
+  public ImplementationPermissions implementationPermissions(ExtensionDescriptorDTO descriptor) {
+    String id = descriptor.getId();
+    ImplementationPermissions known = implementationPermissions.get(id);
+    if (known != null) {
+      return known;
+    }
+    // Serialized per extension like load(): racing call sites read the implementation once.
+    synchronized (descriptor) {
+      known = implementationPermissions.get(id);
+      if (known == null) {
+        long start = System.nanoTime();
+        known = scanImplementation(descriptor);
+        implementationPermissions.put(id, known);
+        log.debug(
+            "Read implementation of extension {} in {} ms: {}",
+            id,
+            (System.nanoTime() - start) / 1_000_000L,
+            known);
+      }
+      return known;
+    }
+  }
+
+  private ImplementationPermissions scanImplementation(ExtensionDescriptorDTO descriptor) {
+    PermissionSet declared = descriptor.getRequiredPermissions();
+    if (descriptor.isEmbedded()) {
+      // The same directory ClassDataLoader is bound to, whatever the descriptor says.
+      String base = ClassDataLoader.EXTENSIONS_BASE + descriptor.getId();
+      return ImplementationPermissionScanner.scanEmbedded(base, embeddedResourceLoader, declared);
+    }
+    Path implJar;
+    try {
+      Path extensionDir = descriptor.getJarPath();
+      implJar = findImplJar(extensionDir, findApiJar(extensionDir));
+    } catch (IOException | RuntimeException e) {
+      return ImplementationPermissions.unverified(
+          "cannot locate the implementation JAR in " + descriptor.getJarPath() + ": " + e);
+    }
+    if (implJar == null) {
+      return ImplementationPermissions.unverified(
+          "no implementation JAR in " + descriptor.getJarPath());
+    }
+    return ImplementationPermissionScanner.scanJar(implJar, declared);
   }
 
   /**

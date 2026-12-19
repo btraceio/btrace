@@ -139,7 +139,7 @@ public final class ClassDataLoader extends ClassLoader {
     }
   }
 
-  private static byte[] readAllBytes(InputStream is) throws IOException {
+  static byte[] readAllBytes(InputStream is) throws IOException {
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
     byte[] buffer = new byte[BUFFER_SIZE];
     int read;

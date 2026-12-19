@@ -17,6 +17,28 @@ java {
     disableAutoTargetJvm()
 }
 
+// The rules that infer an extension's permissions from its bytecode exist once, in btrace-core,
+// where the agent applies them again before linking an implementation. This build compiles that
+// source file into the plugin instead of keeping a copy, so the manifest the plugin writes and the
+// agent's check cannot drift apart. The file depends on the JDK and ASM only. It is an included
+// build and cannot depend on the btrace-core project itself.
+def sharedScanRules = rootDir.parentFile.toPath().resolve('btrace-core/src/main/java').toFile()
+sourceSets {
+    main {
+        java {
+            srcDir sharedScanRules
+            include 'io/btrace/extension/scan/**'
+        }
+    }
+}
+tasks.named('compileJava') {
+    doFirst {
+        if (source.isEmpty()) {
+            throw new GradleException("Shared permission scan rules not found under ${sharedScanRules}")
+        }
+    }
+}
+
 group = project.findProperty('GROUP') ?: (rootProject.group ?: 'io.btrace')
 def requestedBTraceVersion = providers.gradleProperty('btraceVersion').orNull
 version = requestedBTraceVersion ?: '0.0.0-local'

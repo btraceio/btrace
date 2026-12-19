@@ -167,4 +167,20 @@ public abstract class ExtensionLoader {
    * @return true if loaded successfully, false otherwise
    */
   public abstract boolean load(ExtensionDescriptorDTO descriptor);
+
+  /**
+   * Reads the implementation bytecode of an extension and compares the permissions it needs with
+   * the ones the extension declares. The result decides, together with the permission policy,
+   * whether the implementation may be linked; a loader computes it at most once per extension.
+   *
+   * <p>A loader that cannot read the implementation must say so rather than report that nothing is
+   * needed, which is what this default does.
+   *
+   * @param descriptor the extension
+   * @return the comparison, never {@code null}
+   */
+  public ImplementationPermissions implementationPermissions(ExtensionDescriptorDTO descriptor) {
+    return ImplementationPermissions.unverified(
+        getClass().getName() + " cannot read extension implementations");
+  }
 }
