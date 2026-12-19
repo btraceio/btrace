@@ -24,6 +24,8 @@ import java.lang.invoke.CallSite;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,20 +41,18 @@ class ExtensionIndyServiceCallTest {
 
   /** Its implementation, as the extension's isolated loader would hand it back. */
   public static class CountersImpl implements Counters {
-    long last;
-    String lastName;
+    private final Map<String, Long> values = new HashMap<>();
 
     public CountersImpl() {}
 
     @Override
     public void put(long value, String name) {
-      last = value;
-      lastName = name;
+      values.put(name, value);
     }
 
     @Override
     public long get(String name) {
-      return last;
+      return values.getOrDefault(name, -1L);
     }
   }
 

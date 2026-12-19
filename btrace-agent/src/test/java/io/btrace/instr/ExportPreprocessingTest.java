@@ -17,6 +17,7 @@
 package io.btrace.instr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -63,6 +64,7 @@ class ExportPreprocessingTest extends InstrumentorTestBase {
         handler = mn;
       }
     }
+    assertNotNull(handler, "no testArgs handler");
     List<String> handlerCalls = new ArrayList<>();
     for (AbstractInsnNode n : handler.instructions) {
       if (n instanceof InvokeDynamicInsnNode
