@@ -39,6 +39,11 @@ import io.btrace.core.annotations.Property;
  * <li>Profiling support - you can use {@linkplain Profiler} instance to gather
  * performance data with the smallest overhead possible
  * </ol>
+ * <p>
+ * The <b>@Property</b> profiler is also exposed as an attribute of a JMX MBean,
+ * which needs the btrace-jmx extension allowed in the target JVM's permission
+ * policy ({@code btracex policy set --allowExtensions btrace-jmx}). Without the
+ * grant the probe is not deployed; drop the annotation to profile without JMX.
  *
  * @since 1.2
  */

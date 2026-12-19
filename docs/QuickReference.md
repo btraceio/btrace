@@ -260,18 +260,30 @@ it, via `BTraceUtils.setInstrumentationLevel(n)` (typically from `@OnEvent`). Ga
 `MethodHandle` guard in front of the handler; no classes are retransformed when the level changes.
 
 ### @Export
-Export data via JMX.
+Export a field as a jvmstat perf counter named `btrace.<class>.<field>`, where `<class>` is the
+internal class name (`btrace.com/example/MyProbe.count` for a packaged probe), readable from outside the
+process (for example with `jcmd <pid> PerfCounter.print`). Provided by the `btrace-jvmstat`
+extension, which the permission policy must allow because it uses JDK-internal perf data
+(`btracex policy set --allowExtensions btrace-jvmstat`, or `allowPrivileged=true`). Read counters
+inside a probe through an `@Injected io.btrace.jvmstat.PerfCounters` field.
 ```java
 @Export
 private static long counter;
 ```
 
 ### @Property
-Declare script properties.
+Expose a field as an attribute of a JMX MBean registered for the probe. Provided by the
+`btrace-jmx` extension, which the permission policy must also allow (it reads the probe's fields
+reflectively). The MBean is `btrace:name=<name>`, with the `@BTrace(name = ...)` value if
+the probe sets one and otherwise the loaded probe class name, and is unregistered when the probe exits.
 ```java
 @Property
 public static String configValue = "default";
 ```
+
+Both extensions are licensed under GPLv2 with the Classpath Exception (they carry code originally
+written at Sun Microsystems); the rest of BTrace is Apache 2.0. See
+[Perf Counters, @Property and DTrace](Migration-2.x-to-3.0.md#perf-counters-property-and-dtrace).
 
 ### @TLS (Thread Local Storage)
 Per-thread state.

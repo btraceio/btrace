@@ -116,6 +116,7 @@ Outputs produced by the plugin:
 
 Advanced (optional) knobs in `btraceExtension`:
 - `additionalExports` / `excludedExports`: optional overrides for the computed exported API set.
+- `license` (default `Apache-2.0`): SPDX expression recorded as `BTrace-Extension-License` in the API and impl jar manifests. Any `LICENSE*` and `NOTICE*` files in the project directory are packaged into both jars' `META-INF` and the extension ZIP.
 - `autoApplyShadow` (default true): auto-apply Shadow plugin if not applied.
 - `nullableAnnotations`/`nonnullAnnotations`: additional nullability annotations (FQCN) for API linting.
 - `nullabilitySeverity` (`off`|`warn`|`error`): nullability lint severity.

@@ -748,7 +748,7 @@ import io.btrace.core.jfr.JfrEvent;
 
 **Hands-on lab →** [Extensions and Permissions Without Tears](tutorials/04-extensions-and-permissions.md) walks through granting, denying, and inspecting extension permissions against a live JVM, with every error message and CLI output verified against source.
 
-BTrace supports extensions that provide additional functionality beyond the core tracing capabilities. Extensions can send metrics to external systems, integrate with DTrace, and more. To ensure safety, extensions require explicit permissions.
+BTrace supports extensions that provide additional functionality beyond the core tracing capabilities. Extensions can send metrics to external systems, publish jvmstat perf counters, expose JMX MBeans, and more. To ensure safety, extensions require explicit permissions.
 
 > See the [BTrace Extension Development Guide](BTraceExtensionDevelopmentGuide.md) for the full guide on building and deploying extensions, and the [Extension Interface Rules](ExtensionInterfaceRules.md) for the API design contract.
 
@@ -1181,7 +1181,6 @@ This will display all extensions that failed to load and the reasons for their f
 ```
 Failed Extensions:
   1. btrace-statsd: Connection refused to localhost:8125
-  2. io.btrace.dtrace.DTraceExtension: DTrace not available on this platform
 ```
 
 ###### Interactive Menu

@@ -108,7 +108,8 @@ Tip: Want latency histograms fast? See [Quick Start: Histogram Metrics Extension
 ### Integration
 - **Spring Boot** → [FAQ: Spring Boot](FAQ.md#can-i-use-btrace-with-spring-boot-applications)
 - **Third-Party Libraries** → [FAQ: Third-Party](FAQ.md#how-do-i-trace-methods-from-third-party-libraries)
-- **JMX Export** → [Quick Reference: @Export](QuickReference.md#export), [FAQ: Monitoring Integration](FAQ.md#can-i-integrate-btrace-with-monitoring-systems)
+- **Perf Counters (jvmstat)** → [Quick Reference: @Export](QuickReference.md#export), [FAQ: Monitoring Integration](FAQ.md#can-i-integrate-btrace-with-monitoring-systems) — `btrace-jvmstat` extension
+- **JMX MBeans** → [Quick Reference: @Property](QuickReference.md#property), [FAQ: Monitoring Integration](FAQ.md#can-i-integrate-btrace-with-monitoring-systems) — `btrace-jmx` extension
 - **Service Mesh** → [FAQ: Service Mesh](FAQ.md#does-btrace-work-with-service-meshes-istiolinkerd)
 - **AI / LLM Clients (MCP)** → [MCP Server](MCPServer.md) — external `btrace-observability` plugin (`btraceio/agent-plugins`)
 - **Published Extensions** → [Extension Development Guide](BTraceExtensionDevelopmentGuide.md) for writing and publishing extensions

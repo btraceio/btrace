@@ -3,3 +3,9 @@ Copyright 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>
 
 This product was originally developed at Sun Microsystems.
 The project has been independently maintained since 2010.
+
+The btrace-jvmstat and btrace-jmx extensions (btrace-extensions/btrace-jvmstat and
+btrace-extensions/btrace-jmx) contain code originally developed at Sun Microsystems, Inc. by
+A. Sundararajan, Copyright (c) 2008, 2016, Oracle and/or its affiliates. They are licensed under
+the GNU General Public License version 2 with the "Classpath" exception, not the Apache License;
+each ships its LICENSE and NOTICE.

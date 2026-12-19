@@ -267,6 +267,9 @@ final class Preprocessor {
 
     InsnList eventsInit = initJfrEventFields(cn);
     clinit.instructions.insertBefore(clinitEntryPoint, eventsInit);
+
+    // perf counter reads and @Property now live in extensions; DTrace calls are dropped
+    LegacyExtensionUsageRewriter.rewrite(cn);
   }
 
   @SuppressWarnings("unchecked")
@@ -624,17 +627,12 @@ final class Preprocessor {
   private InsnList exportInitSequence(ClassNode cn, String name, String desc) {
     InsnList init = new InsnList();
 
-    init.add(getRuntimeImpl(cn));
-    init.add(new InsnNode(Opcodes.SWAP));
+    // perf counters live in the btrace-jvmstat extension
     init.add(new LdcInsnNode(perfCounterName(cn, name)));
     init.add(new LdcInsnNode(desc));
     init.add(
-        new MethodInsnNode(
-            Opcodes.INVOKEINTERFACE,
-            Constants.BTRACERTBRIDGE_INTERNAL,
-            "newPerfCounter",
-            NEW_PERFCOUNTER_DESC,
-            true));
+        ExtensionCalls.call(
+            "newPerfCounter", NEW_PERFCOUNTER_DESC, ExtensionCalls.JVMSTAT_SERVICE, 0));
 
     return init;
   }
@@ -1456,27 +1454,17 @@ final class Preprocessor {
       l.insert(fin, isPut ? new InsnNode(Opcodes.POP) : new InsnNode(Opcodes.ACONST_NULL));
     } else {
       InsnList toInsert = new InsnList();
-      toInsert.add(getRuntimeImpl(cn));
-      if (isPut) {
-        // if the 'value' is on stack swap it with the rt instance to have the stack in required
-        // order
-        if (tType.getSize() == 1) {
-          toInsert.add(new InsnNode(Opcodes.SWAP));
-        } else {
-          toInsert.add(new InsnNode(Opcodes.DUP_X2));
-          toInsert.add(new InsnNode(Opcodes.POP));
-        }
-      }
+      // perf counters live in the btrace-jvmstat extension; a put keeps the value on the stack
+      // below the counter name, which is the order of the service method's parameters
       toInsert.add(new LdcInsnNode(perfCounterName(cn, fin.name)));
       toInsert.add(
-          new MethodInsnNode(
-              Opcodes.INVOKEINTERFACE,
-              Constants.BTRACERTBRIDGE_INTERNAL,
+          ExtensionCalls.call(
               methodName,
               isPut
                   ? Type.getMethodDescriptor(Type.VOID_TYPE, tType, Constants.STRING_TYPE)
                   : Type.getMethodDescriptor(tType, Constants.STRING_TYPE),
-              true));
+              ExtensionCalls.JVMSTAT_SERVICE,
+              0));
       l.insert(fin, toInsert);
     }
     AbstractInsnNode ret = fin.getNext();
@@ -1672,7 +1660,13 @@ final class Preprocessor {
   }
 
   private String perfCounterName(ClassNode cn, String fieldName) {
-    return BTRACE_COUNTER_PREFIX + Type.getObjectType(cn.name).getInternalName() + "." + fieldName;
+    // a probe the agent compiled from source has already been renamed to its per-client
+    // auxiliary class; name the counter after the declared class, as a precompiled probe does
+    String className =
+        cn instanceof BTraceProbeNode
+            ? ((BTraceProbeNode) cn).getDeclaredClassName().replace('.', '/')
+            : cn.name;
+    return BTRACE_COUNTER_PREFIX + className + "." + fieldName;
   }
 
   private String boxDesc(String desc) {

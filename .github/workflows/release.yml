@@ -1499,7 +1499,8 @@ jobs:
             --format '{{ index .Config.Labels "org.opencontainers.image.licenses" }}' \
             "${image}:${RELEASE_VERSION}")
           test "${version_label}" = "${RELEASE_VERSION}"
-          test "${license_label}" = "Apache-2.0"
+          # btrace-jvmstat and btrace-jmx are GPLv2 with the Classpath Exception
+          test "${license_label}" = "Apache-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0"
           echo "Published ${image}: ${tags[*]} for linux/amd64 and linux/arm64"
 
   # ============================================================

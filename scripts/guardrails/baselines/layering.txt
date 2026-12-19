@@ -9,3 +9,9 @@ import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelImplTest.j
 import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelOtlpConformanceTest.java:io.btrace.core.ArgsMap  # test of an impl class that itself imports BTrace internals
 import btrace-extensions/btrace-statsd/src/main/java/io/btrace/statsd/StatsdImpl.java:io.btrace.core.SharedSettings  # extension impl imports core internals outside io.btrace.core.extensions
 import btrace-extensions/btrace-statsd/src/test/java/io/btrace/statsd/StatsdImplTest.java:io.btrace.core.SharedSettings  # test of an impl class that itself imports BTrace internals
+import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.Profiler  # the @Property MBean, moved out of the runtime, renders Profiler fields as attributes
+import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.annotations.BTrace  # reads the probe's @BTrace name for the MBean object name
+import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.annotations.Property  # the annotation this extension provides, kept in its 2.x package
+import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.BTrace  # test of an impl class that itself reads @BTrace
+import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.Property  # test of the annotation this extension provides
+split-package btrace-core/src/main/java/io/btrace/core/annotations:btrace-extensions/btrace-jmx,btrace-extensions/btrace-jvmstat  # @Export and @Property keep their io.btrace.core.annotations names so 2.x and 3.0 scripts and compiled probes still resolve; they live in GPLv2+CPE extensions

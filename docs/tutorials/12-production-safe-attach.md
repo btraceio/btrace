@@ -211,7 +211,7 @@ btrace '~HotLoopApp' HotPathProbe.java; echo "exit code: $?"
 [main] INFO io.btrace.client.Main - Attaching BTrace to PID: 70839
 [main] INFO io.btrace.client.Client - Successfully started BTrace probe: HotPathProbe.java
 BTrace: probe HotPathProbe removed: 23478274 hits/s exceeded probeMaxRate=10000
-[BTRACE] terminal cleanup: runtime=cleaned,mbean=absent
+[BTRACE] terminal cleanup: runtime=cleaned
 exit code: 5
 ```
 

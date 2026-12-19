@@ -488,6 +488,15 @@ class BTraceFatAgentPlugin implements Plugin<Project> {
                 into stagingDir
                 include '**/*.class'
             }
+            // The extension's license texts (META-INF/LICENSE*, NOTICE*) travel with its code,
+            // under its own prefix so that extensions under different licenses keep theirs apart
+            project.copy {
+                from project.zipTree(ext.apiJar)
+                into new File(stagingDir, EXTENSIONS_BASE + ext.id)
+                include 'META-INF/LICENSE*', 'META-INF/NOTICE*'
+                eachFile { it.path = it.name }
+                includeEmptyDirs = false
+            }
             project.logger.info("[fat-agent] Staged API from: ${ext.apiJar.name}")
         }
 

@@ -298,7 +298,8 @@ public abstract class RuntimeTest {
       Path perms = permsDir.resolve("permissions.properties");
       String content =
           "allowPrivileged=true\n"
-              + "allowExtensions=btrace-metrics,btrace-utils,btrace-statsd,btrace-otel,btrace-ext-test\n";
+              + "allowExtensions=btrace-metrics,btrace-utils,btrace-statsd,btrace-otel,btrace-ext-test,"
+              + "btrace-jvmstat,btrace-jmx\n";
       Files.write(perms, content.getBytes(StandardCharsets.UTF_8));
       permissionsFile = perms.toAbsolutePath().toString();
     } catch (IOException ioe) {

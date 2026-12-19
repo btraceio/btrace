@@ -12,7 +12,12 @@ spotless {
 
         formatAnnotations()  // fixes formatting of type annotations, see below
 
-        licenseHeaderFile(rootProject.file('license.header')).yearSeparator(', ')
+        // Extensions under GPLv2 with the Classpath Exception keep the license headers of the Sun
+        // code they carry, which name Oracle and vary from file to file; only Apache-licensed
+        // projects get the BTrace header enforced.
+        if (!(project.path in rootProject.ext.gplClasspathExceptionProjects)) {
+            licenseHeaderFile(rootProject.file('license.header')).yearSeparator(', ')
+        }
     }
 }
 

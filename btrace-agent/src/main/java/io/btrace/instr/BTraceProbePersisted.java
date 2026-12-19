@@ -298,6 +298,8 @@ public class BTraceProbePersisted implements BTraceProbe {
     dis.readFully(fullData);
     // 2.x packs reference org/openjdk/btrace; remap before the verifier sees the bytecode
     fullData = ProbePackageMigrator.migrate(fullData);
+    // perf counters and @Property moved to extensions, DTrace was removed
+    fullData = LegacyExtensionUsageRewriter.rewrite(fullData);
     if (fullData.length > 0 && isClassRenamed()) {
       fullData = ProbeRenameVisitor.rename(getClassName(), fullData);
     }
@@ -308,6 +310,10 @@ public class BTraceProbePersisted implements BTraceProbe {
     dataHolder = new byte[holderLen];
     dis.readFully(dataHolder);
     dataHolder = ProbePackageMigrator.migrate(dataHolder);
+    if (dataHolder.length > 0) {
+      // the full class, rewritten next, reports what is dropped
+      dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false);
+    }
     if (dataHolder.length > 0 && isClassRenamed()) {
       dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
     }
@@ -746,9 +752,14 @@ public class BTraceProbePersisted implements BTraceProbe {
     // Upgrade com/sun/btrace → org/openjdk/btrace first, then migrate org/openjdk/btrace →
     // io/btrace so that probes compiled against either legacy namespace are fully remapped.
     fullData =
-        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData)));
+        LegacyExtensionUsageRewriter.rewrite(
+            ProbePackageMigrator.migrate(
+                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData))));
     dataHolder =
-        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder)));
+        LegacyExtensionUsageRewriter.rewrite(
+            ProbePackageMigrator.migrate(
+                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder))),
+            false);
   }
 
   private void verifyBytecode() throws VerifierException {

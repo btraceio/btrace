@@ -22,11 +22,7 @@ import io.btrace.core.jfr.JfrEvent;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.security.AccessController;
 import java.util.Set;
-import sun.misc.Perf;
 import sun.reflect.CallerSensitive;
 import sun.reflect.Reflection;
 
@@ -63,16 +59,7 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
     }
   }
 
-  // perf counter variability - we always variable variability
-  private static final int V_Variable = 3;
-  // perf counter units
-  private static final int V_None = 1;
-  private static final int V_String = 5;
-  private static final int PERF_STRING_LIMIT = 256;
-
   private final Set<JfrEventFactoryImpl> eventFactories;
-
-  private static Perf perf;
 
   private final boolean hasJfr;
 
@@ -159,47 +146,6 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
     return DefineClassSupport.failure("Java 8 runtime", failure);
   }
 
-  @Override
-  public void newPerfCounter(Object value, String name, String desc) {
-    Perf perf = getPerf();
-    char tc = desc.charAt(0);
-    switch (tc) {
-      case 'C':
-      case 'Z':
-      case 'B':
-      case 'S':
-      case 'I':
-      case 'J':
-      case 'F':
-      case 'D':
-        {
-          long initValue = (value != null) ? ((Number) value).longValue() : 0L;
-          ByteBuffer b = perf.createLong(name, V_Variable, V_None, initValue);
-          b.order(ByteOrder.nativeOrder());
-          counters.put(name, b);
-        }
-        break;
-
-      case '[':
-        break;
-      case 'L':
-        {
-          if (desc.equals("Ljava/lang/String;")) {
-            byte[] buf;
-            if (value != null) {
-              buf = getStringBytes((String) value);
-            } else {
-              buf = new byte[PERF_STRING_LIMIT];
-              buf[0] = '\0';
-            }
-            ByteBuffer b = perf.createByteArray(name, V_Variable, V_String, buf, buf.length);
-            counters.put(name, b);
-          }
-        }
-        break;
-    }
-  }
-
   @CallerSensitive
   @Override
   public ClassLoader getCallerClassLoader(int stackDec) {
@@ -257,14 +203,5 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
   @Override
   public int version() {
     return 7;
-  }
-
-  private static Perf getPerf() {
-    synchronized (BTraceRuntimeImpl_8.class) {
-      if (perf == null) {
-        perf = AccessController.doPrivileged(new Perf.GetPerfAction());
-      }
-    }
-    return perf;
   }
 }

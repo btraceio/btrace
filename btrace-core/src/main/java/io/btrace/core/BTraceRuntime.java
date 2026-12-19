@@ -58,12 +58,6 @@ public final class BTraceRuntime {
   public static final String CMD_QUEUE_LIMIT_KEY = "io.btrace.core.cmdQueueLimit";
   private static final boolean messageTimestamp = false;
   private static final String LINE_SEPARATOR;
-  // perf counter variability - we always variable variability
-  private static final int V_Variable = 3;
-  // perf counter units
-  private static final int V_None = 1;
-  private static final int V_String = 5;
-  private static final int PERF_STRING_LIMIT = 256;
   // the number of stack frames taking a thread dump adds
   private static final int THRD_DUMP_FRAMES = 1;
 
@@ -696,19 +690,6 @@ public final class BTraceRuntime {
     }
   }
 
-  // BTrace perf counter reading functions
-  static int perfInt(String name) {
-    return getRt().perfInt(name);
-  }
-
-  static long perfLong(String name) {
-    return getRt().perfLong(name);
-  }
-
-  static String perfString(String name) {
-    return getRt().perfString(name);
-  }
-
   // stack trace functions
   private static String stackTraceAllStr(int numFrames, boolean printWarning) {
     Set<Map.Entry<Thread, StackTraceElement[]>> traces = Thread.getAllStackTraces().entrySet();
@@ -1017,14 +998,6 @@ public final class BTraceRuntime {
     }
   }
 
-  static int dtraceProbe(String s1, String s2, int i1, int i2) {
-    if (getRt().isDTraceEnabled()) {
-      return dtraceProbe0(s1, s2, i1, i2);
-    } else {
-      return 0;
-    }
-  }
-
   //  called from instrumentation initialization code
   public static JfrEvent.Factory createEventFactory(JfrEvent.Template template) {
     return getRt().createEventFactory(template);
@@ -1108,10 +1081,6 @@ public final class BTraceRuntime {
     return getRt().getCallerClass(stackDec + 1);
   }
 
-  // private methods below this point
-  // raise DTrace USDT probe
-  private static native int dtraceProbe0(String s1, String s2, int i1, int i2);
-
   /**
    * Common BTrace runtime interface allowing access from various subsystems (core, runtime,
    * instrumentation, clients)
@@ -1169,15 +1138,7 @@ public final class BTraceRuntime {
 
     Profiler newProfiler(int expectedMethodCnt);
 
-    int perfInt(String name);
-
-    long perfLong(String name);
-
-    String perfString(String name);
-
     String resolveFileName(String name);
-
-    boolean isDTraceEnabled();
 
     void handleEvent(Object cmd);
 

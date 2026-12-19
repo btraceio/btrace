@@ -18,11 +18,12 @@
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Export;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Self;
 
-import static io.btrace.core.BTraceUtils.Counters;
+import io.btrace.jvmstat.PerfCounters;
 import static io.btrace.core.BTraceUtils.println;
 
 /**
@@ -31,7 +32,18 @@ import static io.btrace.core.BTraceUtils.println;
  * called. This thread count may be accessed
  * from outside the process. The @Export annotated
  * fields are mapped to jvmstat counters. The counter
- * name is "btrace." + <className> + "." + <fieldName>
+ * name is "btrace." + <className> + "." + <fieldName>,
+ * where <className> is the internal class name: a probe
+ * in a package gets slashes, e.g. btrace.com/example/X.count
+ *
+ * Needs the btrace-jvmstat extension, which ships with BTrace
+ * and must be allowed in the target JVM's permission policy
+ * because it reads JDK-internal perf data:
+ *
+ *   btracex policy set --allowExtensions btrace-jvmstat
+ *
+ * Read the counter from outside the process with
+ *   jcmd <pid> PerfCounter.print | grep btrace.
  */
 @BTrace
 public class ThreadCounter {
@@ -39,6 +51,9 @@ public class ThreadCounter {
     // create a jvmstat counter using @Export
     @Export
     private static long count;
+
+    @Injected
+    private static PerfCounters perf;
 
     @OnMethod(
             clazz = "java.lang.Thread",
@@ -55,7 +70,7 @@ public class ThreadCounter {
         // we can access counter as "count" as well
         // as from jvmstat counter directly.
         println(count);
-        // or equivalently ...
-        println(Counters.perfLong("btrace.io.btrace.samples.ThreadCounter.count"));
+        // or equivalently, through the jvmstat counter ...
+        println(perf.perfLong("btrace.ThreadCounter.count"));
     }
 }

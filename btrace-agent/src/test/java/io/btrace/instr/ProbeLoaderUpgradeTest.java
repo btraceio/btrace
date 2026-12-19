@@ -74,6 +74,11 @@ public class ProbeLoaderUpgradeTest {
 
     Assertions.assertFalse(fullAsm.contains("com/sun/btrace"));
     Assertions.assertFalse(bootstrapAsm.contains("com/sun/btrace"));
+    // the 1.x @Export counter and @Property MBean now go through the extensions
+    Assertions.assertTrue(fullAsm.contains("newPerfCounter"), fullAsm);
+    Assertions.assertTrue(fullAsm.contains("io.btrace.jvmstat.PerfCounters"), fullAsm);
+    Assertions.assertTrue(fullAsm.contains("io.btrace.jmx.PropertyMBeans"), fullAsm);
+    Assertions.assertFalse(fullAsm.contains("BTraceRuntime.newPerfCounter"), fullAsm);
 
     InstrumentorTestBase.loadCode("PackVersion1", bp.getFullBytecode());
   }
