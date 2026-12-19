@@ -89,6 +89,9 @@ its own `.github/release-notes/vX.Y.Z-RCn.md` (start from the previous candidate
 `vX.Y.Z.md` with the links, download names, coordinates and image tags changed to the candidate);
 without it the pre-release has only the generated list.
 
+A pull request labelled `no-release-notes` is left out of the generated list: `.github/release.yml`
+excludes that label, and GitHub reads the file when it generates the list.
+
 The workflow pushes no tag until the release-smoke job has passed: the release commit travels
 between jobs as the run's `release-commit` artifact (a git bundle), and `finalize-tag` pushes only
 the final `vX.Y.Z` tag, which carries the commit with it. (Earlier runs pushed an internal

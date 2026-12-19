@@ -1,0 +1,6 @@
+# Read by GitHub when the release workflow generates the pull-request list of a release body
+# (the generate-notes API call in .github/workflows/release.yml).
+changelog:
+  exclude:
+    labels:
+      - no-release-notes
