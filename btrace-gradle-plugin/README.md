@@ -340,6 +340,9 @@ jar -tf btrace-dist/build/fat-agent/btrace-agent-fat.jar | grep btrace-extension
 - Keep API small and stable; only types used by BTrace scripts belong in API
 - Put all runtime dependencies into `impl` and shade them
 - If permission scanning is too conservative, add `requiredPermissions` explicitly
+- With `scanPermissions = false`, list every privileged permission the implementation JAR uses:
+  the agent scans the JAR again with the same rules before linking it and blocks an extension
+  whose code needs a privileged permission the manifest does not declare
 
 ### Fat Agent Plugin
 - Use auto-discovery for monorepo setups

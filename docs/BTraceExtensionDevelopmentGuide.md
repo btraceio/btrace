@@ -430,7 +430,42 @@ btraceExtension {
 }
 ```
 
-At runtime, the agent consults this metadata to validate and enforce permissions.
+At runtime, the agent consults this metadata to validate and enforce permissions, and it checks
+the metadata against your code.
+
+### The agent re-checks the declaration at load time
+
+Before the agent links your implementation it scans the implementation classes itself, with the
+same rules the plugin's build-time scan uses, and compares the result with
+`BTrace-Extension-Permissions`. If the code uses a privileged permission (`FILE_WRITE`, `NETWORK`,
+`THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`) that the manifest does not declare, the
+extension is treated as privileged and blocked unless the operator has allowed it, and the client is
+told which permissions were missing. An extension the operator has allowed still links, with a
+warning naming the undeclared permissions. See
+[Permission Policy](PermissionPolicy.md#the-declaration-is-checked-against-the-code).
+
+What this means for you:
+
+- **Leave `scanPermissions = true` and there is nothing to do.** The agent scans the classes in the
+  implementation JAR; the plugin scans those and everything they reference on the implementation
+  class path. A manifest the plugin wrote therefore always covers what the agent finds.
+- **With `scanPermissions = false`, `requiredPermissions` must be complete.** Listing fewer
+  permissions than the code uses no longer yields an extension that links as unprivileged; it
+  yields one that is blocked, or that links with a warning. To see what the code needs, build once
+  with scanning on and read the `[BTRACE-EXT] permissions: scanned=[...]` line.
+- **Shaded dependencies count.** Everything in the implementation JAR is scanned, whether your code
+  calls it or not, and relocation does not hide it: a relocated HTTP client still calls
+  `java.net`. Shadow's `minimize()` removes unused classes and with them the permissions they would
+  need; the plugin scans the minimized JAR, so the declaration follows.
+- **Do not add a `Class-Path` attribute to the implementation JAR's manifest.** The agent cannot
+  vouch for JARs it would pull in and refuses to link the extension as unprivileged.
+- **Embedded extensions are checked the same way.** The fat-agent plugin copies the declaration
+  into the embedded extension's properties; the agent scans the embedded `.classdata` files.
+
+The rules live in one source file,
+`btrace-core/src/main/java/io/btrace/extension/scan/BytecodePermissionRules.java`. The plugin
+compiles that file into itself, so the build-time scan and the load-time check cannot disagree.
+A new rule goes there and nowhere else.
 
 ## Publishing and Registry Listing
 

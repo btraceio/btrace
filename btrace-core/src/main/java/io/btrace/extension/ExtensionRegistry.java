@@ -40,4 +40,20 @@ public final class ExtensionRegistry {
   public static void registerFailedExtension(String idOrName, String reason) {
     failedExtensions.put(idOrName, reason);
   }
+
+  private static final ConcurrentHashMap<String, String> extensionWarnings =
+      new ConcurrentHashMap<>();
+
+  /**
+   * Warnings about extensions that did link, keyed by extension id. Unlike {@link
+   * #getFailedExtensions()} these do not mean the extension is unavailable; the agent relays them
+   * to the client so that the operator sees them.
+   */
+  public static Map<String, String> getExtensionWarnings() {
+    return Collections.unmodifiableMap(extensionWarnings);
+  }
+
+  public static void registerExtensionWarning(String id, String warning) {
+    extensionWarnings.put(id, warning);
+  }
 }

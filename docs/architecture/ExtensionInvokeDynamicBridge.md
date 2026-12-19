@@ -16,7 +16,10 @@ The BTrace extension system uses invokedynamic to bridge between script classloa
 >   agent startup; the bridge only resolves and instantiates the implementation on first use.
 > - **Policy gate.** `ExtensionBridgeImpl.getExtensionClass()` first applies the permission policy
 >   (`denyExtensions`, privileged permissions vs `allowExtensions`/`allowPrivileged`) and returns
->   the bare interface when linking is refused.
+>   the bare interface when linking is refused. An extension that is not blocked on its declared
+>   permissions has its implementation bytecode read first (once, cached by the loader); code that
+>   uses a privileged permission the manifest does not declare makes the extension privileged. See
+>   [Permission Policy](../PermissionPolicy.md#the-declaration-is-checked-against-the-code).
 > - **Failure is not a silent `null`.** A required `@Injected` field whose service is unavailable
 >   makes the agent refuse the probe at deploy time; an optional one (or SHIM mode) receives a
 >   throwing stub or a no-op shim. See [Extension Interface Rules](../ExtensionInterfaceRules.md).
@@ -263,7 +266,8 @@ private AbstractInsnNode updateInjectedUsage(
    ↓
 4. ExtensionBridgeImpl.getExtensionClass():
    a. Call loader.findExtensionForService(serviceClassName)
-   a2. Apply the permission policy; a blocked extension yields the bare interface (no implementation)
+   a2. Apply the permission policy, to the declared permissions and to what the implementation
+       bytecode needs; a blocked extension yields the bare interface (no implementation)
    b. If ext.isLoaded() == false:
       - loader.load(ext)  // Loads extension JAR into ExtensionClassLoader
    c. extClassLoader.loadClass(serviceClassName), then locate its implementation class

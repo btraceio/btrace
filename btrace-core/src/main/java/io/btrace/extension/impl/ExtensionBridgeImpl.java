@@ -21,6 +21,7 @@ import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionBridge;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
+import io.btrace.extension.ExtensionRegistry;
 import io.btrace.extension.PermissionPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,8 +59,7 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
     ExtensionDescriptorDTO ext = loader.findExtensionForService(serviceClassName);
     if (ext == null) {
       log.error("No extension found providing service: {}", serviceClassName);
-      io.btrace.extension.ExtensionRegistry.registerFailedExtension(
-          serviceClassName, "No providing extension found");
+      ExtensionRegistry.registerFailedExtension(serviceClassName, "No providing extension found");
       return null;
     }
     if (log.isDebugEnabled()) {
@@ -71,28 +71,17 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
           ext.isLoaded());
     }
 
-    // 2) Enforce policy (deny list / privileged requirements)
-    PermissionPolicy policy = PermissionPolicy.get();
-    if (policy.isExplicitlyDenied(ext.getId())) {
-      return fallbackInterface(ext, serviceClassName, "Blocked by policy (denyExtensions)");
-    }
-    if (requiresPrivileged(ext)
-        && !(policy.isAllowPrivileged() || policy.isExplicitlyAllowed(ext.getId()))) {
-      log.warn(
-          "Blocking privileged extension {}. Allow via allowExtensions or allowPrivileged.",
-          ext.getId());
-      return fallbackInterface(
-          ext,
-          serviceClassName,
-          "Blocked privileged extension. Required=" + ext.getRequiredPermissions());
+    // 2) Enforce policy (deny list / privileged requirements, declared or found in the code)
+    String blocked = linkBlockReason(loader, ext);
+    if (blocked != null) {
+      return fallbackInterface(ext, serviceClassName, blocked);
     }
 
     // 3) Load extension if needed
     if (!ext.isLoaded()) {
       if (!loader.load(ext)) {
         log.error("Failed to load extension {} for service {}", ext.getId(), serviceClassName);
-        io.btrace.extension.ExtensionRegistry.registerFailedExtension(
-            ext.getId(), "Failed to load extension");
+        ExtensionRegistry.registerFailedExtension(ext.getId(), "Failed to load extension");
         return null;
       }
     }
@@ -129,7 +118,63 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
     return serviceInterface;
   }
 
-  private boolean requiresPrivileged(ExtensionDescriptorDTO ext) {
+  /**
+   * Decides whether the permission policy lets an extension's implementation be linked.
+   *
+   * <p>The manifest declaration is the packager's word, so before an extension links on it the
+   * implementation bytecode is read (once per extension, see {@link
+   * ExtensionLoader#implementationPermissions}) and the extension is held to what its code needs:
+   * one that uses a privileged permission it does not declare, or whose code cannot be read, is
+   * privileged whatever its manifest says. A refusal is recorded in {@link ExtensionRegistry}, and
+   * so is a warning for a mismatched extension the policy allows anyway; both reach the client.
+   *
+   * @return why the implementation must not be linked, or {@code null} if it may be
+   */
+  public static String linkBlockReason(ExtensionLoader loader, ExtensionDescriptorDTO ext) {
+    String id = ext.getId();
+    PermissionPolicy policy = PermissionPolicy.get();
+    if (policy.isExplicitlyDenied(id)) {
+      return blocked(id, "Blocked by policy (denyExtensions)");
+    }
+    boolean allowed = policy.isAllowPrivileged() || policy.isExplicitlyAllowed(id);
+    if (requiresPrivileged(ext) && !allowed) {
+      // Blocked on its own declaration; what the code needs cannot change that, so the
+      // implementation is not read.
+      return blocked(id, "Blocked privileged extension. Required=" + ext.getRequiredPermissions());
+    }
+    String mismatch = loader.implementationPermissions(ext).mismatch();
+    if (mismatch == null) {
+      return null;
+    }
+    if (!allowed) {
+      return blocked(
+          id,
+          "Blocked privileged extension. Required="
+              + ext.getRequiredPermissions()
+              + ". "
+              + mismatch);
+    }
+    String warning = mismatch + "; linked because the permission policy allows it";
+    if (!warning.equals(ExtensionRegistry.getExtensionWarnings().get(id))) {
+      log.warn("Extension {}: {}. Declared={}", id, warning, ext.getRequiredPermissions());
+      ExtensionRegistry.registerExtensionWarning(id, warning);
+    }
+    return null;
+  }
+
+  private static String blocked(String extensionId, String reason) {
+    // Called for every call site that links the extension; report a given refusal once.
+    if (!reason.equals(ExtensionRegistry.getFailedExtensions().get(extensionId))) {
+      log.warn(
+          "Not linking extension {}: {}. Allow via allowExtensions or allowPrivileged.",
+          extensionId,
+          reason);
+      ExtensionRegistry.registerFailedExtension(extensionId, reason);
+    }
+    return reason;
+  }
+
+  private static boolean requiresPrivileged(ExtensionDescriptorDTO ext) {
     PermissionSet required = ext.getRequiredPermissions();
     if (required == null) return false;
     for (Permission p : required) {
@@ -143,12 +188,12 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
     try {
       loader.ensureApiOnBootstrap(ext);
       Class<?> intf = Class.forName(serviceClassName, false, null);
-      io.btrace.extension.ExtensionRegistry.registerFailedExtension(ext.getId(), reason);
+      ExtensionRegistry.registerFailedExtension(ext.getId(), reason);
       return intf;
     } catch (ClassNotFoundException cnfe) {
       // Even if API interface is not on bootstrap in this environment, keep the original reason
       // to accurately reflect why the implementation was not linked.
-      io.btrace.extension.ExtensionRegistry.registerFailedExtension(ext.getId(), reason);
+      ExtensionRegistry.registerFailedExtension(ext.getId(), reason);
       return null;
     }
   }
