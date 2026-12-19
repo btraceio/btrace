@@ -105,6 +105,19 @@ sdkman_license=$(unzip -p "$SDKMAN_ARCHIVE" LICENSE 2>/dev/null) \
   || fail "SDKMAN archive does not contain LICENSE at its root"
 [[ "$sdkman_license" == *"Apache License"* ]] || fail "SDKMAN archive LICENSE is not the Apache License"
 
+# btrace-jvmstat and btrace-jmx carry code Sun Microsystems developed for BTrace and stay under
+# GPLv2 with the Classpath Exception; each must ship that license and the attribution with it.
+for gpl_ext in btrace-jvmstat btrace-jmx; do
+  ext_zip=$(find "$DIST/extensions" -maxdepth 1 -name "${gpl_ext}-*-extension.zip" -print -quit 2>/dev/null)
+  [[ -n "$ext_zip" ]] || fail "distribution does not contain the $gpl_ext extension"
+  ext_license=$(unzip -p "$ext_zip" LICENSE 2>/dev/null) || fail "$gpl_ext does not contain LICENSE"
+  [[ "$ext_license" == *"GNU General Public License"* && "$ext_license" == *'"CLASSPATH" EXCEPTION TO THE GPL'* ]] \
+    || fail "$gpl_ext LICENSE is not GPLv2 with the Classpath Exception"
+  ext_notice=$(unzip -p "$ext_zip" NOTICE 2>/dev/null) || fail "$gpl_ext does not contain NOTICE"
+  [[ "$ext_notice" == *"Sun Microsystems"* && "$ext_notice" == *"Sundararajan"* ]] \
+    || fail "$gpl_ext NOTICE does not attribute Sun Microsystems and A. Sundararajan"
+done
+
 grep -F "<name>The Apache License, Version 2.0</name>" "$MAVEN_POM" >/dev/null \
   || fail "Maven POM is missing the Apache 2.0 license name"
 grep -F "<url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>" "$MAVEN_POM" >/dev/null \
@@ -114,7 +127,8 @@ if [[ -n "$CONTAINER_IMAGE" ]]; then
   command -v docker >/dev/null 2>&1 || fail "docker is required for --container-image"
   image_license=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.licenses" }}' "$CONTAINER_IMAGE") \
     || fail "could not inspect the container OCI license"
-  [[ "$image_license" == "Apache-2.0" ]] || fail "container OCI license is $image_license"
+  [[ "$image_license" == "Apache-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0" ]] \
+    || fail "container OCI license is $image_license"
   image_version=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$CONTAINER_IMAGE") \
     || fail "could not inspect the container OCI version"
   [[ "$image_version" == "$VERSION" ]] || fail "container OCI version is $image_version"

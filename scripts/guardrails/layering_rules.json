@@ -62,6 +62,14 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-jmx"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-jvmstat"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-statsd"
     ],
     [
@@ -125,14 +133,6 @@
       "btrace-core"
     ],
     [
-      "btrace-dist",
-      "btrace-dtrace"
-    ],
-    [
-      "btrace-dtrace",
-      "btrace-core"
-    ],
-    [
       "btrace-extensions:btrace-contracts",
       "btrace-core"
     ],
@@ -142,6 +142,14 @@
     ],
     [
       "btrace-extensions:btrace-gpu-bridge",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-jmx",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-jvmstat",
       "btrace-core"
     ],
     [
@@ -224,7 +232,6 @@
         "io.btrace.core",
         "io.btrace.extension",
         "io.btrace.runtime",
-        "io.btrace.dtrace",
         "io.btrace.agent",
         "io.btrace.instr",
         "io.btrace.compiler",
@@ -235,7 +242,6 @@
       "module": "btrace-core",
       "forbidden": [
         "io.btrace.boot",
-        "io.btrace.dtrace",
         "io.btrace.agent",
         "io.btrace.instr",
         "io.btrace.compiler",
@@ -276,7 +282,6 @@
         "io.btrace.extension",
         "io.btrace.runtime",
         "io.btrace.boot",
-        "io.btrace.dtrace",
         "io.btrace.agent",
         "io.btrace.instr",
         "io.btrace.compiler",
@@ -345,11 +350,6 @@
         "io.btrace.compiler",
         "io.btrace.client"
       ],
-      "exceptions": {
-        "btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeImplBase.java": [
-          "io.btrace.agent.PerfReaderImpl"
-        ]
-      },
       "source_sets": [
         "main"
       ]

@@ -25,8 +25,6 @@ import io.btrace.core.Args;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.JavaVersionCheck;
 import io.btrace.core.SharedSettings;
-import io.btrace.core.annotations.DTrace;
-import io.btrace.core.annotations.DTraceRef;
 import io.btrace.core.comm.BinaryWireProtocol;
 import io.btrace.core.comm.Command;
 import io.btrace.core.comm.CommandListener;
@@ -40,7 +38,6 @@ import io.btrace.core.comm.InstrumentCommand;
 import io.btrace.core.comm.JavaSerializationProtocol;
 import io.btrace.core.comm.ListFailedExtensionsCommand;
 import io.btrace.core.comm.ListProbesCommand;
-import io.btrace.core.comm.MessageCommand;
 import io.btrace.core.comm.ProtocolConfig;
 import io.btrace.core.comm.ProtocolNegotiator;
 import io.btrace.core.comm.ProtocolVersion;
@@ -56,8 +53,6 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.Socket;
@@ -78,11 +73,6 @@ import java.util.function.BooleanSupplier;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,39 +86,8 @@ import org.slf4j.LoggerFactory;
 public class Client {
   private static final Logger log = LoggerFactory.getLogger(Client.class);
 
-  private static final String DTRACE_DESC;
-  private static final String DTRACE_REF_DESC;
-  private static boolean dtraceEnabled;
   private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> MASKED_JAR_CACHE =
       new java.util.concurrent.ConcurrentHashMap<>();
-  private static Method submitFile;
-  private static Method submitString;
-
-  static {
-    try {
-      /*
-       * Check for DTrace Consumer class -- if we don't have that
-       * either /usr/lib/share/java/dtrace.jar is not in CLASSPATH
-       * or we are not running on Solaris 11+.
-       */
-      Class<?> dtraceConsumerClass = Class.forName("org.opensolaris.os.dtrace.Consumer");
-      /*
-       * Check for BTrace's DTrace support class -- if that is available
-       * may be the user didn't build BTrace on Solaris 11. S/he built
-       * it on Solaris 10 or below or some other OS.
-       */
-      Class<?> dtraceClass = Class.forName("com.sun.btrace.dtrace.DTrace");
-      dtraceEnabled = true;
-      submitFile =
-          dtraceClass.getMethod("submit", File.class, String[].class, CommandListener.class);
-      submitString =
-          dtraceClass.getMethod("submit", String.class, String[].class, CommandListener.class);
-    } catch (Exception exp) {
-      dtraceEnabled = false;
-    }
-    DTRACE_DESC = Type.getDescriptor(DTrace.class);
-    DTRACE_REF_DESC = Type.getDescriptor(DTraceRef.class);
-  }
 
   // port on which BTrace agent listens
   private volatile int port;
@@ -1295,7 +1254,6 @@ public class Client {
     if (sock != null) {
       throw new IllegalStateException();
     }
-    submitDTrace(fileName, code, args, listener);
     try {
       if (log.isDebugEnabled()) {
         log.debug("opening socket to {}", port);
@@ -1735,104 +1693,5 @@ public class Client {
         throw new IOException("Protocol closed during command processing", e);
       }
     }
-  }
-
-  private void warn(CommandListener listener, String msg) {
-    try {
-      msg = "WARNING: " + msg + "\n";
-      listener.onCommand(new MessageCommand(msg));
-    } catch (IOException exp) {
-      if (log.isDebugEnabled()) {
-        log.debug("Failed to send warning messge", exp);
-      }
-    }
-  }
-
-  private void submitDTrace(String fileName, byte[] code, String[] args, CommandListener listener) {
-    if (fileName == null || code == null) {
-      return;
-    }
-
-    Object dtraceSrc = getDTraceSource(fileName, code);
-    try {
-      if (dtraceSrc instanceof String) {
-        if (dtraceEnabled) {
-          submitString.invoke(null, dtraceSrc, args, listener);
-        } else {
-          warn(listener, "@DTrace is supported only on Solaris 11+");
-        }
-      } else if (dtraceSrc instanceof File) {
-        if (dtraceEnabled) {
-          submitFile.invoke(null, dtraceSrc, args, listener);
-        } else {
-          warn(listener, "@DTraceRef is supported only on Solaris 11+");
-        }
-      }
-    } catch (IllegalAccessException | IllegalArgumentException iace) {
-      iace.printStackTrace();
-    } catch (InvocationTargetException ite) {
-      throw new RuntimeException(ite.getTargetException());
-    }
-  }
-
-  private Object getDTraceSource(String fileName, byte[] code) {
-    if (isPersistedProbe(code)) {
-      return null;
-    }
-
-    ClassReader reader = new ClassReader(code);
-    Object[] result = new Object[1];
-    reader.accept(
-        new ClassVisitor(Opcodes.ASM9) {
-
-          @Override
-          public AnnotationVisitor visitAnnotation(String desc, boolean vis) {
-            if (desc.equals(DTRACE_DESC)) {
-              return new AnnotationVisitor(Opcodes.ASM9) {
-
-                @Override
-                public void visit(String name, Object value) {
-                  if (name.equals("value")) {
-                    result[0] = value;
-                  }
-                }
-              };
-            } else if (desc.equals(DTRACE_REF_DESC)) {
-              return new AnnotationVisitor(Opcodes.ASM9) {
-
-                @Override
-                public void visit(String name, Object value) {
-                  if (name.equals("value")) {
-                    String tmp = value.toString();
-                    File file = new File(tmp);
-                    if (file.isAbsolute()) {
-                      result[0] = file;
-                    } else {
-                      int index = fileName.lastIndexOf(File.separatorChar);
-                      String dir;
-                      if (index == -1) {
-                        dir = ".";
-                      } else {
-                        dir = fileName.substring(0, index);
-                      }
-                      result[0] = new File(dir, tmp);
-                    }
-                  }
-                }
-              };
-            } else {
-              return super.visitAnnotation(desc, vis);
-            }
-          }
-        },
-        ClassReader.SKIP_CODE);
-    return result[0];
-  }
-
-  private static boolean isPersistedProbe(byte[] code) {
-    return code[0] == (byte) (0xBA & 0xff)
-        && code[1] == (byte) (0xCE & 0xff)
-        && code[2] == (byte) (0XCA & 0xff)
-        && code[3] == (byte) (0XCA & 0xff);
   }
 }

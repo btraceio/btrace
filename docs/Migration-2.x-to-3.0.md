@@ -95,6 +95,42 @@ arguments or the [permission policy file](PermissionPolicy.md); the `btrace` cli
 effect on whether an extension links. (If you tried a 3.0 pre-release build: the probe-level `@RequestPermission(s)` /
 `@RequiresPermission(s)` annotations it had were removed before 3.0.0 and never existed in 2.x.)
 
+## Perf Counters, @Property and DTrace
+
+Since 3.1 jvmstat perf counters and the `@Property` MBean are provided by two extensions that ship
+with BTrace, and DTrace support is gone:
+
+| Feature | Now | Notes |
+|---|---|---|
+| `@Export` fields, `Counters.perfInt/perfLong/perfString` | `btrace-jvmstat` extension (`io.btrace.jvmstat.PerfCounters`) | Needs privileged consent: `allowPrivileged=true` or the [permission policy](PermissionPolicy.md) |
+| `@Property` fields | `btrace-jmx` extension | Needs privileged consent as well |
+| `@DTrace`, `@DTraceRef`, `D.probe` / `dtraceProbe` | removed | |
+
+Both extensions carry code originally written at Sun Microsystems and are licensed under GPLv2 with
+the Classpath Exception, with that license and the attribution in each extension. The Classpath
+Exception lets scripts and the rest of BTrace, which stays Apache 2.0, link to them under their own
+terms.
+
+`@Export` and `@Property` keep their `io.btrace.core.annotations` names, so scripts that use them
+compile unchanged. A script that read counters through `BTraceUtils.Counters` gets the service
+instead:
+
+```java
+@Injected
+private static PerfCounters perf;   // io.btrace.jvmstat.PerfCounters
+...
+println(perf.perfLong("sun.rt.createVmBeginTime"));
+```
+
+Probes compiled earlier, including 2.x persisted probes, need no recompilation: when the agent
+loads them it rewrites their perf counter calls into calls to the `btrace-jvmstat` service and
+registers their `@Property` fields with `btrace-jmx`. A probe that needs one of these extensions is
+refused at deploy time, with a message naming it, when the extension is missing or not allowed.
+DTrace calls in compiled probes become no-ops that return 0, and `@DTrace`/`@DTraceRef` D-scripts
+are ignored; the agent logs a warning for both.
+
+`@OnLowMemory` and the built-in MXBean helpers (`Sys.Memory`, `Sys.VM`, ...) stay in the core.
+
 ## Aggregations API: Removed
 
 The 2.x `Aggregations` API (`Aggregations.newAggregation(AggregationFunction.…)`,
@@ -106,7 +142,7 @@ extension (HdrHistogram histograms and `StatsMetric`, see
 
 ## License
 
-BTrace 3.0 is licensed under the **Apache License, Version 2.0** (previously GPLv2 with the Classpath Exception).
+BTrace 3.0 is licensed under the **Apache License, Version 2.0** (previously GPLv2 with the Classpath Exception). Since 3.1 the `btrace-jvmstat` and `btrace-jmx` extensions, which carry code originally written at Sun Microsystems, are licensed under GPLv2 with the Classpath Exception (see [above](#perf-counters-property-and-dtrace)).
 
 ## Java Support Policy
 

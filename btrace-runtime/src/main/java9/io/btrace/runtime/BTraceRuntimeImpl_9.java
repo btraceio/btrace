@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import jdk.internal.perf.Perf;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.comm.CommandListener;
@@ -73,14 +72,6 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
       return major == 9 || major == 10;
     }
   }
-  // perf counter variability - we always variable variability
-  private static final int V_Variable = 3;
-  // perf counter units
-  private static final int V_None = 1;
-  private static final int V_String = 5;
-  private static final int PERF_STRING_LIMIT = 256;
-
-  private static Perf perf;
 
   private final Method findBootstrapOrNullMtd;
 
@@ -113,9 +104,7 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
       instr.redefineModule(
           String.class.getModule(),
           Collections.emptySet(),
-          Map.of(
-              "jdk.internal.reflect", myModules,
-              "jdk.internal.perf", myModules),
+          Map.of("jdk.internal.reflect", myModules),
           Collections.singletonMap("java.lang", myModules),
           Collections.emptySet(),
           Collections.emptyMap());
@@ -181,47 +170,6 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
   }
 
   @Override
-  public void newPerfCounter(Object value, String name, String desc) {
-    Perf perf = getPerf();
-    char tc = desc.charAt(0);
-    switch (tc) {
-      case 'C':
-      case 'Z':
-      case 'B':
-      case 'S':
-      case 'I':
-      case 'J':
-      case 'F':
-      case 'D':
-        {
-          long initValue = (value != null) ? ((Number) value).longValue() : 0L;
-          ByteBuffer b = perf.createLong(name, V_Variable, V_None, initValue);
-          b.order(ByteOrder.nativeOrder());
-          counters.put(name, b);
-        }
-        break;
-
-      case '[':
-        break;
-      case 'L':
-        {
-          if (desc.equals("Ljava/lang/String;")) {
-            byte[] buf;
-            if (value != null) {
-              buf = getStringBytes((String) value);
-            } else {
-              buf = new byte[PERF_STRING_LIMIT];
-              buf[0] = '\0';
-            }
-            ByteBuffer b = perf.createByteArray(name, V_Variable, V_String, buf, buf.length);
-            counters.put(name, b);
-          }
-        }
-        break;
-    }
-  }
-
-  @Override
   public ClassLoader getCallerClassLoader(int stackDec) {
     AtomicInteger cont = new AtomicInteger(stackDec);
     AtomicReference<ClassLoader> cl = new AtomicReference<>(null);
@@ -274,12 +222,4 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
     return false;
   }
 
-  private static Perf getPerf() {
-    synchronized (BTraceRuntimeImpl_9.class) {
-      if (perf == null) {
-        perf = AccessController.doPrivileged(new Perf.GetPerfAction());
-      }
-    }
-    return perf;
-  }
 }

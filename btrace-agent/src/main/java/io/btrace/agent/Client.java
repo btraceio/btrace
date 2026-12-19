@@ -650,6 +650,7 @@ abstract class Client implements CommandListener {
       Function<InjectedServiceUse, String> problem,
       Function<String, String> extensionFailure) {
     StringBuilder sb = null;
+    boolean fieldFailed = false;
     for (InjectedServiceUse use : uses) {
       String reason = problem.apply(use);
       if (reason == null) {
@@ -662,15 +663,29 @@ abstract class Client implements CommandListener {
       if (sb == null) {
         sb = new StringBuilder("Probe ").append(probeName).append(" was not deployed:");
       }
-      sb.append("\n  required @Injected service ")
-          .append(use.serviceClassName)
-          .append(" (field '")
-          .append(use.fieldName)
-          .append("') is unavailable: ")
-          .append(reason);
+      if (use.directCall) {
+        // a feature that moved out of the BTrace core into an extension (perf counters, @Property)
+        sb.append("\n  required extension service ")
+            .append(use.serviceClassName)
+            .append(" (called as '")
+            .append(use.fieldName)
+            .append("') is unavailable: ")
+            .append(reason);
+      } else {
+        fieldFailed = true;
+        sb.append("\n  required @Injected service ")
+            .append(use.serviceClassName)
+            .append(" (field '")
+            .append(use.fieldName)
+            .append("') is unavailable: ")
+            .append(reason);
+      }
     }
     if (sb == null) {
       return null;
+    }
+    if (!fieldFailed) {
+      return sb.append("\nAllow the extension in the permission policy.").toString();
     }
     return sb.append(
             "\nAllow the extension in the permission policy, or declare the field"

@@ -18,6 +18,14 @@ repositories {
     mavenCentral()
 }
 
+// Projects licensed under GPLv2 with the Classpath Exception rather than the Apache License: they
+// carry code Sun Microsystems originally developed for BTrace, keep its license headers and ship
+// their own LICENSE and NOTICE. Read by gradle/spotless.gradle.
+ext.gplClasspathExceptionProjects = [
+    ':btrace-extensions:btrace-jmx',
+    ':btrace-extensions:btrace-jvmstat'
+]
+
 subprojects {
     apply from: rootProject.file('common.gradle')
 }
@@ -28,6 +36,8 @@ subprojects {
 ext.releaseExtensionProjects = [
     ':btrace-extensions:btrace-contracts',
     ':btrace-extensions:btrace-gpu-bridge',
+    ':btrace-extensions:btrace-jmx',
+    ':btrace-extensions:btrace-jvmstat',
     ':btrace-extensions:btrace-llm-trace',
     ':btrace-extensions:btrace-metrics',
     ':btrace-extensions:btrace-otel',

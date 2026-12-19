@@ -27,27 +27,46 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * An {@code @Injected} field read by a probe, as linked by the {@code
- * ExtensionIndy.bootstrapFieldGet} invokedynamic call sites in the probe's processed bytecode.
+ * An extension service a probe uses, as linked by the invokedynamic call sites in the probe's
+ * processed bytecode: an {@code @Injected} field read through {@code
+ * ExtensionIndy.bootstrapFieldGet}, or a direct service call through {@code
+ * ExtensionIndy.bootstrapServiceCall}, which BTrace emits for features that moved into extensions
+ * (perf counters, the {@code @Property} MBean). A direct call is always required.
  */
 final class InjectedServiceUse {
   private static final String INDY_OWNER = "io/btrace/runtime/ExtensionIndy";
   private static final String INDY_NAME = "bootstrapFieldGet";
+  private static final String SERVICE_CALL_NAME = "bootstrapServiceCall";
 
   final String fieldName;
   final String serviceClassName;
   final int optionalFlag;
   final String injectMode;
+  // a direct service call rather than an @Injected field; fieldName is then the called method
+  final boolean directCall;
 
   InjectedServiceUse(
       String fieldName, String serviceClassName, int optionalFlag, String injectMode) {
+    this(fieldName, serviceClassName, optionalFlag, injectMode, false);
+  }
+
+  InjectedServiceUse(
+      String fieldName,
+      String serviceClassName,
+      int optionalFlag,
+      String injectMode,
+      boolean directCall) {
     this.fieldName = fieldName;
     this.serviceClassName = serviceClassName;
     this.optionalFlag = optionalFlag;
     this.injectMode = injectMode;
+    this.directCall = directCall;
   }
 
-  /** Lists the injected services the probe class reads, one entry per field. */
+  /**
+   * Lists the services the probe class uses: one entry per injected field, and one per service it
+   * calls directly.
+   */
   static List<InjectedServiceUse> scan(byte[] classBytes) {
     Map<String, InjectedServiceUse> uses = new LinkedHashMap<>();
     if (classBytes == null) {
@@ -73,6 +92,12 @@ final class InjectedServiceUse {
                               String.valueOf(bsmArgs[0]),
                               bsmArgs[3] instanceof Integer ? (Integer) bsmArgs[3] : 0,
                               String.valueOf(bsmArgs[4])));
+                    } else if (INDY_OWNER.equals(bsm.getOwner())
+                        && SERVICE_CALL_NAME.equals(bsm.getName())
+                        && bsmArgs.length >= 1) {
+                      String service = String.valueOf(bsmArgs[0]);
+                      uses.putIfAbsent(
+                          "call:" + service, new InjectedServiceUse(name, service, 0, "", true));
                     }
                   }
                 };

@@ -17,6 +17,7 @@
 package io.btrace.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -95,6 +96,59 @@ class RequiredInjectedServiceTest {
                 + " is unavailable: btrace-metrics: Blocked by policy (denyExtensions)"),
         error);
     assertTrue(error.contains("@Injected(optional = true)"), error);
+  }
+
+  /** A probe calling a service directly, as BTrace emits for perf counters and @Property. */
+  private static byte[] directCallProbeClass() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "TestProbe", null, "java/lang/Object", null);
+    Handle bsm =
+        new Handle(
+            Opcodes.H_INVOKESTATIC,
+            "io/btrace/runtime/ExtensionIndy",
+            "bootstrapServiceCall",
+            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;"
+                + "Ljava/lang/invoke/MethodType;Ljava/lang/String;Ljava/lang/Integer;)"
+                + "Ljava/lang/invoke/CallSite;",
+            false);
+    for (int i = 0; i < 2; i++) {
+      MethodVisitor mv =
+          cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "h" + i, "()V", null, null);
+      mv.visitCode();
+      mv.visitLdcInsn("sun.rt.javaCommand");
+      mv.visitInvokeDynamicInsn(
+          "perfLong",
+          "(Ljava/lang/String;)J",
+          bsm,
+          "io.btrace.jvmstat.PerfCounters",
+          Integer.valueOf(0));
+      mv.visitInsn(Opcodes.POP2);
+      mv.visitInsn(Opcodes.RETURN);
+      mv.visitMaxs(0, 0);
+      mv.visitEnd();
+    }
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  @Test
+  void unavailableDirectlyCalledServiceRefusesTheProbe() {
+    List<InjectedServiceUse> uses = InjectedServiceUse.scan(directCallProbeClass());
+    assertEquals(1, uses.size());
+    assertTrue(uses.get(0).directCall);
+    assertEquals(0, uses.get(0).optionalFlag);
+    String error =
+        Client.requiredServiceError(
+            "TestProbe",
+            uses,
+            use -> "No implementation available",
+            svc -> "btrace-jvmstat: Blocked privileged extension");
+    assertTrue(
+        error.contains(
+            "required extension service io.btrace.jvmstat.PerfCounters (called as 'perfLong')"
+                + " is unavailable: btrace-jvmstat: Blocked privileged extension"),
+        error);
+    assertFalse(error.contains("@Injected(optional = true)"), error);
   }
 
   @Test

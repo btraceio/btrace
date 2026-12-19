@@ -1,0 +1,37 @@
+plugins {
+    id 'io.btrace.extension'
+    alias(libs.plugins.shadow)
+}
+
+// GPLv2 with the Classpath Exception, not Apache: this extension carries code that Sun
+// Microsystems originally developed for BTrace. LICENSE and NOTICE in this directory are packaged
+// with it; see gradle/spotless.gradle for why its headers are not normalized.
+compileJava {
+    sourceCompatibility = 8
+    targetCompatibility = 8
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }
+}
+
+btraceExtension {
+    id = 'btrace-jmx'
+    name = 'BTrace JMX'
+    description = 'JMX MBean exposing @Property fields of a probe'
+    license = 'GPL-2.0-only WITH Classpath-exception-2.0'
+    services = ['io.btrace.jmx.PropertyMBeans']
+    // the annotation scripts put on fields exposed as MBean attributes; keeps its io.btrace.core.annotations name so
+    // that existing scripts and compiled probes still resolve it
+    additionalExports = ['io.btrace.core.annotations.Property']
+}
+
+dependencies {
+    apiCompileOnly project(':btrace-core')
+    implImplementation project(':btrace-core')
+    implementation libs.slf4j
+    testImplementation libs.junit.jupiter
+}
+
+test {
+    useJUnitPlatform()
+}

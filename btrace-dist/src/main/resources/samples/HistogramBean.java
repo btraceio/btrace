@@ -34,6 +34,16 @@ import static io.btrace.core.BTraceUtils.*;
  * as a JMX bean. After connecting BTrace to the target
  * application, connect VisualVM or jconsole or any other
  * JMX client to the same application.
+ *
+ * Needs the btrace-jmx extension, which ships with BTrace
+ * and must be allowed in the target JVM's permission policy
+ * because it reads the probe's fields reflectively:
+ *
+ *   btracex policy set --allowExtensions btrace-jmx
+ *
+ * The MBean is in the "btrace" domain, named after the
+ * loaded probe class, and is unregistered when the probe
+ * exits.
  */
 @BTrace
 public class HistogramBean {

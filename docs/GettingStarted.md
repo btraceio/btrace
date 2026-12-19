@@ -619,7 +619,9 @@ public class MethodDuration {
 
 > **Tip:** `println`, `str`, and other common methods are part of BTrace's built-in flat DSL and are
 > auto-imported by the compiler — no explicit import needed. For advanced operations (reflection,
-> JMX counters, profiling), add `import static io.btrace.core.BTraceUtils.*;` explicitly.
+> profiling), add `import static io.btrace.core.BTraceUtils.*;` explicitly. jvmstat perf counters
+> and JMX MBeans come from the `btrace-jvmstat` and `btrace-jmx` extensions; see
+> [FAQ: Monitoring Integration](FAQ.md#can-i-integrate-btrace-with-monitoring-systems).
 
 ## Advanced: JFR Integration
 

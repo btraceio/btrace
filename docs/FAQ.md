@@ -471,15 +471,33 @@ event contains and how `-Dbtrace.telemetry` interacts with the agent argument.
 ## Advanced Topics
 
 ### Can I integrate BTrace with monitoring systems?
-Yes, use `@Export` to expose metrics via JMX:
+Yes, in two ways that come with BTrace as extensions:
+
+- `@Export` publishes a field as a jvmstat perf counter named `btrace.<probe class>.<field>`
+  (the `btrace-jvmstat` extension).
+- `@Property` exposes a field as an attribute of a JMX MBean in the `btrace` domain, named after
+  the loaded probe class (the `btrace-jmx` extension).
+
+Both extensions are privileged: they read JDK-internal perf data or the probe's fields
+reflectively, so the target JVM's permission policy must allow them before such a probe deploys.
+Allow just these two:
+
+```bash
+btracex policy set --allowExtensions btrace-jvmstat,btrace-jmx
+```
+
+`policy set --allowExtensions` replaces the allow list, so name every extension you want allowed.
+For a JVM started with the agent, `allowExtensions=btrace-jvmstat,btrace-jmx` among the
+`-javaagent` arguments does the same. Without the grant the probe is refused with a message naming
+the blocked extension. See [Permission Policy](PermissionPolicy.md).
 
 ```java
 @BTrace
 public class MetricsExporter {
-    @Export
+    @Export   // jvmstat counter btrace.MetricsExporter.requestCount
     private static long requestCount;
 
-    @Export
+    @Property // attribute of the probe's MBean, btrace:name=...MetricsExporter...
     private static long errorCount;
 
     @OnMethod(clazz = "com.example.Service", method = "handleRequest")
@@ -495,7 +513,20 @@ public class MetricsExporter {
 }
 ```
 
-Then access via JMX or integrate with monitoring tools.
+Read the counters from outside the process with `jcmd <pid> PerfCounter.print | grep btrace.`
+(or any jvmstat client, such as `jstat` or VisualVM), and the MBean with jconsole, VisualVM or any
+JMX client. Inside a probe, read any perf counter, the JVM's own included, through the
+`io.btrace.jvmstat.PerfCounters` service:
+
+```java
+@Injected
+private static PerfCounters perf;
+...
+println(perf.perfLong("sun.rt.createVmBeginTime"));
+```
+
+Both extensions are licensed under GPLv2 with the Classpath Exception rather than the Apache
+License; see [License](#license).
 
 ### How does BTrace integrate with JFR?
 
@@ -798,7 +829,7 @@ Then use [statsd_exporter](https://github.com/prometheus/statsd_exporter) to exp
 ```java
 @BTrace
 public class JmxExporter {
-    @Export
+    @Property // MBean attribute; needs btrace-jmx allowed in the permission policy
     private static long requestCount;
 
     @OnMethod(...)
@@ -877,4 +908,7 @@ See the [Contributing Guide](../CONTRIBUTING.md) for details.
 - **VisualVM BTrace Plugin**: [visualvm.github.io](https://visualvm.github.io)
 
 ## License
-BTrace is licensed under the Apache License 2.0. See [LICENSE](../LICENSE) for details.
+BTrace is licensed under the Apache License 2.0. See [LICENSE](../LICENSE) for details. The
+`btrace-jvmstat` and `btrace-jmx` extensions are the exception: they carry code originally written
+at Sun Microsystems and are licensed under GPLv2 with the Classpath Exception; each ships its own
+LICENSE and NOTICE.

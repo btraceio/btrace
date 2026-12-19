@@ -16,6 +16,7 @@
  */
 package io.btrace.runtime;
 
+import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeAccess;
 import io.btrace.core.SharedSettings;
 import io.btrace.core.annotations.InjectionMode;
@@ -117,6 +118,64 @@ public final class ExtensionIndy {
     } catch (java.lang.invoke.WrongMethodTypeException ignored) {
     }
     return new ConstantCallSite(mh);
+  }
+
+  /**
+   * Bootstrap method for a direct call to a method of an extension service. The agent emits these
+   * call sites when it rewrites a feature that used to live in the BTrace core and now lives in an
+   * extension (perf counters, the {@code @Property} MBean), so that the probe calls the extension
+   * without declaring an {@code @Injected} field.
+   *
+   * <p>The call site's arguments are the service method's arguments, optionally preceded by {@code
+   * dropLeading} arguments that are discarded: a rewritten instance call on the old runtime object
+   * keeps that object on the stack, and dropping it leaves the stack shape of the original call
+   * intact. The service instance is shared with {@code @Injected} fields of the same probe.
+   *
+   * @param caller caller's lookup context
+   * @param methodName the service method to call
+   * @param type the call site type: {@code dropLeading} discarded parameters, then the service
+   *     method's parameters, and its return type
+   * @param serviceClassName fully qualified name of the service interface
+   * @param dropLeading how many leading call site arguments to discard
+   * @return CallSite bound to the service method of this probe's service instance
+   */
+  public static CallSite bootstrapServiceCall(
+      MethodHandles.Lookup caller,
+      String methodName,
+      MethodType type,
+      String serviceClassName,
+      Integer dropLeading)
+      throws Exception {
+    int drop = dropLeading == null ? 0 : dropLeading;
+    Class<?> serviceClass = requireServiceClass(serviceClassName);
+    Class<?> iface = serviceInterfaceOf(serviceClass, serviceClassName);
+    if (iface == null) {
+      throw new ClassNotFoundException(
+          "Extension service interface not found: " + serviceClassName);
+    }
+    Object instance = serviceInstanceFor(caller.lookupClass(), serviceClass, "", serviceClassName);
+    MethodType target = type.dropParameterTypes(0, drop);
+    MethodHandle mh =
+        MethodHandles.publicLookup().findVirtual(iface, methodName, target).bindTo(instance);
+    if (drop > 0) {
+      mh = MethodHandles.dropArguments(mh, 0, type.parameterList().subList(0, drop));
+    }
+    if (isLinkLogEnabled()) {
+      logger.info("Linked call '{}.{}{}'", serviceClassName, methodName, target);
+    }
+    return new ConstantCallSite(mh.asType(type));
+  }
+
+  /** The service interface named {@code serviceClassName}, as seen by its implementation. */
+  private static Class<?> serviceInterfaceOf(Class<?> serviceClass, String serviceClassName) {
+    if (serviceClass.getName().equals(serviceClassName)) {
+      return serviceClass;
+    }
+    try {
+      return Class.forName(serviceClassName, false, serviceClass.getClassLoader());
+    } catch (ClassNotFoundException | LinkageError e) {
+      return null;
+    }
   }
 
   /**
@@ -262,6 +321,10 @@ public final class ExtensionIndy {
 
   private static Object createServiceInstance(
       Class<?> serviceClass, String factoryMethod, String serviceClassName) throws Exception {
+    ModuleExports.apply(
+        serviceInterfaceOf(serviceClass, serviceClassName),
+        serviceClass,
+        BTraceRuntime.instrumentation);
     MethodHandle mh = findInstantiationHandle(serviceClass, factoryMethod);
     Object instance;
     try {

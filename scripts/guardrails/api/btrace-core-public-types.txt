@@ -19,11 +19,8 @@ io.btrace.core.Profiler
 io.btrace.core.SharedSettings
 io.btrace.core.VerifierException
 io.btrace.core.annotations.BTrace
-io.btrace.core.annotations.DTrace
-io.btrace.core.annotations.DTraceRef
 io.btrace.core.annotations.Duration
 io.btrace.core.annotations.Event
-io.btrace.core.annotations.Export
 io.btrace.core.annotations.Injected
 io.btrace.core.annotations.InjectionMode
 io.btrace.core.annotations.Kind
@@ -39,7 +36,6 @@ io.btrace.core.annotations.OnTimer
 io.btrace.core.annotations.PeriodicEvent
 io.btrace.core.annotations.ProbeClassName
 io.btrace.core.annotations.ProbeMethodName
-io.btrace.core.annotations.Property
 io.btrace.core.annotations.Return
 io.btrace.core.annotations.Sampled
 io.btrace.core.annotations.Self
@@ -122,6 +118,7 @@ io.btrace.core.extensions.ExternalTypeResolutionException
 io.btrace.core.extensions.Permission
 io.btrace.core.extensions.PermissionSet
 io.btrace.core.extensions.ProbeConfiguration
+io.btrace.core.extensions.RequiresExports
 io.btrace.core.extensions.RuntimeEnvironment
 io.btrace.core.extensions.ServiceDescriptor
 io.btrace.core.handlers.ErrorHandler

@@ -855,6 +855,7 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             // The impl jar is named by the Shadow task; reference its real file name
                             'BTrace-Extension-Impl': implArchiveProvider.get().asFile.name,
                             'BTrace-Extension-Permissions': permsStr,
+                            'BTrace-Extension-License': extension.license,
                             // Read exports index (if present) and add a short summary attribute
                             'BTrace-Extension-Exports': {
                                 try {
@@ -1382,6 +1383,31 @@ class BTraceExtensionPlugin implements Plugin<Project> {
             from(exportsResDir)
         }
 
+        // License texts kept in the project directory (LICENSE*, NOTICE*) go into every archive:
+        // META-INF of the API and impl jars, and the root of the extension ZIP. An extension that is
+        // not under the Apache License sets btraceExtension.license and ships its texts this way.
+        def licenseTexts = {
+            project.fileTree(project.projectDir) {
+                include 'LICENSE*', 'NOTICE*'
+            }
+        }
+        buildApiJar.configure {
+            from(licenseTexts()) { into 'META-INF' }
+        }
+        project.pluginManager.withPlugin('com.gradleup.shadow') {
+            project.afterEvaluate {
+                project.tasks.named('shadowJar', Jar).configure {
+                    from(licenseTexts()) { into 'META-INF' }
+                    manifest {
+                        attributes('BTrace-Extension-License': extension.license)
+                    }
+                }
+            }
+        }
+        packageExtension.configure {
+            from(licenseTexts())
+        }
+
         // Aux tasks: API sources and javadoc jars
         def apiSourcesJar = project.tasks.register('apiSourcesJar', Jar) {
             dependsOn(authoredCompileTask)
@@ -1454,6 +1480,8 @@ class BTraceExtensionMetadata {
     /** Version of the public io.btrace:btrace distribution used by external builds. */
     String btraceVersion
     List<String> services = []
+    // SPDX license expression of the extension, recorded in its jar manifests
+    String license = 'Apache-2.0'
     List<String> additionalExports = []
     List<String> excludedExports = []
     List<String> requiresExtensions = []

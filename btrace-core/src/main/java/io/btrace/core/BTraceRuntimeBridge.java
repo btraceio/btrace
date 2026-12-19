@@ -25,22 +25,4 @@ public interface BTraceRuntimeBridge {
   void handleException(Throwable th);
 
   boolean isDisabled();
-
-  void newPerfCounter(Object value, String name, String desc);
-
-  int getPerfInt(String name);
-
-  void putPerfInt(int value, String name);
-
-  float getPerfFloat(String name);
-
-  void putPerfFloat(float value, String name);
-
-  long getPerfLong(String name);
-
-  void putPerfLong(long value, String name);
-
-  String getPerfString(String name);
-
-  void putPerfString(String value, String name);
 }

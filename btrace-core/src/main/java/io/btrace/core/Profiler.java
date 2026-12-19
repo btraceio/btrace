@@ -16,7 +16,6 @@
  */
 package io.btrace.core;
 
-import io.btrace.core.annotations.Property;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,7 +25,7 @@ import java.util.Objects;
  * Profiler is a highly specialized aggregation-like data collector optimized for high-speed
  * collection of the application execution call tree data. <br>
  * <br>
- * <cite>It is exposable as MBean via {@linkplain Property} annotation</cite>
+ * <cite>It is exposable as MBean via {@code @Property} annotation (btrace-jmx extension)</cite>
  *
  * @author Jaroslav Bachorik
  * @since 1.2

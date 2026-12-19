@@ -1,0 +1,17 @@
+BTrace JMX extension (btrace-jmx)
+
+Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
+Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+
+This extension provides exposing @Property fields of a BTrace probe as a JMX MBean.
+It contains code originally developed at Sun Microsystems, Inc. by
+A. Sundararajan as part of BTrace.
+
+It is licensed under the GNU General Public License version 2 with the
+"Classpath" exception, as stated in the header of each source file. The full
+text of the license and of the exception is in the LICENSE file.
+
+The Classpath exception permits linking this extension with independent
+modules, such as the rest of BTrace and the BTrace scripts that use it, under
+the terms of those modules' own licenses. The rest of BTrace is licensed under
+the Apache License, Version 2.0.

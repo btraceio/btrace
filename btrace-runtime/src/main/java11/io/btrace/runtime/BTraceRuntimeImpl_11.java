@@ -42,7 +42,6 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import jdk.internal.perf.Perf;
 
 /**
  * Helper class used by BTrace built-in functions and also acts runtime "manager" for a specific
@@ -72,15 +71,6 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
       return version.version().get(0) >= 11;
     }
   }
-
-  // perf counter variability - we always variable variability
-  private static final int V_Variable = 3;
-  // perf counter units
-  private static final int V_None = 1;
-  private static final int V_String = 5;
-  private static final int PERF_STRING_LIMIT = 256;
-
-  private static Perf perf;
 
   private final Set<JfrEventFactoryImpl> eventFactories =
       new java.util.concurrent.CopyOnWriteArraySet<>();
@@ -157,9 +147,6 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
       }
       if (basePkgs.contains("jdk.internal.reflect")) {
         extraExports.put("jdk.internal.reflect", myModules);
-      }
-      if (basePkgs.contains("jdk.internal.perf")) {
-        extraExports.put("jdk.internal.perf", myModules);
       }
       if (basePkgs.contains("sun.security.action")) {
         extraExports.put("sun.security.action", myModules);
@@ -264,47 +251,6 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
   }
 
   @Override
-  public void newPerfCounter(Object value, String name, String desc) {
-    Perf perf = getPerf();
-    char tc = desc.charAt(0);
-    switch (tc) {
-      case 'C':
-      case 'Z':
-      case 'B':
-      case 'S':
-      case 'I':
-      case 'J':
-      case 'F':
-      case 'D':
-        {
-          long initValue = (value != null) ? ((Number) value).longValue() : 0L;
-          ByteBuffer b = perf.createLong(name, V_Variable, V_None, initValue);
-          b.order(ByteOrder.nativeOrder());
-          counters.put(name, b);
-        }
-        break;
-
-      case '[':
-        break;
-      case 'L':
-        {
-          if (desc.equals("Ljava/lang/String;")) {
-            byte[] buf;
-            if (value != null) {
-              buf = getStringBytes((String) value);
-            } else {
-              buf = new byte[PERF_STRING_LIMIT];
-              buf[0] = '\0';
-            }
-            ByteBuffer b = perf.createByteArray(name, V_Variable, V_String, buf, buf.length);
-            counters.put(name, b);
-          }
-        }
-        break;
-    }
-  }
-
-  @Override
   public ClassLoader getCallerClassLoader(int stackDec) {
     AtomicInteger cont = new AtomicInteger(stackDec);
     AtomicReference<ClassLoader> cl = new AtomicReference<>(null);
@@ -375,26 +321,4 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
     }
   }
 
-  private static Perf getPerf() {
-    synchronized (BTraceRuntimeImpl_11.class) {
-      if (perf == null) {
-        try {
-          // Newer JDKs (25+) have removed Perf.GetPerfAction; prefer reflective access to getPerf()
-          Method m = Perf.class.getDeclaredMethod("getPerf");
-          m.setAccessible(true);
-          perf = (Perf) m.invoke(null);
-        } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
-          // Fallback for older JDKs where GetPerfAction exists
-          try {
-            Class<?> actClz = Class.forName("jdk.internal.perf.Perf$GetPerfAction");
-            Object action = actClz.getDeclaredConstructor().newInstance();
-            perf = AccessController.doPrivileged((java.security.PrivilegedAction<Perf>) action);
-          } catch (Throwable t) {
-            throw new IllegalStateException("Unable to acquire jdk.internal.perf.Perf instance", t);
-          }
-        }
-      }
-    }
-    return perf;
-  }
 }

@@ -52,6 +52,8 @@ include 'btrace-extensions:btrace-rag-quality'
 include 'btrace-extensions:btrace-contracts'
 include 'btrace-extensions:btrace-gpu-bridge'
 include 'btrace-extensions:btrace-otel'
+include 'btrace-extensions:btrace-jvmstat'
+include 'btrace-extensions:btrace-jmx'
 
 dependencyResolutionManagement {
     versionCatalogs {
