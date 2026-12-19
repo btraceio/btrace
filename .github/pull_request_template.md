@@ -47,7 +47,7 @@ Closes #
 
 **Release notes / follow-up work:**
 
-<!-- Merged PRs are listed in the release automatically; no per-PR entry is needed. Call out deprecations, breaking changes, anything the release highlights (`.github/release-notes/`) should mention, follow-up PRs, or release coordination. -->
+<!-- Merged PRs are listed in the release automatically (label a PR `no-release-notes` to leave it out); no per-PR entry is needed. Call out deprecations, breaking changes, anything the release highlights (`.github/release-notes/`) should mention, follow-up PRs, or release coordination. -->
 
 ## Final checklist
 

@@ -1309,15 +1309,6 @@ jobs:
             fi
           done
 
-      - name: Check for no-release-notes label
-        id: check-label
-        run: |
-          # Check if this release should skip auto-generated notes
-          SKIP_NOTES="false"
-          # This would check PRs merged since last release for the label
-          # For now, always generate release notes
-          echo "skip_notes=${SKIP_NOTES}" >> $GITHUB_OUTPUT
-
       - name: Resolve curated release notes
         run: |
           # Curated notes live in the tagged commit; the auto-generated PR list is appended after them.
@@ -1348,6 +1339,7 @@ jobs:
           # Left to GitHub (generate_release_notes), the list started at whichever tag GitHub chose:
           # v2.2.2 for 3.0.0-RC2. release-previous-tag.py names it instead: the previous candidate
           # for RC2 and later, the previous final release otherwise.
+          # .github/release.yml leaves pull requests labelled no-release-notes out of the list.
           if ! PREVIOUS_TAG=$(git tag -l 'v*' | python3 -I release-tools/scripts/release-previous-tag.py "${RELEASE_VERSION}"); then
             echo "::error::No earlier release tag found for ${RELEASE_VERSION}; refusing to let GitHub choose the range"
             exit 1
