@@ -27,7 +27,7 @@ import org.objectweb.asm.MethodVisitor;
 
 /**
  * This class verifies that a BTrace program is safe and well-formed. Also it fills the onMethods
- * and onProbes structures with the data taken from the annotations
+ * structures with the data taken from the annotations
  *
  * @author A. Sundararajan
  * @author J. Bachorik

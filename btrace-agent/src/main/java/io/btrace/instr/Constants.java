@@ -30,7 +30,6 @@ import io.btrace.core.annotations.OnEvent;
 import io.btrace.core.annotations.OnExit;
 import io.btrace.core.annotations.OnLowMemory;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.core.annotations.OnProbe;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.PeriodicEvent;
 import io.btrace.core.annotations.ProbeClassName;
@@ -139,7 +138,9 @@ public abstract class Constants {
 
   public static final String SAMPLER_DESC = Type.getDescriptor(Sampled.Sampler.class);
 
-  public static final String ONPROBE_DESC = Type.getDescriptor(OnProbe.class);
+  // @OnProbe was removed in 3.1.0. The descriptor stays so that probes compiled against an
+  // earlier version are rejected instead of loading with their handlers silently ignored.
+  public static final String ONPROBE_DESC = "Lio/btrace/core/annotations/OnProbe;";
 
   public static final String LOCATION_DESC = Type.getDescriptor(Location.class);
 

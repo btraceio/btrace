@@ -106,7 +106,6 @@ public class Client {
   private final boolean dumpClasses;
   // which directory we dump the .class files?
   private final String dumpDir;
-  private final String probeDescPath;
   private final String statsdDef;
   // Override path for the masked btrace.jar when classpath discovery is not available.
   private final String agentJarOverride;
@@ -120,17 +119,12 @@ public class Client {
   private boolean disconnected = false;
 
   public Client(int port) {
-    this(port, null, ".", false, false, false, false, null, null, null);
-  }
-
-  public Client(int port, String probeDescPath) {
-    this(port, null, probeDescPath, false, false, false, false, null, null, null);
+    this(port, null, false, false, false, false, null, null, null);
   }
 
   public Client(
       int port,
       String outputFile,
-      String probeDescPath,
       boolean debug,
       boolean trackRetransforms,
       boolean trusted,
@@ -138,22 +132,12 @@ public class Client {
       String dumpDir,
       String statsdDef) {
     this(
-        port,
-        outputFile,
-        probeDescPath,
-        debug,
-        trackRetransforms,
-        trusted,
-        dumpClasses,
-        dumpDir,
-        statsdDef,
-        null);
+        port, outputFile, debug, trackRetransforms, trusted, dumpClasses, dumpDir, statsdDef, null);
   }
 
   public Client(
       int port,
       String outputFile,
-      String probeDescPath,
       boolean debug,
       boolean trackRetransforms,
       boolean trusted,
@@ -163,7 +147,6 @@ public class Client {
       String agentJarOverride) {
     this.port = port;
     this.outputFile = outputFile;
-    this.probeDescPath = probeDescPath;
     this.debug = debug;
     this.trusted = trusted;
     this.dumpClasses = dumpClasses;
@@ -876,7 +859,6 @@ public class Client {
       if (cmdQueueLimit != null) {
         agentArgs = appendAgentArg(agentArgs, Args.CMD_QUEUE_LIMIT, cmdQueueLimit);
       }
-      agentArgs = appendAgentArg(agentArgs, Args.PROBE_DESC_PATH, probeDescPath);
 
       // Pass-through selected system properties as agent system props via "$" args
       // so the agent can read them at startup. These become system properties in the target JVM.
@@ -1279,7 +1261,6 @@ public class Client {
       settings.put(SharedSettings.DUMP_DIR_KEY, dumpClasses ? dumpDir : "");
       settings.put(SharedSettings.TRACK_RETRANSFORMS_KEY, trackRetransforms);
       settings.put(SharedSettings.TRUSTED_KEY, trusted);
-      settings.put(SharedSettings.PROBE_DESC_PATH_KEY, probeDescPath);
       settings.put(SharedSettings.OUTPUT_FILE_KEY, outputFile);
 
       protocol.write(new SetSettingsCommand(settings));

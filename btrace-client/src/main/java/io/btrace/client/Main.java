@@ -58,7 +58,6 @@ public final class Main {
   private static boolean DUMP_CLASSES;
   private static String OUTPUT_FILE;
   private static String DUMP_DIR;
-  private static String PROBE_DESC_PATH;
   private static boolean ONELINER_MODE;
   private static String ONELINER_SCRIPT;
 
@@ -81,7 +80,6 @@ public final class Main {
     if (DUMP_CLASSES) {
       if (log.isDebugEnabled()) log.debug("dumpDir is {}", DUMP_DIR);
     }
-    PROBE_DESC_PATH = System.getProperty("com.sun.btrace.probeDescPath", ".");
     con = suppressConsole(JavaVersionCheck.javaFeatureVersion()) ? null : System.console();
     out = getOutWriter(con);
   }
@@ -197,9 +195,6 @@ public final class Main {
           DUMP_CLASSES = true;
           DUMP_DIR = args[++count];
           if (log.isDebugEnabled()) log.debug("dumpDir is {}", DUMP_DIR);
-        } else if (args[count].equals("-pd")) {
-          PROBE_DESC_PATH = args[++count];
-          if (log.isDebugEnabled()) log.debug("probeDescDir is {}", PROBE_DESC_PATH);
         } else if ((args[count].equals("-cp") || args[count].equals("-classpath"))
             && !classpathDefined) {
           classPath = args[++count];
@@ -293,7 +288,6 @@ public final class Main {
           new Client(
               port,
               OUTPUT_FILE,
-              PROBE_DESC_PATH,
               DEBUG,
               TRACK_RETRANSFORM,
               TRUSTED,

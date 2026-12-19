@@ -467,7 +467,6 @@ form (`"status": "preparation_required"`).
 - `-o <file>` - Output to file (disables console output)
 - `-u` - Run in trusted/unsafe mode, required to deploy a `@BTrace(trusted = true)` script; refused when the target JVM has a [probe budget](GettingStarted.md#probe-budgets)
 - `-d <path>` - Dump instrumented classes to specified path
-- `-pd <path>` - Search path for probe XML descriptors
 - `-cp <path>` / `-classpath <path>` - User class files and annotation processors path
 - `-p <port>` - Port for btrace agent listener (default: 2020)
 - `-host <host>` - Connect to an already running agent on the given host without attaching (default: localhost). Skips Attach API discovery, so it cannot authenticate to a 3.0 prepared endpoint; use it only for 2.x agents or endpoints opened by a previous dynamic attach
@@ -618,7 +617,6 @@ endpoint on port 2020. The command server starts unless `noServer=true` is given
 - `statsd=<host[:port]>` - StatsD server for the StatsD extension
 - `config=<name>` - Configuration section to apply from an embedded `agent.properties`
   (fat agents; see [Fat Agent Plugin](architecture/fat-agent-plugin.md))
-- `probeDescPath=<dirs>` - Search path for `@OnProbe` descriptor XML files
 - `probes=<name>[,<name>...]` - Bundled probes (fat agent) to load at startup, by Java binary name;
   replaces the probe selection made by embedded extensions
 - `output=stdout` - With `probes=`, send the output of the bundled probes to stdout; any other value
@@ -768,7 +766,7 @@ BTrace scripts have safety restrictions:
 - No loops (for, while, do-while, enhanced for)
 - No external method calls (methods within same BTrace class are allowed)
 - No calls from one handler to another (`@OnMethod`, `@OnTimer`, `@OnEvent`, `@OnError`,
-  `@OnProbe`, `@PeriodicEvent`): the called handler would return without running, so the compiler
+  `@PeriodicEvent`): the called handler would return without running, so the compiler
   rejects the call. Put shared code in a plain `private static` method and call it from both.
   `@OnExit` and `@OnLowMemory` handlers may call other handlers.
 - No file I/O (except via BTraceUtils)

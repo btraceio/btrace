@@ -177,11 +177,6 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
   }
 
   @Override
-  public Iterable<OnProbe> onprobes() {
-    return delegate.onprobes();
-  }
-
-  @Override
   public String getClassName() {
     return getClassName(false);
   }
@@ -278,9 +273,7 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
                 // Include BCP-required methods AND probe handler methods:
                 // Handlers are invoked via INVOKEDYNAMIC (IndyDispatcher.bootstrap),
                 // so the handler method body must be present in the bootstrap-CL probe class.
-                // This applies to @OnMethod handlers (om != null) and @OnProbe handlers
-                // (op != null — mapped to @OnMethod entries via mapOnProbes()).
-                boolean isHandler = bmn.getOnMethod() != null || bmn.getOnProbe() != null;
+                boolean isHandler = bmn.getOnMethod() != null;
                 if (bmn.isBcpRequired() || isHandler) {
                   // Handlers: rewrite descriptor AnyType → Object to match the INDY call site
                   // type (Instrumentor.invokeBTraceAction replaces AnyType with Object in
@@ -292,7 +285,7 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
                   return super.visitMethod(access, name, effectiveDesc, sig, exceptions);
                 }
                 for (BTraceMethodNode c : bmn.getCallers()) {
-                  boolean callerIsHandler = c.getOnMethod() != null || c.getOnProbe() != null;
+                  boolean callerIsHandler = c.getOnMethod() != null;
                   if (c.isBcpRequired() || callerIsHandler) {
                     return super.visitMethod(access, name, desc, sig, exceptions);
                   }
@@ -369,10 +362,6 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
     delegate.addOnMethod(om);
   }
 
-  void addOnProbe(OnProbe op) {
-    delegate.addOnProbe(op);
-  }
-
   void addRequiredPermission(Permission permission) {
     delegate.addRequiredPermission(permission);
   }
@@ -444,64 +433,6 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
     delegate.applyArgs(argsMap);
   }
 
-  /** Maps a list of @OnProbe's to a list @OnMethod's using probe descriptor XML files. */
-  private void mapOnProbes() {
-    ProbeDescriptorLoader pdl = getProbeDescriptorLoader();
-
-    for (OnProbe op : delegate.onprobes()) {
-      String ns = op.getNamespace();
-      if (log.isDebugEnabled()) {
-        log.debug("about to load probe descriptor for namespace {}", ns);
-      }
-      // load probe descriptor for this namespace
-      ProbeDescriptor probeDesc = pdl.load(ns);
-      if (probeDesc == null) {
-        if (log.isDebugEnabled()) {
-          log.debug("failed to find probe descriptor for namespace {}", ns);
-        }
-        continue;
-      }
-      // find particular probe mappings using "local" name
-      OnProbe foundProbe = probeDesc.findProbe(op.getName());
-      if (foundProbe == null) {
-        if (log.isDebugEnabled()) {
-          log.debug("no probe mappings for {}", op.getName());
-        }
-        continue;
-      }
-      if (log.isDebugEnabled()) {
-        log.debug("found probe mappings for {}", op.getName());
-      }
-      Collection<OnMethod> omColl = foundProbe.getOnMethods();
-      for (OnMethod om : omColl) {
-        // copy the info in a new OnMethod so that
-        // we can set target method name and descriptor
-        // Note that the probe descriptor cache is used
-        // across BTrace sessions. So, we should not update
-        // cached OnProbes (and their OnMethods).
-        OnMethod omn = new OnMethod(op.getMethodNode());
-        omn.copyFrom(om);
-        omn.setTargetName(op.getTargetName());
-        omn.setTargetDescriptor(op.getTargetDescriptor());
-        omn.setClassNameParameter(op.getClassNameParameter());
-        omn.setMethodParameter(op.getMethodParameter());
-        omn.setDurationParameter(op.getDurationParameter());
-        omn.setMethodFqn(op.isMethodFqn());
-        omn.setReturnParameter(op.getReturnParameter());
-        omn.setSelfParameter(op.getSelfParameter());
-        omn.setTargetInstanceParameter(op.getTargetInstanceParameter());
-        omn.setTargetMethodOrFieldFqn(op.isTargetMethodOrFieldFqn());
-        omn.setTargetMethodOrFieldParameter(op.getTargetMethodOrFieldParameter());
-        addOnMethod(omn);
-      }
-    }
-  }
-
-  private ProbeDescriptorLoader getProbeDescriptorLoader() {
-    String path = factory.getSettings().getProbeDescPath();
-    return new ProbeDescriptorLoader(path);
-  }
-
   private void initialize(byte[] code) {
     // plain probes compiled by 2.x (-nopack) reference org/openjdk/btrace; remap before verifying
     code = ProbePackageMigrator.migrate(code);
@@ -531,12 +462,6 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
       }
       prep.process(this);
       log.debug("... preprocessed");
-      try {
-        Class.forName("javax.xml.bind.JAXBException");
-        mapOnProbes();
-      } catch (ClassNotFoundException e) {
-        log.debug("XML bindings are missing. @OnProbe support is disabled.");
-      }
     } catch (VerifierException e) {
       verifierException = e;
       log.debug("BTrace class verification failed", e);

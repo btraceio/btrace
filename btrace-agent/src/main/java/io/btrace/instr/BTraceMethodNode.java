@@ -37,7 +37,6 @@ public class BTraceMethodNode extends MethodNode {
   private final CallGraph graph;
   private final String methodId;
   private OnMethod om;
-  private OnProbe op;
   private Location loc;
   private boolean sampled;
   private boolean isBTraceHandler;
@@ -66,9 +65,6 @@ public class BTraceMethodNode extends MethodNode {
       bindBareThrowable(om);
       verifySpecialParameters(om);
       cn.addOnMethod(om);
-    }
-    if (op != null) {
-      cn.addOnProbe(op);
     }
     if (isBTraceHandler) {
       graph.addStarting(methodId);
@@ -176,24 +172,7 @@ public class BTraceMethodNode extends MethodNode {
         }
       };
     } else if (type.equals(Constants.ONPROBE_DESC)) {
-      op = new OnProbe(this);
-      op.setTargetName(name);
-      op.setTargetDescriptor(desc);
-      return new AnnotationVisitor(Opcodes.ASM9, av) {
-        @Override
-        public void visit(String name, Object value) {
-          super.visit(name, value);
-
-          switch (name) {
-            case "namespace":
-              op.setNamespace((String) value);
-              break;
-            case "name":
-              op.setName((String) value);
-              break;
-          }
-        }
-      };
+      Verifier.reportError("onprobe.removed", name + desc);
     } else if (type.equals(Constants.SAMPLED_DESC)) {
       if (om != null) {
         om.setSamplerKind(Sampled.Sampler.Adaptive);
@@ -253,8 +232,6 @@ public class BTraceMethodNode extends MethodNode {
 
     if (om != null) {
       av = setSpecialParameters(om, desc, parameter, av);
-    } else if (op != null) {
-      av = setSpecialParameters(op, desc, parameter, av);
     }
 
     return av;
@@ -275,7 +252,7 @@ public class BTraceMethodNode extends MethodNode {
   }
 
   public boolean isBcpRequired() {
-    return isBTraceHandler && om == null && op == null;
+    return isBTraceHandler && om == null;
   }
 
   public boolean isBTraceHandler() {
@@ -306,13 +283,8 @@ public class BTraceMethodNode extends MethodNode {
     return cn.isServiceType(typeName);
   }
 
-  OnProbe getOnProbe() {
-    return op;
-  }
-
   private AnnotationVisitor setSpecialParameters(
       SpecialParameterHolder ph, String desc, int parameter, AnnotationVisitor av) {
-    // for OnProbe the 'loc' variable will be null; we will need to verfiy the placement later on
     if (desc.equals(Constants.SELF_DESC)) {
       ph.setSelfParameter(parameter);
     } else if (desc.equals(Constants.BTRACE_PROBECLASSNAME_DESC)) {

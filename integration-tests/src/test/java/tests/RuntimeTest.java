@@ -336,22 +336,6 @@ public abstract class RuntimeTest {
     agentProtocolSettings = new ProtocolSettings(protocol, autoNegotiate, forceVersion);
   }
 
-  protected boolean hasJaxbProbeDescriptorSupport() throws IOException, InterruptedException {
-    ProcessBuilder processBuilder =
-        new ProcessBuilder(javaHome + "/bin/java", "-cp", cp, "resources.JaxbCapability");
-    processBuilder.environment().remove("JAVA_TOOL_OPTIONS");
-    Process process = processBuilder.start();
-    if (!process.waitFor(10, TimeUnit.SECONDS)) {
-      process.destroyForcibly();
-      return false;
-    }
-    try (BufferedReader output =
-        new BufferedReader(
-            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-      return process.exitValue() == 0 && "JAXB_CAPABLE".equals(output.readLine());
-    }
-  }
-
   @SuppressWarnings("DefaultCharset")
   public void testWithJfr(
       String testApp,
@@ -1590,9 +1574,7 @@ public abstract class RuntimeTest {
                 "-cp",
                 eventsClassPath,
                 "-d",
-                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString(),
-                "-pd",
-                traceFile.getParentFile().getAbsolutePath()));
+                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString()));
     argVals.addAll(4, clientProtocolSettings.arguments());
     if (debugBTrace) {
       argVals.add("-v");
@@ -1712,9 +1694,7 @@ public abstract class RuntimeTest {
                 "-d",
                 Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString(),
                 "-n",
-                oneliner,
-                "-pd",
-                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-oneliner").toString()));
+                oneliner));
     if (debugBTrace) {
       argVals.add("-v");
     }
@@ -1819,7 +1799,7 @@ public abstract class RuntimeTest {
     return targetAppCp;
   }
 
-  protected Client createClientForTests(String probeDescPath) {
+  protected Client createClientForTests() {
     String libs = System.getProperty("btrace.libs");
     String agentJar = null;
 
@@ -1831,16 +1811,7 @@ public abstract class RuntimeTest {
     }
 
     return new Client(
-        getBTracePort(),
-        null,
-        probeDescPath,
-        debugBTrace,
-        trackRetransforms,
-        false,
-        false,
-        null,
-        null,
-        agentJar);
+        getBTracePort(), null, debugBTrace, trackRetransforms, false, false, null, null, agentJar);
   }
 
   protected List<String> listProbesWithProtocol(String host) throws IOException {

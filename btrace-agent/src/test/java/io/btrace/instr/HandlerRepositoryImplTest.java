@@ -103,11 +103,6 @@ public class HandlerRepositoryImplTest {
       }
 
       @Override
-      public Iterable<OnProbe> onprobes() {
-        return Collections.emptyList();
-      }
-
-      @Override
       public Class<?> register(BTraceRuntime.Impl rt, BTraceTransformer t) {
         return probeClass;
       }

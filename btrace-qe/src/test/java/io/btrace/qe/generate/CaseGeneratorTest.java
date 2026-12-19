@@ -48,7 +48,6 @@ class CaseGeneratorTest {
           "bootClassPath",
           "config",
           "authTokenFile",
-          "probeDescPath",
           "dumpDir",
           "scriptOutputFile",
           "scriptOutputDir",

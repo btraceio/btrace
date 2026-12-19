@@ -242,7 +242,7 @@ public class PreparedModeAuthenticationFunctionalTest extends RuntimeTest {
   private Client createClient() {
     File traceFile = locateTrace("btrace/OnTimerArgTest.java");
     assertNotNull(traceFile, "Test probe source is missing");
-    return createClientForTests(traceFile.getParentFile().getAbsolutePath());
+    return createClientForTests();
   }
 
   private Path createTokenFile(String name, byte[] token) throws IOException {

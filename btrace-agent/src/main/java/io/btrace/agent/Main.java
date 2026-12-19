@@ -34,7 +34,6 @@ import static io.btrace.core.Args.HELP;
 import static io.btrace.core.Args.NO_SERVER;
 import static io.btrace.core.Args.OUTPUT;
 import static io.btrace.core.Args.PROBES;
-import static io.btrace.core.Args.PROBE_DESC_PATH;
 import static io.btrace.core.Args.SCRIPT;
 import static io.btrace.core.Args.SCRIPT_DIR;
 import static io.btrace.core.Args.SCRIPT_OUTPUT_DIR;
@@ -1195,12 +1194,6 @@ public final class Main {
                 settings.setStatsdHost(parts[0].trim());
               }
             }
-            break;
-          }
-        case PROBE_DESC_PATH:
-          {
-            settings.setProbeDescPath(!p.isEmpty() ? p : ".");
-            log.debug("probe descriptor path is {}", settings.getProbeDescPath());
             break;
           }
         case BOOT_CLASS_PATH:

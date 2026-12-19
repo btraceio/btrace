@@ -21,7 +21,6 @@ import io.btrace.core.extensions.Permission;
 import io.btrace.instr.BTraceProbe;
 import io.btrace.instr.BTraceProbeFactory;
 import io.btrace.instr.OnMethod;
-import io.btrace.instr.OnProbe;
 import java.io.BufferedInputStream;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -58,9 +57,6 @@ public final class ProbePrinter {
       System.out.println("=== Probe handlers");
       for (OnMethod om : probe.onmethods()) {
         System.out.println(om);
-      }
-      for (OnProbe op : probe.onprobes()) {
-        System.out.println(op);
       }
 
       System.out.println("=== Dataholder class");

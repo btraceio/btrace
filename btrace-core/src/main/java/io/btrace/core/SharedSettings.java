@@ -29,7 +29,6 @@ public final class SharedSettings {
   @Deprecated public static final String UNSAFE_KEY = "unsafe";
   public static final String TRUSTED_KEY = "trusted";
   public static final String TRACK_RETRANSFORMS_KEY = "trackRetransforms";
-  public static final String PROBE_DESC_PATH_KEY = "probeDescPath";
   public static final String STATSD_HOST_KEY = "statsdHost";
   public static final String STATSD_PORT_KEY = "statsdPort";
   public static final String FILEROLL_INTERVAL_KEY = "fileRollMilliseconds";
@@ -50,7 +49,6 @@ public final class SharedSettings {
   private volatile boolean trackRetransforms = false;
   private volatile boolean retransformStartup = true;
   private volatile String dumpDir = null;
-  private volatile String probeDescPath = ".";
   private volatile String bootClassPath = "";
   private final String systemClassPath = "";
   private volatile String statsdHost = null;
@@ -88,10 +86,6 @@ public final class SharedSettings {
     String s = (String) params.get(DUMP_DIR_KEY);
     if (s != null && !s.isEmpty()) {
       dumpDir = s;
-    }
-    s = (String) params.get(PROBE_DESC_PATH_KEY);
-    if (s != null && !s.isEmpty()) {
-      probeDescPath = s;
     }
 
     s = (String) params.get(Args.BOOT_CLASS_PATH);
@@ -165,7 +159,6 @@ public final class SharedSettings {
     outputFile = other.outputFile;
     scriptDir = other.scriptDir;
     scriptOutputDir = other.scriptOutputDir;
-    probeDescPath = other.probeDescPath;
     bootClassPath = other.bootClassPath;
     retransformStartup = other.retransformStartup;
     statsdHost = other.statsdHost;
@@ -217,14 +210,6 @@ public final class SharedSettings {
 
   public void setTrackRetransforms(boolean value) {
     trackRetransforms = value;
-  }
-
-  public String getProbeDescPath() {
-    return probeDescPath;
-  }
-
-  public void setProbeDescPath(String probeDescPath) {
-    this.probeDescPath = probeDescPath;
   }
 
   public String getBootClassPath() {

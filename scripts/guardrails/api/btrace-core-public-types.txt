@@ -31,7 +31,6 @@ io.btrace.core.annotations.OnEvent
 io.btrace.core.annotations.OnExit
 io.btrace.core.annotations.OnLowMemory
 io.btrace.core.annotations.OnMethod
-io.btrace.core.annotations.OnProbe
 io.btrace.core.annotations.OnTimer
 io.btrace.core.annotations.PeriodicEvent
 io.btrace.core.annotations.ProbeClassName

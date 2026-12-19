@@ -172,7 +172,6 @@ final class Preprocessor {
     RT_AWARE_ANNOTS.add(Constants.ONTIMER_DESC);
     RT_AWARE_ANNOTS.add(Constants.ONEVENT_DESC);
     RT_AWARE_ANNOTS.add(Constants.ONERROR_DESC);
-    RT_AWARE_ANNOTS.add(Constants.ONPROBE_DESC);
     RT_AWARE_ANNOTS.add(Constants.JFRPERIODIC_DESC);
 
     GUARDED_ANNOTS.addAll(RT_AWARE_ANNOTS);

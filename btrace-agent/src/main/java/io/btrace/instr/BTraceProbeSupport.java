@@ -46,7 +46,6 @@ public final class BTraceProbeSupport {
       AtomicReferenceFieldUpdater.newUpdater(
           BTraceProbeSupport.class, String.class, "actionPrefix");
   private final List<OnMethod> onMethods;
-  private final List<OnProbe> onProbes;
   private final Map<String, String> serviceFields;
   private final EnumSet<Permission> requiredPermissions;
 
@@ -69,7 +68,6 @@ public final class BTraceProbeSupport {
 
   BTraceProbeSupport() {
     onMethods = new ArrayList<>();
-    onProbes = new ArrayList<>();
     serviceFields = new HashMap<>();
     requiredPermissions = EnumSet.noneOf(Permission.class);
   }
@@ -181,16 +179,8 @@ public final class BTraceProbeSupport {
     return Collections.unmodifiableCollection(onMethods);
   }
 
-  Collection<OnProbe> getOnProbes() {
-    return Collections.unmodifiableCollection(onProbes);
-  }
-
   Iterable<OnMethod> onmethods() {
     return () -> Collections.unmodifiableCollection(onMethods).iterator();
-  }
-
-  Iterable<OnProbe> onprobes() {
-    return () -> onProbes.iterator();
   }
 
   Map<String, String> serviceFields() {
@@ -226,10 +216,6 @@ public final class BTraceProbeSupport {
 
   void addOnMethod(OnMethod om) {
     onMethods.add(om);
-  }
-
-  void addOnProbe(OnProbe op) {
-    onProbes.add(op);
   }
 
   void addServiceField(String fldName, String svcType) {
@@ -361,8 +347,6 @@ public final class BTraceProbeSupport {
     return "BTraceProbeSupport{"
         + "onMethods="
         + onMethods
-        + ", onProbes="
-        + onProbes
         + ", trustedScript="
         + trustedScript
         + ", serviceFields="

@@ -133,7 +133,6 @@ The agent takes a list of comma separated arguments.
 * **dumpDir** - specifies the folder where the transformed classes will be dumped to
 * **stdout** - redirect the btrace output to stdout instead of writing it to an arbitrary file (true/false)
 * **telemetry** - explicitly enable the default-off anonymous `agent_start` event (true/false)
-* **probeDescPath** - the path to search for probe descriptor XMLs
 * **startupRetransform** - enable retransform of all the loaded classes at attach (true/false)
 * **scriptdir** - the path to a directory containing scripts to be run at the agent startup
 * **scriptOutputFile** - the path to a file the btrace agent will store its output
@@ -190,7 +189,7 @@ The syntax is straightforward - `./btracep <binary trace file>`. The tool will p
 * trace name
 * verification status (trusted or not)
 * transformation status (will cause class retransformation or not)
-* all probe handlers (all `@OnMethod` and `@OnProbe` definitions)
+* all probe handlers (all `@OnMethod` definitions)
 * ASM-ified version of the associated "data holder" class - the class contains the information that needs to be globally accessible from instrumented code
 
 ## Lesson 2 - Tracing methods

@@ -92,9 +92,6 @@ public class BTraceProbePersisted implements BTraceProbe {
     for (OnMethod om : bpn.onmethods()) {
       roots.add(new Handler(om.getTargetName(), om.getTargetDescriptor()));
     }
-    for (OnProbe op : bpn.onprobes()) {
-      roots.add(new Handler(op.getTargetName(), op.getTargetDescriptor()));
-    }
     for (Handler h : roots) {
       String rootKey = CallGraph.methodId(h.name, h.desc);
       Set<String> cs = cMap.computeIfAbsent(rootKey, k -> new HashSet<>());
@@ -271,24 +268,15 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
+  /**
+   * Every pack version has a slot for {@code @OnProbe} handlers. {@code @OnProbe} was removed in
+   * 3.1.0, so a pack that still carries any is refused instead of loading without them.
+   */
   private void readOnProbes(DataInputStream dis) throws IOException {
     int num = dis.readInt();
-    for (int i = 0; i < num; i++) {
-      OnProbe op = new OnProbe();
-      op.setNamespace(dis.readUTF());
-      op.setName(dis.readUTF());
-      op.setTargetDescriptor(dis.readUTF());
-      op.setTargetName(dis.readUTF());
-      op.setClassNameParameter(dis.readInt());
-      op.setDurationParameter(dis.readInt());
-      op.setMethodParameter(dis.readInt());
-      op.setReturnParameter(dis.readInt());
-      op.setSelfParameter(dis.readInt());
-      op.setTargetInstanceParameter(dis.readInt());
-      op.setTargetMethodOrFieldParameter(dis.readInt());
-      op.setMethodFqn(dis.readBoolean());
-      op.setTargetMethodOrFieldFqn(dis.readBoolean());
-      delegate.addOnProbe(op);
+    if (num != 0) {
+      throw new IOException(
+          "BTrace pack contains " + num + " @OnProbe handler(s); @OnProbe is no longer supported");
     }
   }
 
@@ -403,24 +391,8 @@ public class BTraceProbePersisted implements BTraceProbe {
   }
 
   private void writeOnProbes(DataOutputStream dos) throws IOException {
-    Collection<OnProbe> onProbes = delegate.getOnProbes();
-    int cnt = onProbes.size();
-    dos.writeInt(cnt);
-    for (OnProbe op : onProbes) {
-      dos.writeUTF(op.getNamespace());
-      dos.writeUTF(op.getName());
-      dos.writeUTF(op.getTargetDescriptor());
-      dos.writeUTF(op.getTargetName());
-      dos.writeInt(op.getClassNameParameter());
-      dos.writeInt(op.getDurationParameter());
-      dos.writeInt(op.getMethodParameter());
-      dos.writeInt(op.getReturnParameter());
-      dos.writeInt(op.getSelfParameter());
-      dos.writeInt(op.getTargetInstanceParameter());
-      dos.writeInt(op.getTargetMethodOrFieldParameter());
-      dos.writeBoolean(op.isMethodFqn());
-      dos.writeBoolean(op.isTargetMethodOrFieldFqn());
-    }
+    // the slot stays in the format; it is always empty now
+    dos.writeInt(0);
   }
 
   private void writeFullData(DataOutputStream dos) throws IOException {
@@ -549,11 +521,6 @@ public class BTraceProbePersisted implements BTraceProbe {
 
   public Collection<OnMethod> getOnMethods() {
     return delegate.getOnMethods();
-  }
-
-  @Override
-  public Iterable<OnProbe> onprobes() {
-    return delegate.onprobes();
   }
 
   @Override
@@ -694,9 +661,6 @@ public class BTraceProbePersisted implements BTraceProbe {
     Set<String> roots = new HashSet<>();
     for (OnMethod om : delegate.getOnMethods()) {
       roots.add(CallGraph.methodId(om.getTargetName(), om.getTargetDescriptor()));
-    }
-    for (OnProbe op : delegate.getOnProbes()) {
-      roots.add(CallGraph.methodId(op.getTargetName(), op.getTargetDescriptor()));
     }
     keep.addAll(roots);
     for (String root : roots) {

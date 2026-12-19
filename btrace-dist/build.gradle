@@ -190,7 +190,6 @@ task prepareAgentClassdata(type: Copy) {
         include 'io/btrace/libs/org/jctools/**/*.class'
         include 'io/btrace/agent/**/*.class'
         include 'io/btrace/instr/**/*.class'
-        include 'io/btrace/instr/jaxb.index'  // Required for JAXB probe descriptor loading
         include 'io/btrace/runtime/**/*.class'
         include 'io/btrace/extension/**/*.class'
         // core/comm is in the shared section, where the agent loader's findClass looks next
@@ -406,7 +405,6 @@ task btraceJar(type: Jar) {
     from(zipTree(bootstrapJar.archiveFile)) {
         include '**/*.class'
         include 'META-INF/services/**'
-        include '**/jaxb.index'  // Required for JAXB probe descriptor loading
         exclude 'io/btrace/core/comm/**'
         // Include annotations in bootstrap (needed by ExtensionIndy at runtime)
         // Exclude manifest from bootstrap jar
@@ -428,7 +426,6 @@ task btraceJar(type: Jar) {
         from("${maskedJarTmpDir}/agent") {
             include '**/*.classdata'
             include '**/messages.properties'
-            include '**/jaxb.index'  // Required for JAXB probe descriptor loading
         }
     }
 

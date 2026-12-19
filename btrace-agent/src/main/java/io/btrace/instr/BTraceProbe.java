@@ -79,8 +79,6 @@ public interface BTraceProbe {
 
   Iterable<OnMethod> onmethods();
 
-  Iterable<OnProbe> onprobes();
-
   Class<?> register(BTraceRuntime.Impl rt, BTraceTransformer t);
 
   /**

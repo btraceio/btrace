@@ -54,11 +54,6 @@ if "%1" == "--version" (
     shift
     goto next
   )
-  if "%1"=="-pd" (
-    set "OPTIONS=probeDescPath=%2,%OPTIONS%"
-    shift
-    goto next
-  )
   if "%1"=="-bcp" (
     set "OPTIONS=bootClassPath=%2,%OPTIONS%"
     shift
@@ -112,7 +107,6 @@ if "%1" == "--version" (
   echo     -statsd ^<host[:port]^>  Use this StatsD server
   echo     -o ^<file^>	            The path to a file the btrace agent will store its output
   echo     -d ^<path^>	            Dump modified classes to the provided location
-  echo     -pd ^<path^>	            Search for the probe XML descriptors here
   echo     --noserver	          Don't start the socket server
   echo     --stdout	          Redirect the btrace output to stdout instead of writing it to an arbitrary file
   echo     -bcp ^<cp^>	            Append to bootstrap class path

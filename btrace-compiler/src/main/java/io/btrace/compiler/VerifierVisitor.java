@@ -52,7 +52,6 @@ import io.btrace.core.annotations.OnEvent;
 import io.btrace.core.annotations.OnExit;
 import io.btrace.core.annotations.OnLowMemory;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.core.annotations.OnProbe;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.PeriodicEvent;
 import io.btrace.core.annotations.Sampled;
@@ -221,7 +220,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
               OnTimer.class.getName(),
               OnEvent.class.getName(),
               OnError.class.getName(),
-              OnProbe.class.getName(),
               PeriodicEvent.class.getName()));
 
   private static boolean isGuardedHandler(Element method) {
