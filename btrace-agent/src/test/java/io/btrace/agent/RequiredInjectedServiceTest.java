@@ -137,6 +137,8 @@ class RequiredInjectedServiceTest {
     assertEquals(1, uses.size());
     assertTrue(uses.get(0).directCall);
     assertEquals(0, uses.get(0).optionalFlag);
+    // a direct call has no SHIM fallback, so it must not follow the global shimMode
+    assertEquals("THROW", uses.get(0).injectMode);
     String error =
         Client.requiredServiceError(
             "TestProbe",

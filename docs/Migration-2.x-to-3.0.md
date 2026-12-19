@@ -125,9 +125,10 @@ println(perf.perfLong("sun.rt.createVmBeginTime"));
 Probes compiled earlier, including 2.x persisted probes, need no recompilation: when the agent
 loads them it rewrites their perf counter calls into calls to the `btrace-jvmstat` service and
 registers their `@Property` fields with `btrace-jmx`. A probe that needs one of these extensions is
-refused at deploy time, with a message naming it, when the extension is missing or not allowed.
-DTrace calls in compiled probes become no-ops that return 0, and `@DTrace`/`@DTraceRef` D-scripts
-are ignored; the agent logs a warning for both.
+refused at deploy time, with a message naming the service it needs, when the extension is missing
+or not allowed. DTrace calls in compiled probes become no-ops that return 0, and
+`@DTrace`/`@DTraceRef` D-scripts are ignored; the agent logs one warning for each probe that uses
+them.
 
 `@OnLowMemory` and the built-in MXBean helpers (`Sys.Memory`, `Sys.VM`, ...) stay in the core.
 

@@ -30,18 +30,21 @@ import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 class LegacyExtensionUsageRewriterTest {
   private static final String BRIDGE = "io/btrace/core/BTraceRuntimeBridge";
   private static final String UTILS = "io/btrace/core/BTraceUtils";
+  private static final String RUNTIME = "io/btrace/core/BTraceRuntime";
 
   @Test
   void perfReadsBecomeJvmstatServiceCalls() {
@@ -189,6 +192,172 @@ class LegacyExtensionUsageRewriterTest {
     assertArrayEquals(original, LegacyExtensionUsageRewriter.rewrite(original));
   }
 
+  @Test
+  void staticRuntimePerfCallsOf1xProbesBecomeServiceCalls() {
+    byte[] rewritten =
+        LegacyExtensionUsageRewriter.rewrite(
+            probe(
+                mv -> {
+                  mv.visitLdcInsn(1.5d);
+                  mv.visitLdcInsn("btrace.test/Probe.ratio");
+                  mv.visitMethodInsn(
+                      Opcodes.INVOKESTATIC,
+                      RUNTIME,
+                      "putPerfDouble",
+                      "(DLjava/lang/String;)V",
+                      false);
+                  mv.visitInsn(Opcodes.RETURN);
+                },
+                false,
+                null));
+
+    List<InvokeDynamicInsnNode> calls = serviceCalls(rewritten, "run");
+    assertEquals(1, calls.size());
+    assertCall(
+        calls.get(0), "putPerfDouble", "(DLjava/lang/String;)V", ExtensionCalls.JVMSTAT_SERVICE, 0);
+  }
+
+  @Test
+  void propertyFieldsOf1xProbesRegisterBeforeTheStaticStart() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
+    FieldVisitor fv =
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "count", "J", null, null);
+    fv.visitAnnotation("Lio/btrace/core/annotations/Property;", true).visitEnd();
+    fv.visitEnd();
+    MethodVisitor clinit = cw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+    clinit.visitCode();
+    clinit.visitMethodInsn(Opcodes.INVOKESTATIC, RUNTIME, "start", "()V", false);
+    clinit.visitInsn(Opcodes.RETURN);
+    clinit.visitMaxs(0, 0);
+    clinit.visitEnd();
+    cw.visitEnd();
+
+    MethodNode rewritten =
+        method(LegacyExtensionUsageRewriter.rewrite(cw.toByteArray()), "<clinit>");
+
+    AbstractInsnNode first = rewritten.instructions.getFirst();
+    assertTrue(first instanceof LdcInsnNode);
+    assertTrue(
+        ExtensionCalls.isCall(first.getNext(), ExtensionCalls.JMX_SERVICE, "register"),
+        "register must precede the runtime start");
+  }
+
+  @Test
+  void propertyFieldsRegisterOnEveryStartPath() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
+    FieldVisitor fv =
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "count", "J", null, null);
+    fv.visitAnnotation("Lio/btrace/core/annotations/Property;", true).visitEnd();
+    fv.visitEnd();
+    cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "rt", "L" + BRIDGE + ";", null, null)
+        .visitEnd();
+    MethodVisitor clinit = cw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+    clinit.visitCode();
+    Label other = new Label();
+    clinit.visitFieldInsn(Opcodes.GETSTATIC, "test/Probe", "count", "J");
+    clinit.visitInsn(Opcodes.L2I);
+    clinit.visitJumpInsn(Opcodes.IFNE, other);
+    clinit.visitFieldInsn(Opcodes.GETSTATIC, "test/Probe", "rt", "L" + BRIDGE + ";");
+    clinit.visitMethodInsn(Opcodes.INVOKEINTERFACE, BRIDGE, "start", "()V", true);
+    clinit.visitInsn(Opcodes.RETURN);
+    clinit.visitLabel(other);
+    clinit.visitFieldInsn(Opcodes.GETSTATIC, "test/Probe", "rt", "L" + BRIDGE + ";");
+    clinit.visitMethodInsn(Opcodes.INVOKEINTERFACE, BRIDGE, "start", "()V", true);
+    clinit.visitInsn(Opcodes.RETURN);
+    clinit.visitMaxs(0, 0);
+    clinit.visitEnd();
+    cw.visitEnd();
+
+    MethodNode rewritten =
+        method(LegacyExtensionUsageRewriter.rewrite(cw.toByteArray()), "<clinit>");
+
+    int registers = 0;
+    for (AbstractInsnNode n = rewritten.instructions.getFirst(); n != null; n = n.getNext()) {
+      if (ExtensionCalls.isCall(n, ExtensionCalls.JMX_SERVICE, "register")) {
+        registers++;
+      }
+    }
+    assertEquals(2, registers);
+  }
+
+  @Test
+  void dtraceArgumentsOfMixedSizesArePoppedTopFirst() throws Exception {
+    byte[] rewritten =
+        LegacyExtensionUsageRewriter.rewrite(
+            probe(
+                mv -> {
+                  mv.visitLdcInsn(3L);
+                  mv.visitLdcInsn("a");
+                  mv.visitMethodInsn(
+                      Opcodes.INVOKESTATIC, UTILS, "dtraceProbe", "(JLjava/lang/String;)I", false);
+                  mv.visitInsn(Opcodes.IRETURN);
+                },
+                false,
+                "()I",
+                false));
+
+    // popping the long first would fail verification
+    assertEquals(0, define(rewritten).getMethod("run").invoke(null));
+  }
+
+  @Test
+  void classFilesOlderThanJava7AreUpgradedForInvokedynamic() throws Exception {
+    byte[] original =
+        probe(
+            mv -> {
+              mv.visitLdcInsn("java.cls.loadedClasses");
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC, UTILS, "perfLong", "(Ljava/lang/String;)J", false);
+              mv.visitInsn(Opcodes.LRETURN);
+            },
+            false,
+            "()J",
+            false,
+            Opcodes.V1_6);
+
+    byte[] rewritten = LegacyExtensionUsageRewriter.rewrite(original);
+
+    assertTrue((node(rewritten).version & 0xFFFF) >= Opcodes.V1_7);
+    // initializing the class verifies it; the call itself is not linked here
+    Class.forName("test.Probe", true, loader(rewritten));
+  }
+
+  @Test
+  void perfCounterCallsOf2xPersistedProbesSurviveMigrationAndRewrite() {
+    String oldRuntime = "org/openjdk/btrace/runtime/BTraceRuntimeImplBase";
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
+    cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "rt", "L" + oldRuntime + ";", null, null)
+        .visitEnd();
+    MethodVisitor mv =
+        cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "()V", null, null);
+    mv.visitCode();
+    mv.visitFieldInsn(Opcodes.GETSTATIC, "test/Probe", "rt", "L" + oldRuntime + ";");
+    mv.visitLdcInsn(42L);
+    mv.visitLdcInsn("btrace.test/Probe.count");
+    mv.visitMethodInsn(
+        Opcodes.INVOKEVIRTUAL, oldRuntime, "putPerfLong", "(JLjava/lang/String;)V", false);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+    cw.visitEnd();
+
+    byte[] rewritten =
+        LegacyExtensionUsageRewriter.rewrite(ProbePackageMigrator.migrate(cw.toByteArray()));
+
+    List<InvokeDynamicInsnNode> calls = serviceCalls(rewritten, "run");
+    assertEquals(1, calls.size());
+    assertCall(
+        calls.get(0),
+        "putPerfLong",
+        "(L" + BRIDGE + ";JLjava/lang/String;)V",
+        ExtensionCalls.JVMSTAT_SERVICE,
+        1);
+    assertTrue(methodCalls(rewritten, "run").isEmpty());
+  }
+
   // --- helpers ---
 
   private interface Body {
@@ -205,8 +374,13 @@ class LegacyExtensionUsageRewriterTest {
 
   private static byte[] probe(
       Body run, boolean propertyField, String runDesc, boolean startRuntime) {
+    return probe(run, propertyField, runDesc, startRuntime, Opcodes.V1_8);
+  }
+
+  private static byte[] probe(
+      Body run, boolean propertyField, String runDesc, boolean startRuntime, int version) {
     ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
+    cw.visit(version, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
     if (propertyField) {
       FieldVisitor fv =
           cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "count", "J", null, null);
@@ -292,10 +466,22 @@ class LegacyExtensionUsageRewriterTest {
   }
 
   private static Class<?> define(byte[] bytes) {
+    try {
+      return loader(bytes).loadClass("test.Probe");
+    } catch (ClassNotFoundException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private static ClassLoader loader(byte[] bytes) {
     return new ClassLoader(LegacyExtensionUsageRewriterTest.class.getClassLoader()) {
-      Class<?> define() {
-        return defineClass("test.Probe", bytes, 0, bytes.length);
+      @Override
+      protected Class<?> findClass(String name) throws ClassNotFoundException {
+        if ("test.Probe".equals(name)) {
+          return defineClass(name, bytes, 0, bytes.length);
+        }
+        throw new ClassNotFoundException(name);
       }
-    }.define();
+    };
   }
 }

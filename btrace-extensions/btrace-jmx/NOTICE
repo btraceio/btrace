@@ -15,3 +15,7 @@ The Classpath exception permits linking this extension with independent
 modules, such as the rest of BTrace and the BTrace scripts that use it, under
 the terms of those modules' own licenses. The rest of BTrace is licensed under
 the Apache License, Version 2.0.
+
+The implementation jar of this extension also bundles SLF4J (https://www.slf4j.org/),
+Copyright (c) 2004-2023 QOS.ch, under the MIT License; its license text is
+META-INF/LICENSE.txt in that jar.

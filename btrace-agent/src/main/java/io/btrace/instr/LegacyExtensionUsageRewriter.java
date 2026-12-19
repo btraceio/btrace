@@ -19,6 +19,7 @@ package io.btrace.instr;
 import static io.btrace.instr.ExtensionCalls.JMX_SERVICE;
 import static io.btrace.instr.ExtensionCalls.JVMSTAT_SERVICE;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -50,8 +51,8 @@ import org.slf4j.LoggerFactory;
  *       calls to {@code PerfCounters} in {@code btrace-jvmstat}.
  *   <li>The perf counter methods of the runtime ({@code newPerfCounter}, {@code getPerf*}, {@code
  *       putPerf*}), which preprocessed {@code @Export} fields of persisted probes call, become
- *       calls to {@code PerfCounters}; the runtime object stays on the stack and is discarded by
- *       the call site.
+ *       calls to {@code PerfCounters}. On the 2.x and 3.0 runtime object the call site discards the
+ *       receiver; 1.x probes called them as static methods of {@code BTraceRuntime}.
  *   <li>{@code BTraceUtils.dtraceProbe} (and {@code BTraceUtils.D.probe}) become a no-op that
  *       returns 0, so that a probe compiled with them still loads. {@code @DTrace} and
  *       {@code @DTraceRef} D-scripts are ignored.
@@ -72,13 +73,13 @@ final class LegacyExtensionUsageRewriter {
   private static final String BTRACE_UTILS_D = BTRACE_UTILS + "$D";
   private static final String RUNTIME_BRIDGE = "io/btrace/core/BTraceRuntimeBridge";
   private static final String RUNTIME_BRIDGE_DESC = "L" + RUNTIME_BRIDGE + ";";
+  // where ProbeUpgradeVisitor_1_2 points the static runtime calls of 1.x probes
+  private static final String RUNTIME_STATIC = Constants.BTRACERT_INTERNAL;
 
   private static final String ANNOTATIONS = "Lio/btrace/core/annotations/";
   private static final String PROPERTY_DESC = ANNOTATIONS + "Property;";
   private static final String DTRACE_DESC = ANNOTATIONS + "DTrace;";
   private static final String DTRACE_REF_DESC = ANNOTATIONS + "DTraceRef;";
-
-  private static volatile boolean dtraceWarned;
 
   private static final Set<String> PERF_READS =
       new HashSet<>(Arrays.asList("perfInt", "perfLong", "perfString"));
@@ -93,59 +94,98 @@ final class LegacyExtensionUsageRewriter {
               "getPerfLong",
               "putPerfLong",
               "getPerfString",
-              "putPerfString"));
+              "putPerfString",
+              "getPerfDouble",
+              "putPerfDouble"));
 
   private LegacyExtensionUsageRewriter() {}
 
   /**
-   * Rewrites a probe class file.
+   * Rewrites a probe class file, logging what it drops.
    *
    * @return the rewritten class bytes, or {@code bytes} itself when nothing needed rewriting
    */
   static byte[] rewrite(byte[] bytes) {
+    return rewrite(bytes, true);
+  }
+
+  /**
+   * Rewrites a probe class file.
+   *
+   * @param report whether to log what is dropped; off for a second copy of a probe already
+   *     reported, such as the data holder class of a persisted probe
+   * @return the rewritten class bytes, or {@code bytes} itself when nothing needed rewriting
+   */
+  static byte[] rewrite(byte[] bytes, boolean report) {
     if (bytes == null || bytes.length == 0) {
       return bytes;
     }
     ClassNode cn = new ClassNode(Opcodes.ASM9);
     new ClassReader(bytes).accept(cn, 0);
-    if (!rewrite(cn)) {
+    if (!rewrite(cn, report)) {
       return bytes;
     }
-    // Every replacement keeps the stack shape at frame boundaries; only the maximum stack depth
-    // can grow, by the start actions.
-    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    ClassWriter cw;
+    if ((cn.version & 0xFFFF) < Opcodes.V1_7) {
+      // invokedynamic needs class file version 51; such classes also need stack map frames
+      cn.version = Opcodes.V1_7;
+      cw = InstrumentUtils.newClassWriter(true, true);
+    } else {
+      // Every replacement keeps the stack shape at frame boundaries; only the maximum stack depth
+      // can grow, by the start actions.
+      cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    }
     cn.accept(cw);
     return cw.toByteArray();
   }
 
   /**
-   * Rewrites a probe class in place.
+   * Rewrites a probe class in place, logging what it drops.
    *
    * @return whether anything was changed
    */
   static boolean rewrite(ClassNode cn) {
+    return rewrite(cn, true);
+  }
+
+  private static boolean rewrite(ClassNode cn, boolean report) {
     boolean changed = false;
+    boolean dtraceCalls = false;
     MethodNode clinit = null;
     for (MethodNode mn : cn.methods) {
       if ("<clinit>".equals(mn.name)) {
         clinit = mn;
       }
-      changed |= rewriteCalls(cn, mn);
+      int result = rewriteCalls(mn);
+      changed |= (result & CHANGED) != 0;
+      dtraceCalls |= (result & DTRACE) != 0;
     }
-    if (annotationValue(cn.visibleAnnotations, DTRACE_DESC) != null
-        || annotationValue(cn.invisibleAnnotations, DTRACE_DESC) != null
-        || annotationValue(cn.visibleAnnotations, DTRACE_REF_DESC) != null
-        || annotationValue(cn.invisibleAnnotations, DTRACE_REF_DESC) != null) {
-      warnDTrace(cn, "its @DTrace/@DTraceRef D-script is ignored");
+    boolean dtraceScript =
+        annotationValue(cn.visibleAnnotations, DTRACE_DESC) != null
+            || annotationValue(cn.invisibleAnnotations, DTRACE_DESC) != null
+            || annotationValue(cn.visibleAnnotations, DTRACE_REF_DESC) != null
+            || annotationValue(cn.invisibleAnnotations, DTRACE_REF_DESC) != null;
+    if (report && (dtraceCalls || dtraceScript)) {
+      String what =
+          dtraceCalls && dtraceScript
+              ? "its dtraceProbe calls do nothing and return 0, and its @DTrace/@DTraceRef"
+                  + " D-script is ignored"
+              : dtraceCalls
+                  ? "its dtraceProbe calls do nothing and return 0"
+                  : "its @DTrace/@DTraceRef D-script is ignored";
+      log.warn("Probe {} uses DTrace, which BTrace no longer supports; {}", cn.name, what);
     }
     if (clinit != null) {
-      changed |= addStartActions(cn, clinit);
+      changed |= addStartActions(cn, clinit, report);
     }
     return changed;
   }
 
-  private static boolean rewriteCalls(ClassNode cn, MethodNode mn) {
-    boolean changed = false;
+  private static final int CHANGED = 1;
+  private static final int DTRACE = 2;
+
+  private static int rewriteCalls(MethodNode mn) {
+    int result = 0;
     ListIterator<AbstractInsnNode> it = mn.instructions.iterator();
     while (it.hasNext()) {
       AbstractInsnNode insn = it.next();
@@ -154,44 +194,42 @@ final class LegacyExtensionUsageRewriter {
       }
       MethodInsnNode min = (MethodInsnNode) insn;
       if (isDTraceProbe(min)) {
-        // BTrace has no DTrace support any more: drop the arguments, return 0
-        warnDTrace(cn, "its dtraceProbe calls do nothing");
+        // BTrace has no DTrace support any more: drop the arguments, last one (top of stack)
+        // first, and return 0
         it.remove();
-        for (Type arg : Type.getArgumentTypes(min.desc)) {
-          it.add(new InsnNode(arg.getSize() == 2 ? Opcodes.POP2 : Opcodes.POP));
+        Type[] args = Type.getArgumentTypes(min.desc);
+        for (int i = args.length - 1; i >= 0; i--) {
+          it.add(new InsnNode(args[i].getSize() == 2 ? Opcodes.POP2 : Opcodes.POP));
         }
         it.add(new InsnNode(Opcodes.ICONST_0));
-        changed = true;
+        result |= CHANGED | DTRACE;
         continue;
       }
       AbstractInsnNode replacement = replacementFor(min);
       if (replacement != null) {
         it.set(replacement);
-        changed = true;
+        result |= CHANGED;
       }
     }
-    return changed;
+    return result;
   }
 
   private static boolean isDTraceProbe(MethodInsnNode min) {
     return min.getOpcode() == Opcodes.INVOKESTATIC
         && ((BTRACE_UTILS.equals(min.owner) && "dtraceProbe".equals(min.name))
-            || (BTRACE_UTILS_D.equals(min.owner) && "probe".equals(min.name)));
-  }
-
-  private static void warnDTrace(ClassNode cn, String what) {
-    if (!dtraceWarned) {
-      dtraceWarned = true;
-      log.warn("Probe {} uses DTrace, which BTrace no longer supports; {}", cn.name, what);
-    } else {
-      log.debug("Probe {} uses DTrace; {}", cn.name, what);
-    }
+            || (BTRACE_UTILS_D.equals(min.owner) && "probe".equals(min.name))
+            // 1.x D.probe, after ProbeUpgradeVisitor_1_2 folded the nested classes into BTraceUtils
+            || (BTRACE_UTILS.equals(min.owner) && "probe".equals(min.name)));
   }
 
   private static AbstractInsnNode replacementFor(MethodInsnNode min) {
     if (min.getOpcode() == Opcodes.INVOKESTATIC) {
       if ((BTRACE_UTILS.equals(min.owner) || BTRACE_UTILS_COUNTERS.equals(min.owner))
           && PERF_READS.contains(min.name)) {
+        return ExtensionCalls.call(min.name, min.desc, JVMSTAT_SERVICE, 0);
+      }
+      if (RUNTIME_STATIC.equals(min.owner) && PERF_COUNTER_METHODS.contains(min.name)) {
+        // 1.x: static methods with the service's own parameters
         return ExtensionCalls.call(min.name, min.desc, JVMSTAT_SERVICE, 0);
       }
       return null;
@@ -204,36 +242,42 @@ final class LegacyExtensionUsageRewriter {
     return null;
   }
 
-  private static boolean addStartActions(ClassNode cn, MethodNode clinit) {
-    InsnList actions = new InsnList();
-    if (hasPropertyFields(cn) && !contains(clinit, JMX_SERVICE, "register")) {
+  private static boolean addStartActions(ClassNode cn, MethodNode clinit, boolean report) {
+    if (!hasPropertyFields(cn) || contains(clinit, JMX_SERVICE, "register")) {
+      return false;
+    }
+    // the preprocessor starts the runtime before every return of the static initializer, so
+    // register on each of those paths
+    List<AbstractInsnNode> starts = runtimeStarts(clinit);
+    if (starts.isEmpty()) {
+      if (report) {
+        log.warn(
+            "Probe {} has @Property fields but no runtime start; not exposing them as an MBean",
+            cn.name);
+      }
+      return false;
+    }
+    for (AbstractInsnNode start : starts) {
+      InsnList actions = new InsnList();
       actions.add(new LdcInsnNode(Type.getObjectType(cn.name)));
       actions.add(ExtensionCalls.call("register", "(Ljava/lang/Class;)V", JMX_SERVICE, 0));
+      clinit.instructions.insertBefore(start, actions);
     }
-    if (actions.size() == 0) {
-      return false;
-    }
-    AbstractInsnNode start = findRuntimeStart(clinit);
-    if (start == null) {
-      log.warn(
-          "Probe {} has @Property fields but no runtime start; not exposing them as an MBean",
-          cn.name);
-      return false;
-    }
-    clinit.instructions.insertBefore(start, actions);
     return true;
   }
 
-  private static AbstractInsnNode findRuntimeStart(MethodNode clinit) {
+  private static List<AbstractInsnNode> runtimeStarts(MethodNode clinit) {
+    List<AbstractInsnNode> starts = new ArrayList<>();
     for (AbstractInsnNode n = clinit.instructions.getFirst(); n != null; n = n.getNext()) {
       if (n instanceof MethodInsnNode) {
         MethodInsnNode min = (MethodInsnNode) n;
-        if (RUNTIME_BRIDGE.equals(min.owner) && "start".equals(min.name)) {
-          return min;
+        if ("start".equals(min.name)
+            && (RUNTIME_BRIDGE.equals(min.owner) || RUNTIME_STATIC.equals(min.owner))) {
+          starts.add(min);
         }
       }
     }
-    return null;
+    return starts;
   }
 
   private static boolean contains(MethodNode mn, String service, String method) {

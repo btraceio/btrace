@@ -97,7 +97,8 @@ final class InjectedServiceUse {
                         && bsmArgs.length >= 1) {
                       String service = String.valueOf(bsmArgs[0]);
                       uses.putIfAbsent(
-                          "call:" + service, new InjectedServiceUse(name, service, 0, "", true));
+                          "call:" + service,
+                          new InjectedServiceUse(name, service, 0, "THROW", true));
                     }
                   }
                 };

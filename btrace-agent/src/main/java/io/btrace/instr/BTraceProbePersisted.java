@@ -311,7 +311,8 @@ public class BTraceProbePersisted implements BTraceProbe {
     dis.readFully(dataHolder);
     dataHolder = ProbePackageMigrator.migrate(dataHolder);
     if (dataHolder.length > 0) {
-      dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder);
+      // the full class, rewritten next, reports what is dropped
+      dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false);
     }
     if (dataHolder.length > 0 && isClassRenamed()) {
       dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
@@ -757,7 +758,8 @@ public class BTraceProbePersisted implements BTraceProbe {
     dataHolder =
         LegacyExtensionUsageRewriter.rewrite(
             ProbePackageMigrator.migrate(
-                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder))));
+                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder))),
+            false);
   }
 
   private void verifyBytecode() throws VerifierException {

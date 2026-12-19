@@ -27,11 +27,19 @@ btraceExtension {
 
 dependencies {
     apiCompileOnly project(':btrace-core')
-    implImplementation project(':btrace-core')
-    implementation libs.slf4j
+    // compile-only: the agent provides btrace-core on the bootstrap path, and bundling its Apache
+    // classes in this GPL-licensed impl jar would mislabel them
+    implCompileOnly project(':btrace-core')
     testImplementation libs.junit.jupiter
 }
 
 test {
     useJUnitPlatform()
+    // the tests create perf counters through jdk.internal.perf, which the agent exports to the
+    // extension at run time (@RequiresExports)
+    jvmArgumentProviders.add({
+        javaLauncher.get().metadata.languageVersion.asInt() >= 9
+            ? ['--add-exports', 'java.base/jdk.internal.perf=ALL-UNNAMED']
+            : []
+    } as CommandLineArgumentProvider)
 }

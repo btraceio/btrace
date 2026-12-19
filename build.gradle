@@ -101,6 +101,11 @@ tasks.register('verifyReleaseExtensionPublications') {
                     }
                 }
                 if (xml.licenses.license.size() == 0) failures << "${path}: POM has no <licenses>"
+                def gplLicensed = path in gplClasspathExceptionProjects
+                def licenseNames = xml.licenses.license.name*.text()
+                if (gplLicensed != licenseNames.any { it.contains('General Public License') }) {
+                    failures << "${path}: POM licenses ${licenseNames} do not match the project's ${gplLicensed ? 'GPLv2 with the Classpath Exception' : 'Apache License'}"
+                }
                 if (xml.developers.developer.size() == 0) failures << "${path}: POM has no <developers>"
                 if (xml.scm.url.text().trim().isEmpty()) failures << "${path}: POM has no <scm>"
             }

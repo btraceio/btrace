@@ -32,7 +32,9 @@ import static io.btrace.core.BTraceUtils.println;
  * called. This thread count may be accessed
  * from outside the process. The @Export annotated
  * fields are mapped to jvmstat counters. The counter
- * name is "btrace." + <className> + "." + <fieldName>
+ * name is "btrace." + <className> + "." + <fieldName>,
+ * where <className> is the internal class name: a probe
+ * in a package gets slashes, e.g. btrace.com/example/X.count
  *
  * Needs the btrace-jvmstat extension, which ships with BTrace
  * and must be allowed in the target JVM's permission policy

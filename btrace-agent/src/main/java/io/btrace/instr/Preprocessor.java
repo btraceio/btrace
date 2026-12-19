@@ -1660,7 +1660,13 @@ final class Preprocessor {
   }
 
   private String perfCounterName(ClassNode cn, String fieldName) {
-    return BTRACE_COUNTER_PREFIX + Type.getObjectType(cn.name).getInternalName() + "." + fieldName;
+    // a probe the agent compiled from source has already been renamed to its per-client
+    // auxiliary class; name the counter after the declared class, as a precompiled probe does
+    String className =
+        cn instanceof BTraceProbeNode
+            ? ((BTraceProbeNode) cn).getDeclaredClassName().replace('.', '/')
+            : cn.name;
+    return BTRACE_COUNTER_PREFIX + className + "." + fieldName;
   }
 
   private String boxDesc(String desc) {

@@ -79,6 +79,10 @@ public interface PerfCounters {
 
   void putPerfFloat(float value, String name);
 
+  double getPerfDouble(String name);
+
+  void putPerfDouble(double value, String name);
+
   long getPerfLong(String name);
 
   void putPerfLong(long value, String name);

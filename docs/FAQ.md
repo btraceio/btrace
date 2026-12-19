@@ -474,9 +474,11 @@ event contains and how `-Dbtrace.telemetry` interacts with the agent argument.
 Yes, in two ways that come with BTrace as extensions:
 
 - `@Export` publishes a field as a jvmstat perf counter named `btrace.<probe class>.<field>`
-  (the `btrace-jvmstat` extension).
-- `@Property` exposes a field as an attribute of a JMX MBean in the `btrace` domain, named after
-  the loaded probe class (the `btrace-jmx` extension).
+  (the `btrace-jvmstat` extension). The class name is the internal one, so a probe in a package
+  gets slashes: `btrace.com/example/MyProbe.count`.
+- `@Property` exposes a field as an attribute of a JMX MBean in the `btrace` domain (the
+  `btrace-jmx` extension). The MBean is `btrace:name=<name>` with the `@BTrace(name = ...)` value
+  if the probe sets one, otherwise the loaded probe class name.
 
 Both extensions are privileged: they read JDK-internal perf data or the probe's fields
 reflectively, so the target JVM's permission policy must allow them before such a probe deploys.
@@ -489,7 +491,7 @@ btracex policy set --allowExtensions btrace-jvmstat,btrace-jmx
 `policy set --allowExtensions` replaces the allow list, so name every extension you want allowed.
 For a JVM started with the agent, `allowExtensions=btrace-jvmstat,btrace-jmx` among the
 `-javaagent` arguments does the same. Without the grant the probe is refused with a message naming
-the blocked extension. See [Permission Policy](PermissionPolicy.md).
+the extension service it needs and why that service is unavailable. See [Permission Policy](PermissionPolicy.md).
 
 ```java
 @BTrace
@@ -519,6 +521,9 @@ JMX client. Inside a probe, read any perf counter, the JVM's own included, throu
 `io.btrace.jvmstat.PerfCounters` service:
 
 ```java
+import io.btrace.core.annotations.Injected;
+import io.btrace.jvmstat.PerfCounters;
+...
 @Injected
 private static PerfCounters perf;
 ...

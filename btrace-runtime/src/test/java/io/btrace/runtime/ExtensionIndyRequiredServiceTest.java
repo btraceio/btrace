@@ -69,6 +69,13 @@ class ExtensionIndyRequiredServiceTest {
   }
 
   @Test
+  void throwModeIsReportedEvenUnderGlobalShimMode() {
+    // direct service calls (perf counters, @Property) have no fallback and are scanned as THROW
+    System.setProperty("btrace.extension.shimMode", "shim");
+    assertTrue(ExtensionIndy.requiredServiceProblem("x.BlockedService", 0, "THROW") != null);
+  }
+
+  @Test
   void availableServiceIsNotReported() {
     assertNull(ExtensionIndy.requiredServiceProblem("x.WorkingService", 0, "UNSPECIFIED"));
   }

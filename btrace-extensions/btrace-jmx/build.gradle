@@ -27,7 +27,9 @@ btraceExtension {
 
 dependencies {
     apiCompileOnly project(':btrace-core')
-    implImplementation project(':btrace-core')
+    // compile-only: the agent provides btrace-core on the bootstrap path, and bundling its Apache
+    // classes in this GPL-licensed impl jar would mislabel them
+    implCompileOnly project(':btrace-core')
     implementation libs.slf4j
     testImplementation libs.junit.jupiter
 }

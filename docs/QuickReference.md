@@ -260,7 +260,8 @@ it, via `BTraceUtils.setInstrumentationLevel(n)` (typically from `@OnEvent`). Ga
 `MethodHandle` guard in front of the handler; no classes are retransformed when the level changes.
 
 ### @Export
-Export a field as a jvmstat perf counter named `btrace.<class>.<field>`, readable from outside the
+Export a field as a jvmstat perf counter named `btrace.<class>.<field>`, where `<class>` is the
+internal class name (`btrace.com/example/MyProbe.count` for a packaged probe), readable from outside the
 process (for example with `jcmd <pid> PerfCounter.print`). Provided by the `btrace-jvmstat`
 extension, which the permission policy must allow because it uses JDK-internal perf data
 (`btracex policy set --allowExtensions btrace-jvmstat`, or `allowPrivileged=true`). Read counters
@@ -273,8 +274,8 @@ private static long counter;
 ### @Property
 Expose a field as an attribute of a JMX MBean registered for the probe. Provided by the
 `btrace-jmx` extension, which the permission policy must also allow (it reads the probe's fields
-reflectively). The MBean is in the `btrace` domain, named after the loaded probe class, and is unregistered when
-the probe exits.
+reflectively). The MBean is `btrace:name=<name>`, with the `@BTrace(name = ...)` value if
+the probe sets one and otherwise the loaded probe class name, and is unregistered when the probe exits.
 ```java
 @Property
 public static String configValue = "default";

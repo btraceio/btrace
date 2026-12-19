@@ -107,8 +107,9 @@ sdkman_license=$(unzip -p "$SDKMAN_ARCHIVE" LICENSE 2>/dev/null) \
 
 # btrace-jvmstat and btrace-jmx carry code Sun Microsystems developed for BTrace and stay under
 # GPLv2 with the Classpath Exception; each must ship that license and the attribution with it.
+[[ -d "$DIST/extensions" ]] || fail "distribution does not contain an extensions directory"
 for gpl_ext in btrace-jvmstat btrace-jmx; do
-  ext_zip=$(find "$DIST/extensions" -maxdepth 1 -name "${gpl_ext}-*-extension.zip" -print -quit 2>/dev/null)
+  ext_zip=$(find "$DIST/extensions" -maxdepth 1 -name "${gpl_ext}-*-extension.zip" -print -quit 2>/dev/null || true)
   [[ -n "$ext_zip" ]] || fail "distribution does not contain the $gpl_ext extension"
   ext_license=$(unzip -p "$ext_zip" LICENSE 2>/dev/null) || fail "$gpl_ext does not contain LICENSE"
   [[ "$ext_license" == *"GNU General Public License"* && "$ext_license" == *'"CLASSPATH" EXCEPTION TO THE GPL'* ]] \

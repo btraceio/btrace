@@ -37,8 +37,9 @@ import static io.btrace.BTrace.str;
  *
  *   btracex policy set --allowExtensions btrace-jmx
  *
- * The MBean is in the "btrace" domain, named after the
- * loaded probe class, and is unregistered when the probe
+ * The MBean is btrace:name=<name>, with the @BTrace(name)
+ * value if the probe sets one and otherwise the loaded
+ * probe class name, and is unregistered when the probe
  * exits.
  */
 @BTrace

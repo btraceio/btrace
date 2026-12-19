@@ -529,6 +529,14 @@ btraceFatAgent {
     relocate 'org.slf4j', 'io.btrace.libs.org.slf4j'
 }
 
+// BTrace's own license and notice at the fat agent's META-INF. Each embedded extension carries
+// its own under META-INF/btrace-extensions/<id>/ (btrace-jvmstat and btrace-jmx are GPLv2 with
+// the Classpath Exception).
+tasks.named('fatAgentJar') {
+    from(file('src/main/resources/LICENSE')) { into 'META-INF' }
+    from(rootProject.file('NOTICE')) { into 'META-INF' }
+}
+
 task fixPermissions {
     onlyIf {
         !OperatingSystem.current().isWindows()
@@ -743,6 +751,18 @@ task verifyEmbeddedExtensions {
                 "${jar.name} embeds ${actual} but the release set is ${expected}. " +
                 'Publishing this would ship the wrong extensions. If the release set changed, ' +
                 'update releaseExtensionProjects and publishedExtensionIds together.')
+        }
+        // GPLv2 code must travel with its license and attribution, and BTrace's own with its
+        def required = ['META-INF/LICENSE', 'META-INF/NOTICE'] +
+            ['btrace-jvmstat', 'btrace-jmx'].collectMany { id ->
+                ["META-INF/btrace-extensions/${id}/LICENSE".toString(),
+                 "META-INF/btrace-extensions/${id}/NOTICE".toString()]
+            }
+        def missing = new java.util.jar.JarFile(jar).withCloseable { j ->
+            required.findAll { j.getEntry(it) == null }
+        }
+        if (missing) {
+            throw new GradleException("${jar.name} is missing license files: ${missing}")
         }
         logger.lifecycle("[dist] Verified embedded extensions: ${actual.join(', ')}")
     }
@@ -1137,9 +1157,15 @@ def addPomDetails(node, name) {
     scmNode.appendNode('connection', 'scm:git:https://github.com/btraceio/btrace.git')
     scmNode.appendNode('developerConnection', 'scm:git:https://github.com/btraceio/btrace.git')
 
-    def licenseNode = node.appendNode('licenses').appendNode('license')
+    def licensesNode = node.appendNode('licenses')
+    def licenseNode = licensesNode.appendNode('license')
     licenseNode.appendNode('name', 'The Apache License, Version 2.0')
     licenseNode.appendNode('url', 'https://www.apache.org/licenses/LICENSE-2.0.txt')
+    // the embedded btrace-jvmstat and btrace-jmx extensions
+    def gplNode = licensesNode.appendNode('license')
+    gplNode.appendNode('name', 'GNU General Public License, version 2, with the Classpath Exception')
+    gplNode.appendNode('url', 'https://openjdk.org/legal/gplv2+ce.html')
+    gplNode.appendNode('comments', 'Applies to the embedded btrace-jvmstat and btrace-jmx extensions')
 
     def developerNode = node.appendNode('developers').appendNode('developer')
     developerNode.appendNode('id', 'jbachorik')

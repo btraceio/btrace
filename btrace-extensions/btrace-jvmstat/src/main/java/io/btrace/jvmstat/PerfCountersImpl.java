@@ -55,8 +55,20 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
   private static final String NO_JVMSTAT =
       "jvmstat not supported, do you have tools.jar (or classes.jar) in CLASSPATH?";
 
-  // performance counters created for @Export fields, shared by all probes of this JVM
-  private static final Map<String, ByteBuffer> counters = new ConcurrentHashMap<>();
+  // performance counters created for @Export fields, shared by all probes of this JVM; the JDK
+  // perf memory cannot free a counter, so a redeployed probe reuses the one it created before
+  private static final Map<String, Counter> counters = new ConcurrentHashMap<>();
+
+  /** A perf counter buffer and whether it holds a number (a long) or a string. */
+  private static final class Counter {
+    final boolean string;
+    final ByteBuffer buffer;
+
+    Counter(boolean string, ByteBuffer buffer) {
+      this.string = string;
+      this.buffer = buffer;
+    }
+  }
 
   private static volatile Object perf;
   private static volatile Method createLong;
@@ -160,16 +172,18 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
       case 'F':
       case 'D':
         {
-          long initValue = (value != null) ? ((Number) value).longValue() : 0L;
-          ByteBuffer existing = counters.get(name);
-          if (existing != null) {
-            // a redeployed probe reuses the counter it created before
-            putPerfLong(initValue, name);
-            return;
+          long initValue = initialBits(tc, value);
+          synchronized (counters) {
+            Counter existing = counters.get(name);
+            if (existing != null) {
+              requireKind(existing, false, name);
+              putPerfLong(initValue, name);
+              return;
+            }
+            ByteBuffer b = createLong(name, initValue);
+            b.order(ByteOrder.nativeOrder());
+            counters.put(name, new Counter(false, b));
           }
-          ByteBuffer b = createLong(name, initValue);
-          b.order(ByteOrder.nativeOrder());
-          counters.put(name, b);
         }
         break;
 
@@ -178,23 +192,78 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
       case 'L':
         {
           if (desc.equals("Ljava/lang/String;")) {
-            if (counters.containsKey(name)) {
-              putPerfString(value != null ? (String) value : "", name);
-              return;
+            synchronized (counters) {
+              Counter existing = counters.get(name);
+              if (existing != null) {
+                requireKind(existing, true, name);
+                putPerfString(value != null ? (String) value : "", name);
+                return;
+              }
+              byte[] buf;
+              if (value != null) {
+                buf = getStringBytes((String) value);
+              } else {
+                buf = new byte[PERF_STRING_LIMIT];
+                buf[0] = '\0';
+              }
+              ByteBuffer b = createByteArray(name, buf);
+              counters.put(name, new Counter(true, b));
             }
-            byte[] buf;
-            if (value != null) {
-              buf = getStringBytes((String) value);
-            } else {
-              buf = new byte[PERF_STRING_LIMIT];
-              buf[0] = '\0';
-            }
-            ByteBuffer b = createByteArray(name, buf);
-            counters.put(name, b);
           }
         }
         break;
     }
+  }
+
+  /**
+   * The bits a numeric counter starts with, in the form its getter reads back: floats and doubles
+   * as their raw IEEE bits, booleans as 0 or 1, chars as their code.
+   */
+  private static long initialBits(char type, Object value) {
+    if (value == null) {
+      return 0L;
+    }
+    switch (type) {
+      case 'Z':
+        return ((Boolean) value) ? 1L : 0L;
+      case 'C':
+        return (Character) value;
+      case 'F':
+        return Float.floatToRawIntBits(((Number) value).floatValue());
+      case 'D':
+        return Double.doubleToRawLongBits(((Number) value).doubleValue());
+      default:
+        return ((Number) value).longValue();
+    }
+  }
+
+  /**
+   * The JVM refuses a second counter of the same name, so a redeployed probe that changed an
+   * {@code @Export} field between a number and a String cannot get a counter of the new kind.
+   */
+  private static void requireKind(Counter existing, boolean string, String name) {
+    if (existing.string != string) {
+      throw new IllegalStateException(
+          "perf counter "
+              + name
+              + " already exists as a "
+              + (existing.string ? "string" : "number")
+              + " and the JVM cannot replace it; rename the @Export field or restart the"
+              + " application");
+    }
+  }
+
+  private static ByteBuffer buffer(String name, boolean string) {
+    Counter c = counters.get(name);
+    if (c == null) {
+      throw new IllegalStateException(
+          "no perf counter " + name + " was created; is it an initialized @Export field?");
+    }
+    if (c.string != string) {
+      throw new IllegalStateException(
+          "perf counter " + name + " holds a " + (c.string ? "string" : "number"));
+    }
+    return c.buffer;
   }
 
   /** Return the value of integer perf. counter of given name. */
@@ -223,11 +292,23 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
     putPerfInt(i, name);
   }
 
+  /** Return the value of double perf. counter of given name. */
+  @Override
+  public double getPerfDouble(String name) {
+    return Double.longBitsToDouble(getPerfLong(name));
+  }
+
+  /** Write the value of double perf. counter of given name. */
+  @Override
+  public void putPerfDouble(double value, String name) {
+    putPerfLong(Double.doubleToRawLongBits(value), name);
+  }
+
   /** Return the value of long perf. counter of given name. */
   @Override
   @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
   public long getPerfLong(String name) {
-    ByteBuffer b = counters.get(name);
+    ByteBuffer b = buffer(name, false);
     synchronized (b) {
       long l = b.getLong();
       b.rewind();
@@ -239,7 +320,7 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
   @Override
   @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
   public void putPerfLong(long value, String name) {
-    ByteBuffer b = counters.get(name);
+    ByteBuffer b = buffer(name, false);
     synchronized (b) {
       b.putLong(value);
       b.rewind();
@@ -250,7 +331,7 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
   @Override
   @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
   public String getPerfString(String name) {
-    ByteBuffer b = counters.get(name);
+    ByteBuffer b = buffer(name, true);
     byte[] buf = new byte[b.limit()];
     byte t = 0;
     int i = 0;
@@ -267,15 +348,19 @@ public final class PerfCountersImpl extends Extension implements PerfCounters {
   @Override
   @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
   public void putPerfString(String value, String name) {
-    ByteBuffer b = counters.get(name);
-    byte[] v = getStringBytes(value);
+    ByteBuffer b = buffer(name, true);
+    byte[] v = value.getBytes(StandardCharsets.UTF_8);
     synchronized (b) {
-      // a value longer than the counter is cut, keeping the terminating zero
-      int len = Math.min(v.length, b.limit());
-      b.put(v, 0, len);
-      if (len < v.length && len > 0) {
-        b.put(len - 1, (byte) '\0');
+      // a value longer than the counter is cut at a character boundary, keeping the
+      // terminating zero
+      int len = Math.min(v.length, b.limit() - 1);
+      if (len < v.length) {
+        while (len > 0 && (v[len] & 0xC0) == 0x80) {
+          len--;
+        }
       }
+      b.put(v, 0, len);
+      b.put((byte) '\0');
       b.rewind();
     }
   }

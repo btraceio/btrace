@@ -902,6 +902,9 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       log.error("BTrace exit cleanup failed", t);
       outcome.append("runtime=failed");
     }
+    // exitImpl closes the extensions as its last step; if it failed before that, close them here
+    // so that what they registered (the @Property MBean, for one) does not outlive the probe
+    cleanupExtensions();
     try {
       cleanupRuntime();
     } catch (Throwable t) {

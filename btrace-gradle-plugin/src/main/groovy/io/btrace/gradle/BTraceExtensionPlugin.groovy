@@ -1416,6 +1416,7 @@ class BTraceExtensionPlugin implements Plugin<Project> {
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE
             from({ apiSourceTree() })
             from(project.sourceSets.main.resources)
+            from(licenseTexts()) { into 'META-INF' }
         }
         def apiJavadoc = project.tasks.register('apiJavadoc', Javadoc) {
             dependsOn(authoredCompileTask)
@@ -1429,6 +1430,7 @@ class BTraceExtensionPlugin implements Plugin<Project> {
             archiveBaseName = project.name
             archiveClassifier = 'api-javadoc'
             from apiJavadoc.map { it.destinationDir }
+            from(licenseTexts()) { into 'META-INF' }
         }
 
         // Configure publishing if maven-publish is present
