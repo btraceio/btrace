@@ -2775,35 +2775,6 @@ public class BTraceUtils {
     Export.serialize(obj, fileName);
   }
 
-  /**
-   * Creates an XML document to persist the tree of the all transitively reachable objects from
-   * given "root" object.
-   */
-  public static String toXML(Object obj) {
-    return Export.toXML(obj);
-  }
-
-  /**
-   * Writes an XML document to persist the tree of the all the transitively reachable objects from
-   * the given "root" object. Under the current dir of traced app, ./btrace&lt;pid&gt;/btrace-class/
-   * directory is created. Under that directory, a file of the given fileName is created.
-   */
-  public static void writeXML(Object obj, String fileName) {
-    Export.writeXML(obj, fileName);
-  }
-
-  /**
-   * Writes a .dot document to persist the tree of the all the transitively reachable objects from
-   * the given "root" object. .dot documents can be viewed by Graphviz application
-   * (www.graphviz.org) Under the current dir of traced app, ./btrace&lt;pid&gt;/btrace-class/
-   * directory is created. Under that directory, a file of the given fileName is created.
-   *
-   * @since 1.1
-   */
-  public static void writeDOT(Object obj, String fileName) {
-    Export.writeDOT(obj, fileName);
-  }
-
   // speculative buffer management
 
   /**
@@ -5531,36 +5502,6 @@ public class BTraceUtils {
      */
     public static void serialize(Serializable obj, String fileName) {
       BTraceRuntime.serialize(obj, fileName);
-    }
-
-    /**
-     * Creates an XML document to persist the tree of the all transitively reachable objects from
-     * given "root" object.
-     */
-    public static String toXML(Object obj) {
-      return BTraceRuntime.toXML(obj);
-    }
-
-    /**
-     * Writes an XML document to persist the tree of the all the transitively reachable objects from
-     * the given "root" object. Under the current dir of traced app,
-     * ./btrace&lt;pid&gt;/btrace-class/ directory is created. Under that directory, a file of the
-     * given fileName is created.
-     */
-    public static void writeXML(Object obj, String fileName) {
-      BTraceRuntime.writeXML(obj, fileName);
-    }
-
-    /**
-     * Writes a .dot document to persist the tree of the all the transitively reachable objects from
-     * the given "root" object. .dot documents can be viewed by Graphviz application
-     * (www.graphviz.org) Under the current dir of traced app, ./btrace&lt;pid&gt;/btrace-class/
-     * directory is created. Under that directory, a file of the given fileName is created.
-     *
-     * @since 1.1
-     */
-    public static void writeDOT(Object obj, String fileName) {
-      BTraceRuntime.writeDOT(obj, fileName);
     }
   }
 

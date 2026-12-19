@@ -39,12 +39,8 @@ import io.btrace.core.handlers.ExitHandler;
 import io.btrace.core.handlers.LowMemoryHandler;
 import io.btrace.core.handlers.TimerHandler;
 import io.btrace.runtime.profiling.MethodInvocationProfiler;
-import java.io.BufferedInputStream;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.instrument.Instrumentation;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -58,10 +54,6 @@ import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.AccessController;
 import java.security.PrivilegedExceptionAction;
 import java.util.Arrays;
@@ -71,7 +63,6 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -146,7 +137,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     }
   }
 
-  private static Properties dotWriterProps;
   private static final boolean messageTimestamp = false;
 
   // Few MBeans used to implement certain built-in functions
@@ -740,65 +730,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   // Direct access to extension implementations is not supported; services are injected via
   // invokedynamic and resolved by the bridge.
-
-  @Override
-  public final String toXML(Object obj) {
-    try {
-      return XMLSerializer.toXML(obj);
-    } catch (RuntimeException re) {
-      throw re;
-    } catch (Exception exp) {
-      throw new RuntimeException(exp);
-    }
-  }
-
-  @Override
-  public final void writeXML(Object obj, String fileName) {
-    try {
-      Path p = FileSystems.getDefault().getPath(resolveFileName(fileName));
-      try (BufferedWriter bw = Files.newBufferedWriter(p, StandardCharsets.UTF_8)) {
-        XMLSerializer.write(obj, bw);
-      }
-    } catch (RuntimeException re) {
-      throw re;
-    } catch (Exception exp) {
-      throw new RuntimeException(exp);
-    }
-  }
-
-  private static synchronized void initDOTWriterProps() {
-    if (dotWriterProps == null) {
-      dotWriterProps = new Properties();
-      InputStream is =
-          BTraceRuntime.class.getResourceAsStream("resources/btrace.dotwriter.properties");
-      if (is != null) {
-        try {
-          dotWriterProps.load(is);
-        } catch (IOException ioExp) {
-          log.warn("Failed to load DOTWriter properties from classpath", ioExp);
-        }
-      }
-      try {
-        String home = System.getProperty("user.home");
-        File file = new File(home, "btrace.dotwriter.properties");
-        if (file.exists() && file.isFile()) {
-          is = new BufferedInputStream(new FileInputStream(file));
-          dotWriterProps.load(is);
-        }
-      } catch (Exception exp) {
-        log.warn("Failed to load DOTWriter properties from user home", exp);
-      }
-    }
-  }
-
-  @Override
-  public final void writeDOT(Object obj, String fileName) {
-    DOTWriter writer = new DOTWriter(resolveFileName(fileName));
-    initDOTWriterProps();
-    writer.customize(dotWriterProps);
-    writer.addNode(null, obj);
-    writer.close();
-  }
 
   // profiling related methods
   /**

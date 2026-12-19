@@ -64,7 +64,6 @@ public final class BTraceRuntime {
   // we need Unsafe to load BTrace class bytes as
   // bootstrap class
   private static volatile Unsafe unsafe = null;
-  private static Properties dotWriterProps;
   // this field is 'back-set' by the agent at startup thus needs to remain non-final
   private static volatile BTraceRuntimeAccessor rtAccessor = new NoRuntimeAccessor();
   private static final String INDENT = "    ";
@@ -922,18 +921,6 @@ public final class BTraceRuntime {
     }
   }
 
-  static String toXML(Object obj) {
-    return getRt().toXML(obj);
-  }
-
-  static void writeXML(Object obj, String fileName) {
-    getRt().writeXML(obj, fileName);
-  }
-
-  static void writeDOT(Object obj, String fileName) {
-    getRt().writeDOT(obj, fileName);
-  }
-
   static void deadlocks(boolean stackTrace) {
     ThreadMXBean mbean = getRt().getThreadMXBean();
     if (mbean.isSynchronizerUsageSupported()) {
@@ -1127,12 +1114,6 @@ public final class BTraceRuntime {
     String $(int n);
 
     String $(String key);
-
-    String toXML(Object obj);
-
-    void writeXML(Object obj, String fileName);
-
-    void writeDOT(Object obj, String fileName);
 
     Profiler newProfiler();
 
