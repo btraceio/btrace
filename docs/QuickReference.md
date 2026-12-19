@@ -650,7 +650,7 @@ closed. Generated credentials are removed at shutdown. Remote prepared mode is u
 3.0.0.
 
 ### Wire Protocol
-Client and agent communicate over a pluggable wire protocol: V1 (Java serialization, backward compatible) and V2 (binary, faster). The version is auto-negotiated by default. System properties:
+Client and agent communicate over a pluggable wire protocol: V1 (Java serialization, backward compatible; deprecated since 3.1.0 and to be removed in a future release) and V2 (binary, faster). The version is auto-negotiated by default. System properties:
 
 | Property | Default | Description |
 |----------|---------|-------------|

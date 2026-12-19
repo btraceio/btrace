@@ -115,6 +115,7 @@ public interface WireProtocol extends Closeable {
    * @return a WireProtocol instance for the specified version
    * @throws IOException if protocol initialization fails
    */
+  @SuppressWarnings("deprecation") // V1 stays supported until it is removed
   static WireProtocol create(
       ProtocolVersion version, InputStream inputStream, OutputStream outputStream)
       throws IOException {

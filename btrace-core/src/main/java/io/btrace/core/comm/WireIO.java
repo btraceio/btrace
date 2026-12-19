@@ -28,6 +28,13 @@ import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
 
+/**
+ * Reads and writes commands for the V1 wire protocol, which uses Java serialization.
+ *
+ * @deprecated The V1 protocol is deprecated since 3.1.0 and will be removed in a future release.
+ *     Use the V2 binary protocol ({@link BinaryWireProtocol}) instead.
+ */
+@Deprecated
 public class WireIO {
   public static final int VERSION = 1;
 

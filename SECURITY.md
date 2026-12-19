@@ -43,6 +43,17 @@ Block the agent port at the firewall and avoid exposing it to untrusted networks
 | `btrace.comm.allowV1` | `true` | Gate for the V1 protocol, read by `ProtocolConfig`. Set `-Dbtrace.comm.allowV1=false` on the target JVM to reject V1 clients (V2-only). |
 | `WireIO` limits | `TypedEncoding.MAX_*` | `MAX_CODE_BYTES=20MB`, `MAX_PARAMS=1000`, `MAX_KEY_LEN=4096`, `MAX_MAP_SIZE=10000`, etc. |
 
+### V1 Protocol Deprecation (3.1.0)
+
+The V1 wire protocol (Java serialization: `WireIO`, `JavaSerializationProtocol`) is deprecated
+as of 3.1.0 and will be removed in a future release. It stays enabled by default
+(`btrace.comm.allowV1=true`) so that 2.x clients can still attach to a 3.x agent. Each
+connection that negotiates V1 logs one warning, on the agent and on the client.
+
+BTrace 3.x clients and agents negotiate V2 by default, so most installations do not use V1.
+To find out whether yours does, look for the warning, or set `-Dbtrace.comm.allowV1=false` on
+the target JVM, which refuses V1 clients now and is the behaviour once V1 is removed.
+
 ### Forward-Port Note
 
 Branches after `f5a8ef2` introduced `BinaryWireProtocol` (V2, magic `BTR2`) and `JavaSerializationProtocol` (V1). The V2-only gate is defined in `ProtocolConfig` (`btrace.comm.allowV1`) and enforced in `RemoteClient`.

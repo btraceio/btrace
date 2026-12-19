@@ -416,7 +416,11 @@ public class Client {
     return createV1Protocol(socket);
   }
 
+  @SuppressWarnings("deprecation") // V1 stays supported until it is removed
   private WireProtocol createV1Protocol(Socket socket) throws IOException {
+    log.warn(
+        "Connected to the agent with the deprecated V1 protocol (Java serialization). V1 will be"
+            + " removed in a future release; use V2, the default, with a BTrace 3.x agent.");
     InputStream in = socket.getInputStream();
     OutputStream out = socket.getOutputStream();
     return new JavaSerializationProtocol(in, out);

@@ -382,6 +382,10 @@ Command status = wire.read(in);
 
 **Key Insight:** Old clients always work with new agents, new clients always work with old agents
 
+V1 is deprecated as of 3.1.0 and will be removed in a future release; after that the v1 rows of
+this matrix no longer connect. Each connection that negotiates v1 logs one warning, on the agent
+and on the client. `-Dbtrace.comm.allowV1=false` on the target refuses v1 clients today.
+
 ### Connection Liveness
 
 A connection can go silent without being closed: a network partition, a suspended host, firewall
@@ -869,7 +873,8 @@ target JVM. The default behavior (v2 preferred, auto-negotiation enabled) requir
 3. Fix issues, re-test
 4. Re-enable v2
 
-**Safety:** v1 protocol remains fully functional, no risk of data loss
+**Safety:** v1 protocol remains fully functional, no risk of data loss. It is deprecated as of
+3.1.0, so this rollback path goes away when v1 is removed.
 
 ---
 

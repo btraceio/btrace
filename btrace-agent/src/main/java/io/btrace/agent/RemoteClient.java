@@ -162,7 +162,7 @@ class RemoteClient extends Client {
       WireProtocol wireProtocol =
           negotiated == ProtocolVersion.V2
               ? new BinaryWireProtocol(input, output)
-              : new JavaSerializationProtocol(input, output);
+              : openV1(input, output);
       SharedSettings settings = ctx.getSettings();
 
       while (true) {
@@ -280,6 +280,15 @@ class RemoteClient extends Client {
     this.sock = sock;
     this.protocol = protocol;
     this.terminalExitFinalizer = terminalExitFinalizer;
+  }
+
+  @SuppressWarnings("deprecation") // V1 stays supported until it is removed
+  private static WireProtocol openV1(InputStream input, OutputStream output) throws IOException {
+    log.warn(
+        "A client connected with the deprecated V1 protocol (Java serialization). V1 will be"
+            + " removed in a future release; use a BTrace 3.x client, which speaks V2. Set"
+            + " -Dbtrace.comm.allowV1=false on this JVM to refuse V1 clients.");
+    return new JavaSerializationProtocol(input, output);
   }
 
   static RemoteClient createForTerminalTest(

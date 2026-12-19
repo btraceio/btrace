@@ -42,7 +42,12 @@ import java.io.OutputStream;
  *
  * <p>This implementation wraps the legacy {@link WireIO} class to provide the {@link WireProtocol}
  * interface.
+ *
+ * @deprecated The V1 protocol is deprecated since 3.1.0 and will be removed in a future release.
+ *     Use the V2 binary protocol ({@link BinaryWireProtocol}) instead. V1 stays enabled by default
+ *     so that 2.x clients can still attach; {@code -Dbtrace.comm.allowV1=false} turns it off.
  */
+@Deprecated
 public class JavaSerializationProtocol implements WireProtocol {
 
   private final ObjectInputStream ois;
