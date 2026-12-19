@@ -42,13 +42,12 @@ Closes #
 ## Documentation and release impact
 
 - [ ] User-facing documentation is updated, or no documentation change is needed.
-- [ ] Release notes/changelog are updated, or no release-note entry is needed.
 - [ ] Samples, distribution contents, or published coordinates are updated if affected.
 - [ ] This change is safe to merge independently of a release, or the dependency is explained below.
 
 **Release notes / follow-up work:**
 
-<!-- Call out deprecations, breaking changes, follow-up PRs, or release coordination. -->
+<!-- Merged PRs are listed in the release automatically; no per-PR entry is needed. Call out deprecations, breaking changes, anything the release highlights (`.github/release-notes/`) should mention, follow-up PRs, or release coordination. -->
 
 ## Final checklist
 
