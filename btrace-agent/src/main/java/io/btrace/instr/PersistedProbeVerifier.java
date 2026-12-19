@@ -349,7 +349,9 @@ final class PersistedProbeVerifier {
           }
         },
         ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-    // Last, so a handler that recurses is reported as the endless loop it is
+    // Last, so a recursing handler is reported as the endless loop it is; this also keeps
+    // rejecting packs written before the handler split, whose guarded-to-guarded calls would
+    // silently do nothing again
     HandlerCallVerifier.check(cr);
   }
 }
