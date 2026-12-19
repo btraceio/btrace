@@ -9,9 +9,19 @@ pluginManager.withPlugin('maven-publish') {
             pom {
                 url = 'https://github.com/btraceio/btrace'
                 licenses {
+                    // The publication is created while the io.btrace.extension plugin is applied,
+                    // before the extension's build script sets btraceExtension.license, so the
+                    // license is only read when the POM is generated.
+                    def gpl = project.provider {
+                        project.btraceExtension.license == 'GPL-2.0-only WITH Classpath-exception-2.0'
+                    }
                     license {
-                        name = 'The Apache License, Version 2.0'
-                        url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                        name = gpl.map { it
+                            ? 'GNU General Public License, version 2, with the Classpath Exception'
+                            : 'The Apache License, Version 2.0' }
+                        url = gpl.map { it
+                            ? 'https://openjdk.org/legal/gplv2+ce.html'
+                            : 'https://www.apache.org/licenses/LICENSE-2.0.txt' }
                     }
                 }
                 developers {

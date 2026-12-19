@@ -383,11 +383,11 @@ docker build -t ghcr.io/btraceio/btrace:local-distroless -f Dockerfile.distroles
 - **linux/amd64** - Intel/AMD 64-bit (all variants)
 - **linux/arm64** - ARM 64-bit (all variants)
 
-Note: Native DTrace library (`libbtrace.so`) is x86-only. DTrace features are not available on ARM platforms.
-
 ## License
 
-BTrace is licensed under the Apache License, Version 2.0.
+BTrace is licensed under the Apache License, Version 2.0. The bundled `btrace-jvmstat` and
+`btrace-jmx` extensions are licensed under GPLv2 with the Classpath Exception; the image label
+`org.opencontainers.image.licenses` says so.
 
 ## Links
 

@@ -58,15 +58,11 @@ import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URI;
-import java.net.URL;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.AccessController;
-import java.security.PrivilegedAction;
 import java.security.PrivilegedExceptionAction;
 import java.util.Arrays;
 import java.util.Collections;
@@ -120,82 +116,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   private boolean shouldInitializeMBeans =
       true; // mbean initialization guard; synchronized over *this*
 
-  /**
-   * Utility to create a new jvmstat perf counter. Called by preprocessed BTrace class to create
-   * perf counter for each @Export variable.
-   */
-  public abstract void newPerfCounter(Object value, String name, String desc);
-
-  /** Return the value of integer perf. counter of given name. */
-  public final int getPerfInt(String name) {
-    return (int) getPerfLong(name);
-  }
-
-  /** Write the value of integer perf. counter of given name. */
-  public final void putPerfInt(int value, String name) {
-    putPerfLong(value, name);
-  }
-
-  /** Return the value of float perf. counter of given name. */
-  public final float getPerfFloat(String name) {
-    int val = getPerfInt(name);
-    return Float.intBitsToFloat(val);
-  }
-
-  /** Write the value of float perf. counter of given name. */
-  public final void putPerfFloat(float value, String name) {
-    int i = Float.floatToRawIntBits(value);
-    putPerfInt(i, name);
-  }
-
-  /** Return the value of long perf. counter of given name. */
-  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
-  public final long getPerfLong(String name) {
-    ByteBuffer b = counters.get(name);
-    synchronized (b) {
-      long l = b.getLong();
-      b.rewind();
-      return l;
-    }
-  }
-
-  /** Write the value of float perf. counter of given name. */
-  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
-  public final void putPerfLong(long value, String name) {
-    ByteBuffer b = counters.get(name);
-    synchronized (b) {
-      b.putLong(value);
-      b.rewind();
-    }
-  }
-
-  /** Return the value of String perf. counter of given name. */
-  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
-  public final String getPerfString(String name) {
-    ByteBuffer b = counters.get(name);
-    byte[] buf = new byte[b.limit()];
-    byte t = 0;
-    int i = 0;
-    synchronized (b) {
-      while (b.hasRemaining() && (t = b.get()) != '\0') {
-        buf[i++] = t;
-      }
-      b.rewind();
-    }
-    return new String(buf, 0, i, StandardCharsets.UTF_8);
-  }
-
-  /** Write the value of float perf. counter of given name. */
-  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
-  public final void putPerfString(String value, String name) {
-    ByteBuffer b = counters.get(name);
-    byte[] v = getStringBytes(value);
-    synchronized (b) {
-      b.put(v);
-      b.rewind();
-    }
-  }
-
   private final class ConsumerWrapper implements MessagePassingQueue.Consumer<Command> {
     private final CommandListener cmdHandler;
     private final AtomicBoolean exitSignal;
@@ -228,8 +148,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   private static Properties dotWriterProps;
   private static final boolean messageTimestamp = false;
-  // are we running with DTrace support enabled?
-  private static volatile boolean dtraceEnabled;
 
   // Few MBeans used to implement certain built-in functions
   private static volatile MemoryMXBean memoryMBean;
@@ -458,7 +376,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   // background thread that sends Commands to the handler
   private volatile Thread cmdThread;
   private final Instrumentation instrumentation;
-  private volatile BTraceMBean.Registration mbeanRegistration;
 
   private final AtomicBoolean exitting = new AtomicBoolean(false);
   private static final long TERMINAL_MARKER_ACK_TIMEOUT_MILLIS = 2000L;
@@ -486,17 +403,10 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       };
   private final MessagePassingQueue.ExitCondition exitCondition = () -> !exitting.get();
 
-  // jvmstat related stuff
-  // interface to read perf counters of this process
-  protected static final PerfReader perfReader = createPerfReaderImpl();
-  // performance counters created by this client
-  protected static final Map<String, ByteBuffer> counters = new ConcurrentHashMap<>();
-
   private static final BTraceRuntimeImplFactory<BTraceRuntime.Impl> factory = null;
 
   static {
     setupCmdQueueParams();
-    loadLibrary(perfReader.getClass().getClassLoader());
   }
 
   BTraceRuntimeImplBase() {
@@ -606,8 +516,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
           "Instrumentation level field not available (this is OK with MethodHandle-based guards)",
           e);
     }
-
-    mbeanRegistration = BTraceMBean.registerMBean(clazz);
   }
 
   /**
@@ -833,22 +741,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   // Direct access to extension implementations is not supported; services are injected via
   // invokedynamic and resolved by the bridge.
 
-  // BTrace perf counter reading functions
-  @Override
-  public final int perfInt(String name) {
-    return getPerfReader().perfInt(name);
-  }
-
-  @Override
-  public final long perfLong(String name) {
-    return getPerfReader().perfLong(name);
-  }
-
-  @Override
-  public final String perfString(String name) {
-    return getPerfReader().perfString(name);
-  }
-
   @Override
   public final String toXML(Object obj) {
     try {
@@ -1010,18 +902,14 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       log.error("BTrace exit cleanup failed", t);
       outcome.append("runtime=failed");
     }
+    // exitImpl closes the extensions as its last step; if it failed before that, close them here
+    // so that what they registered (the @Property MBean, for one) does not outlive the probe
+    cleanupExtensions();
     try {
       cleanupRuntime();
     } catch (Throwable t) {
       log.error("BTrace runtime cleanup failed", t);
       outcome.append(",runtime-finalizer=failed");
-    }
-
-    BTraceMBean.Registration registration = mbeanRegistration;
-    if (registration == null) {
-      outcome.append(",mbean=absent");
-    } else {
-      outcome.append(",mbean=").append(registration.closeAndReport());
     }
     return outcome.toString();
   }
@@ -1096,65 +984,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
         }
       }
       extensions.clear();
-    }
-  }
-
-  protected static void loadLibrary(ClassLoader cl) {
-    AccessController.doPrivileged(
-        (PrivilegedAction<Void>)
-            () -> {
-              loadBTraceLibrary(cl);
-              return null;
-            });
-  }
-
-  private static void loadBTraceLibrary(ClassLoader loader) {
-    boolean isSolaris = System.getProperty("os.name").equals("SunOS");
-    if (isSolaris) {
-      try {
-        System.loadLibrary("btrace");
-        dtraceEnabled = true;
-      } catch (LinkageError le) {
-        URL btracePkg = null;
-        if (loader != null) {
-          btracePkg = loader.getResource("io/btrace");
-        }
-
-        if (btracePkg == null) {
-          log.debug("cannot load libbtrace.so, will miss DTrace probes from BTrace");
-          return;
-        }
-
-        String path = btracePkg.toString();
-        int archSeparator = path.indexOf('!');
-        if (archSeparator != -1) {
-          path = path.substring(0, archSeparator);
-          path = path.substring("jar:".length(), path.lastIndexOf('/'));
-        } else {
-          int buildSeparator = path.indexOf("/classes/");
-          if (buildSeparator != -1) {
-            path = path.substring(0, buildSeparator);
-          }
-        }
-        String cpu = System.getProperty("os.arch");
-        if (cpu.equals("x86")) {
-          cpu = "i386";
-        }
-        path += "/" + cpu + "/libbtrace.so";
-        try {
-          path = new File(new URI(path)).getAbsolutePath();
-        } catch (RuntimeException re) {
-          throw re;
-        } catch (Exception e) {
-          throw new RuntimeException(e);
-        }
-        try {
-          System.load(path);
-          dtraceEnabled = true;
-        } catch (LinkageError le1) {
-          log.debug("cannot load libbtrace.so, will miss DTrace probes from BTrace");
-        }
-      }
     }
   }
 
@@ -1484,11 +1313,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   }
 
   @Override
-  public boolean isDTraceEnabled() {
-    return dtraceEnabled;
-  }
-
-  @Override
   public List<MemoryPoolMXBean> getMemoryPoolMXBeans() {
     initMBeans();
     return memPoolList;
@@ -1498,36 +1322,5 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   public MemoryMXBean getMemoryMXBean() {
     initMBeans();
     return memoryMBean;
-  }
-
-  @SuppressWarnings("SameReturnValue")
-  protected static PerfReader getPerfReader() {
-    return perfReader;
-  }
-
-  protected static byte[] getStringBytes(String value) {
-    byte[] v = null;
-    v = value.getBytes(StandardCharsets.UTF_8);
-    byte[] v1 = new byte[v.length + 1];
-    System.arraycopy(v, 0, v1, 0, v.length);
-    v1[v.length] = '\0';
-    return v1;
-  }
-
-  @SuppressWarnings("LiteralClassName")
-  private static PerfReader createPerfReaderImpl() {
-    // Probe for jvmstat availability by attempting to load a core jvmstat class. The previous
-    // check used String.class.getResource("sun/jvmstat/monitor/MonitoredHost.class"), a relative
-    // resource path resolved against java/lang/ (and module-confined on JDK 9+), which is null on
-    // every JDK - so the real reader was never used and every perf* built-in threw.
-    try {
-      Class.forName("sun.jvmstat.monitor.MonitoredHost");
-      Class<?> implClz = Class.forName("io.btrace.agent.PerfReaderImpl");
-      return (PerfReader) implClz.getDeclaredConstructor().newInstance();
-    } catch (Throwable exp) {
-      // jvmstat not available (e.g. a minimal jlink image) or the reader could not be created
-    }
-    // no luck, create null implementation
-    return new NullPerfReaderImpl();
   }
 }

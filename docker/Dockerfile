@@ -10,7 +10,7 @@ LABEL maintainer="BTrace Project <https://github.com/btraceio/btrace>" \
       org.opencontainers.image.url="https://github.com/btraceio/btrace" \
       org.opencontainers.image.source="https://github.com/btraceio/btrace" \
       org.opencontainers.image.version="${BTRACE_VERSION}" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="Apache-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0"
 
 # Install required tools
 RUN apt-get update && \

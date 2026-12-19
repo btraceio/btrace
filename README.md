@@ -281,7 +281,9 @@ Contributions are accepted under the [Apache License 2.0](LICENSE). See [CONTRIB
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE). The `btrace-jvmstat` and `btrace-jmx` extensions are
+the exception: they carry code originally written at Sun Microsystems and are licensed under GPLv2
+with the Classpath Exception; each ships its own LICENSE and NOTICE.
 
 ---
 

@@ -205,6 +205,7 @@ task prepareAgentClassdata(type: Copy) {
         exclude 'io/btrace/runtime/BTraceBootstrap*.class'
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
+        exclude 'io/btrace/runtime/ModuleExports*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
         exclude 'io/btrace/extension/processor/**'
@@ -251,6 +252,7 @@ task prepareClientClassdata(type: Copy) {
         exclude 'io/btrace/runtime/BTraceBootstrap*.class'
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
+        exclude 'io/btrace/runtime/ModuleExports*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
         exclude 'io/btrace/extension/processor/**'
@@ -337,6 +339,10 @@ def bootIncludes = {
         // Include invokedynamic bootstrap classes (they use volatile fields to reach agent implementations)
         if (it.path.startsWith('io/btrace/runtime/Indy')
                 || it.path.startsWith('io/btrace/runtime/ExtensionIndy')) {
+            return true
+        }
+        // ModuleExports opens JDK packages to an extension's loader; ExtensionIndy calls it
+        if (it.path.startsWith('io/btrace/runtime/ModuleExports')) {
             return true
         }
         // BTraceBootstrap is the BSM for flat DSL INVOKEDYNAMIC calls; must be visible
@@ -470,7 +476,7 @@ task btraceJar(type: Jar) {
 
 tasks.named('compileTestJava') {
     dependsOn btraceJar
-    dependsOn 'copyDtraceLib', 'copyExtensions'
+    dependsOn 'copyExtensions'
 }
 
 test {
@@ -523,6 +529,14 @@ btraceFatAgent {
     relocate 'org.slf4j', 'io.btrace.libs.org.slf4j'
 }
 
+// BTrace's own license and notice at the fat agent's META-INF. Each embedded extension carries
+// its own under META-INF/btrace-extensions/<id>/ (btrace-jvmstat and btrace-jmx are GPLv2 with
+// the Classpath Exception).
+tasks.named('fatAgentJar') {
+    from(file('src/main/resources/LICENSE')) { into 'META-INF' }
+    from(rootProject.file('NOTICE')) { into 'META-INF' }
+}
+
 task fixPermissions {
     onlyIf {
         !OperatingSystem.current().isWindows()
@@ -533,11 +547,6 @@ task fixPermissions {
     }
 
     dependsOn processResources
-}
-
-task copyDtraceLib(type: Copy) {
-    from "${projectDir}/../btrace-dtrace/build/dtrace/libs"
-    into "${distTarget}/libs/"
 }
 
 // Sync, not Copy: the allow-list below is only meaningful if the destination mirrors it exactly.
@@ -704,19 +713,12 @@ buildDeb {
     requires('openjdk-8-jdk')
 }
 
-copyDtraceLib.dependsOn project(':btrace-dtrace').build
-// fatAgentJar reads btraceJar's output, which sits in the same libs directory copyDtraceLib
-// writes into, so Gradle sees it consuming that task's output. Moving the fat agent's own output
-// out of the distribution tree does not change that: this ordering is about what it reads.
-// buildSdkmanZip needs no such guard any more, because nothing writes the fat agent into the
-// tree the archives copy.
-fatAgentJar.mustRunAfter copyDtraceLib
-shadowJar.dependsOn btraceJar, copyDtraceLib, copyExtensions
-buildTgz.dependsOn btraceJar, fixPermissions, copyDtraceLib, processResources, explodeExtensions
-buildZip.dependsOn btraceJar, fixPermissions, copyDtraceLib, processResources, explodeExtensions
-buildSdkmanZip.dependsOn btraceJar, fixPermissions, copyDtraceLib, processResources, explodeExtensions
-buildDeb.dependsOn btraceJar, fixPermissions, copyDtraceLib, processResources, explodeExtensions
-buildRpm.dependsOn btraceJar, fixPermissions, copyDtraceLib, processResources, explodeExtensions
+shadowJar.dependsOn btraceJar, copyExtensions
+buildTgz.dependsOn btraceJar, fixPermissions, processResources, explodeExtensions
+buildZip.dependsOn btraceJar, fixPermissions, processResources, explodeExtensions
+buildSdkmanZip.dependsOn btraceJar, fixPermissions, processResources, explodeExtensions
+buildDeb.dependsOn btraceJar, fixPermissions, processResources, explodeExtensions
+buildRpm.dependsOn btraceJar, fixPermissions, processResources, explodeExtensions
 build.dependsOn buildSdkmanZip, buildZip, buildTgz, buildDeb, buildRpm
 
 // The published artifact is the fat agent, so what it embeds is a release decision rather than a
@@ -728,8 +730,8 @@ build.dependsOn buildSdkmanZip, buildZip, buildTgz, buildDeb, buildRpm
 // them would make this assert only that the list equals itself, and the ids and the project paths
 // are different identifier spaces.
 def publishedExtensionIds = [
-    'btrace-contracts', 'btrace-gpu-bridge', 'btrace-llm-trace', 'btrace-metrics',
-    'btrace-otel', 'btrace-rag-quality', 'btrace-statsd', 'btrace-utils'
+    'btrace-contracts', 'btrace-gpu-bridge', 'btrace-jmx', 'btrace-jvmstat', 'btrace-llm-trace',
+    'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-statsd', 'btrace-utils'
 ]
 
 task verifyEmbeddedExtensions {
@@ -749,6 +751,18 @@ task verifyEmbeddedExtensions {
                 "${jar.name} embeds ${actual} but the release set is ${expected}. " +
                 'Publishing this would ship the wrong extensions. If the release set changed, ' +
                 'update releaseExtensionProjects and publishedExtensionIds together.')
+        }
+        // GPLv2 code must travel with its license and attribution, and BTrace's own with its
+        def required = ['META-INF/LICENSE', 'META-INF/NOTICE'] +
+            ['btrace-jvmstat', 'btrace-jmx'].collectMany { id ->
+                ["META-INF/btrace-extensions/${id}/LICENSE".toString(),
+                 "META-INF/btrace-extensions/${id}/NOTICE".toString()]
+            }
+        def missing = new java.util.jar.JarFile(jar).withCloseable { j ->
+            required.findAll { j.getEntry(it) == null }
+        }
+        if (missing) {
+            throw new GradleException("${jar.name} is missing license files: ${missing}")
         }
         logger.lifecycle("[dist] Verified embedded extensions: ${actual.join(', ')}")
     }
@@ -824,7 +838,7 @@ task releaseSmoke(type: Exec) {
 }
 
 // Docker build tasks
-task buildDockerContext(type: Copy, dependsOn: [btraceJar, copyDtraceLib, processResources, fixPermissions, explodeExtensions]) {
+task buildDockerContext(type: Copy, dependsOn: [btraceJar, processResources, fixPermissions, explodeExtensions]) {
     group 'Docker'
     description 'Prepare Docker build context with BTrace distribution'
 
@@ -1143,9 +1157,15 @@ def addPomDetails(node, name) {
     scmNode.appendNode('connection', 'scm:git:https://github.com/btraceio/btrace.git')
     scmNode.appendNode('developerConnection', 'scm:git:https://github.com/btraceio/btrace.git')
 
-    def licenseNode = node.appendNode('licenses').appendNode('license')
+    def licensesNode = node.appendNode('licenses')
+    def licenseNode = licensesNode.appendNode('license')
     licenseNode.appendNode('name', 'The Apache License, Version 2.0')
     licenseNode.appendNode('url', 'https://www.apache.org/licenses/LICENSE-2.0.txt')
+    // the embedded btrace-jvmstat and btrace-jmx extensions
+    def gplNode = licensesNode.appendNode('license')
+    gplNode.appendNode('name', 'GNU General Public License, version 2, with the Classpath Exception')
+    gplNode.appendNode('url', 'https://openjdk.org/legal/gplv2+ce.html')
+    gplNode.appendNode('comments', 'Applies to the embedded btrace-jvmstat and btrace-jmx extensions')
 
     def developerNode = node.appendNode('developers').appendNode('developer')
     developerNode.appendNode('id', 'jbachorik')

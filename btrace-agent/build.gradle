@@ -48,12 +48,6 @@ compileJava24Java {
     }
 }
 
-javadoc {
-    // Javadoc also needs access to internal APIs - but Java 8 javadoc doesn't support --add-exports
-    // So we exclude the file that uses internal APIs from javadoc generation
-    exclude '**/PerfReaderImpl.java'
-}
-
 dependencies {
     implementation libs.slf4j
     implementation libs.asm
@@ -95,17 +89,15 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation project(':btrace-extensions:btrace-statsd')
     testImplementation project(':btrace-extensions:btrace-utils')
+    // @Export and @Property, used by the test probes, live in these extensions
+    testImplementation project(':btrace-extensions:btrace-jvmstat')
+    testImplementation project(':btrace-extensions:btrace-jmx')
 }
 
 jar {
     into('') {
         from sourceSets.java24.output
     }
-}
-
-// Exclude sources that rely on JDK-internal modules from Javadoc to avoid missing-package errors
-tasks.named('javadoc').configure {
-    exclude 'io/btrace/agent/PerfReaderImpl.java'
 }
 
 task compileTestProbes {
@@ -116,7 +108,9 @@ task compileTestProbes {
             ':btrace-boot:jar',
             ':btrace-compiler:jar',
             ':btrace-extensions:btrace-utils:buildApiJar',
-            ':btrace-extensions:btrace-statsd:buildApiJar'
+            ':btrace-extensions:btrace-statsd:buildApiJar',
+            ':btrace-extensions:btrace-jvmstat:buildApiJar',
+            ':btrace-extensions:btrace-jmx:buildApiJar'
     doLast {
         def path = configurations.testProbeCompiler
 
@@ -134,7 +128,9 @@ task compileTestProbes {
         // the task dependency above guarantees they exist.
         def utilsApi = files(project(':btrace-extensions:btrace-utils').tasks.named('buildApiJar').get().archiveFile.get().asFile)
         def statsdApi = files(project(':btrace-extensions:btrace-statsd').tasks.named('buildApiJar').get().archiveFile.get().asFile)
-        def fullCp = rtCp.plus(extraCp).plus(utilsApi).plus(statsdApi)
+        def jvmstatApi = files(project(':btrace-extensions:btrace-jvmstat').tasks.named('buildApiJar').get().archiveFile.get().asFile)
+        def jmxApi = files(project(':btrace-extensions:btrace-jmx').tasks.named('buildApiJar').get().archiveFile.get().asFile)
+        def fullCp = rtCp.plus(extraCp).plus(utilsApi).plus(statsdApi).plus(jvmstatApi).plus(jmxApi)
         def cpPath = fullCp.getAsPath()
         def args = [
                 "-cp", cpPath,

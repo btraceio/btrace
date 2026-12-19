@@ -1954,21 +1954,6 @@ public class BTraceUtils {
     Sys.exit();
   }
 
-  /** accessing jvmstat (perf) int counter */
-  public static long perfInt(String name) {
-    return Counters.perfInt(name);
-  }
-
-  /** accessing jvmstat (perf) long counter */
-  public static long perfLong(String name) {
-    return Counters.perfLong(name);
-  }
-
-  /** accessing jvmstat (perf) String counter */
-  public static String perfString(String name) {
-    return Counters.perfString(name);
-  }
-
   /** Operating on maps */
   // Create a new map
   public static <K, V> Map<K, V> newHashMap() {
@@ -2403,36 +2388,6 @@ public class BTraceUtils {
    */
   public static long getAndSet(AtomicLong al, long newValue) {
     return Atomic.getAndSet(al, newValue);
-  }
-
-  /**
-   * BTrace to DTrace communication chennal. Raise DTrace USDT probe from BTrace.
-   *
-   * @see #dtraceProbe(String, String, int, int)
-   */
-  public static int dtraceProbe(String str1, String str2) {
-    return D.probe(str1, str2);
-  }
-
-  /**
-   * BTrace to DTrace communication chennal. Raise DTrace USDT probe from BTrace.
-   *
-   * @see #dtraceProbe(String, String, int, int)
-   */
-  public static int dtraceProbe(String str1, String str2, int i1) {
-    return D.probe(str1, str2, i1);
-  }
-
-  /**
-   * BTrace to DTrace communication channel. Raise DTrace USDT probe from BTrace.
-   *
-   * @param str1 first String param to DTrace probe
-   * @param str2 second String param to DTrace probe
-   * @param i1 first int param to DTrace probe
-   * @param i2 second int param to DTrace probe
-   */
-  public static int dtraceProbe(String str1, String str2, int i1, int i2) {
-    return D.probe(str1, str2, i1, i2);
   }
 
   /**
@@ -6102,63 +6057,6 @@ public class BTraceUtils {
       public static long currentThreadUserTime() {
         return BTraceRuntime.getCurrentThreadUserTime();
       }
-    }
-  }
-
-  /*
-   * Wraps the jvmstat counters related BTrace utility methods
-   * @since 1.2
-   */
-  public static class Counters {
-    /** accessing jvmstat (perf) int counter */
-    public static long perfInt(String name) {
-      return BTraceRuntime.perfInt(name);
-    }
-
-    /** accessing jvmstat (perf) long counter */
-    public static long perfLong(String name) {
-      return BTraceRuntime.perfLong(name);
-    }
-
-    /** accessing jvmstat (perf) String counter */
-    public static String perfString(String name) {
-      return BTraceRuntime.perfString(name);
-    }
-  }
-
-  /*
-   * Wraps the dtrace related BTrace utility methods
-   * @since 1.2
-   */
-  public static class D {
-    /**
-     * BTrace to DTrace communication chennal. Raise DTrace USDT probe from BTrace.
-     *
-     * @see #dtraceProbe(String, String, int, int)
-     */
-    public static int probe(String str1, String str2) {
-      return probe(str1, str2, -1, -1);
-    }
-
-    /**
-     * BTrace to DTrace communication chennal. Raise DTrace USDT probe from BTrace.
-     *
-     * @see #dtraceProbe(String, String, int, int)
-     */
-    public static int probe(String str1, String str2, int i1) {
-      return probe(str1, str2, i1, -1);
-    }
-
-    /**
-     * BTrace to DTrace communication channel. Raise DTrace USDT probe from BTrace.
-     *
-     * @param str1 first String param to DTrace probe
-     * @param str2 second String param to DTrace probe
-     * @param i1 first int param to DTrace probe
-     * @param i2 second int param to DTrace probe
-     */
-    public static int probe(String str1, String str2, int i1, int i2) {
-      return BTraceRuntime.dtraceProbe(str1, str2, i1, i2);
     }
   }
 

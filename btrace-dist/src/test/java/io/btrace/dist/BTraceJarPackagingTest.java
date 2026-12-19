@@ -47,6 +47,8 @@ class BTraceJarPackagingTest {
               Arrays.asList(
                   "btrace-contracts",
                   "btrace-gpu-bridge",
+                  "btrace-jmx",
+                  "btrace-jvmstat",
                   "btrace-llm-trace",
                   "btrace-metrics",
                   "btrace-otel",

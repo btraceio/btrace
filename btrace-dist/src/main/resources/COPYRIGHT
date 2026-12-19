@@ -7,3 +7,9 @@ next to this one.
 This product was originally developed at Sun Microsystems and has been independently maintained
 since 2010. Third-party components bundled with the distribution and their licenses are listed in
 LICENSE-3RD-PARTY.txt.
+
+The btrace-jvmstat and btrace-jmx extensions in the extensions directory contain code originally
+developed at Sun Microsystems, Inc. by A. Sundararajan, Copyright (c) 2008, 2016, Oracle and/or
+its affiliates. They are licensed under the GNU General Public License version 2 with the
+"Classpath" exception, not the Apache License; the license text and the attribution are in the
+LICENSE and NOTICE files inside each extension.

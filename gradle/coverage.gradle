@@ -72,8 +72,7 @@ ext.registerShippedClassesReport = { String reportName, List<File> execFiles, Li
     def shippedJar = project(':btrace-dist').layout.buildDirectory.file("resources/main/v${project.version}/libs/btrace.jar")
     def shippedClassesDir = layout.buildDirectory.dir('jacoco-shipped-classes')
     def shippedClasses = tasks.register('shippedClasses', Sync) {
-        // copyDtraceLib writes into the same directory as btraceJar
-        dependsOn ':btrace-dist:btraceJar', ':btrace-dist:copyDtraceLib'
+        dependsOn ':btrace-dist:btraceJar'
         into shippedClassesDir
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         includeEmptyDirs = false

@@ -17,7 +17,6 @@
 
 
 import io.btrace.core.annotations.BTrace;
-import io.btrace.core.annotations.DTraceRef;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
@@ -30,18 +29,9 @@ import static io.btrace.core.BTraceUtils.*;
 
 /*
  * This sample prints every Java URL openURL and
- * openConnection (successful) attempts. In addition,
- * on platforms where DTrace is available, it runs
- * the D-script jurls.d -- which collects a histogram
- * of URL accesses by a btrace:::event probe. From this
- * BTrace program we raise that DTrace probe (dtraceProbe
- * call). Note that it is possible to do similar histogram
- * in BTrace itself (see Histogram.java). But, this sample
- * shows DTrace/BTrace integration as well. On exit, all
- * DTrace aggregates are printed by BTrace (i.e., the ones
- * that are not explicitly printed by DTrace printa call).
+ * openConnection (successful) attempts. See Histogram.java
+ * for collecting a histogram of the accesses.
  */
-@DTraceRef("jurls.d")
 @BTrace
 public class URLTracker {
     @TLS
@@ -71,7 +61,6 @@ public class URLTracker {
     public static void openURL() {
         if (url != null) {
             println("open " + url);
-            D.probe("java-url-open", Strings.str(url));
             url = null;
         }
     }
