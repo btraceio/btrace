@@ -204,7 +204,8 @@ The two `Missing nullability` lines are warnings, not failures: `validateService
 > interesting one: because
 > `scanPermissions` defaults to `true`, the plugin doesn't trust your `@ServiceDescriptor`
 > annotation for the manifest — it decompiles `OrderCounterServiceImpl`'s bytecode
-> (`PermissionScanner.groovy`) looking for JDK APIs that imply a permission. Any class whose owner
+> (`PermissionScanner.groovy`, applying the rules in `BytecodePermissionRules.java`, which the agent
+> applies again before it links the extension) looking for JDK APIs that imply a permission. Any class whose owner
 > starts with `java/util/concurrent/` — that's `ConcurrentHashMap` *and* `AtomicLong` — maps to
 > `THREADS`. That's exactly what Step 3's implementation uses, so the plugin infers `THREADS` on
 > its own, with no `requiredPermissions` line needed in your `btraceExtension { }` block. You'll

@@ -139,6 +139,7 @@ io.btrace.extension.ExtensionDescriptorDTO
 io.btrace.extension.ExtensionLoader
 io.btrace.extension.ExtensionRegistry
 io.btrace.extension.ExtensionRepository
+io.btrace.extension.ImplementationPermissions
 io.btrace.extension.PermissionPolicy
 io.btrace.extension.ServiceDeclarationRegistry
 io.btrace.extension.impl.ClassDataLoader
@@ -150,5 +151,6 @@ io.btrace.extension.impl.ExtensionLoaderImpl
 io.btrace.extension.impl.FileSystemExtensionRepository
 io.btrace.extension.impl.NestedJarExtensionClassLoader
 io.btrace.extension.processor.ExternalTypeProcessor
+io.btrace.extension.scan.BytecodePermissionRules
 io.btrace.extension.util.ClassLoadingUtil
 io.btrace.extension.util.MethodHandleCache

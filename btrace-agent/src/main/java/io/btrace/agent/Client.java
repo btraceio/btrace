@@ -36,6 +36,7 @@ import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.ExtensionRegistry;
+import io.btrace.extension.impl.ExtensionBridgeImpl;
 import io.btrace.instr.BTraceProbe;
 import io.btrace.instr.BTraceProbeFactory;
 import io.btrace.instr.BTraceProbePersisted;
@@ -512,6 +513,21 @@ abstract class Client implements CommandListener {
       sendCommand(new MessageCommand(warning.toString()));
     }
 
+    // Warn about extensions that linked although their code and declaration disagree
+    Map<String, String> extensionWarnings = ExtensionRegistry.getExtensionWarnings();
+    if (!extensionWarnings.isEmpty()) {
+      StringBuilder warning = new StringBuilder();
+      for (Map.Entry<String, String> entry : extensionWarnings.entrySet()) {
+        warning
+            .append("[BTRACE WARN] extension ")
+            .append(entry.getKey())
+            .append(": ")
+            .append(entry.getValue())
+            .append("\n");
+      }
+      sendCommand(new MessageCommand(warning.toString()));
+    }
+
     // Expose extension-declared permissions for integration visibility
     // Print extension permissions only when explicitly requested (debug or system property)
     if (settings.isDebug() || Boolean.getBoolean("btrace.list.extension.permissions")) {
@@ -625,6 +641,17 @@ abstract class Client implements CommandListener {
   private void validateRequiredServices(BTraceProbe probe) {
     List<InjectedServiceUse> uses = InjectedServiceUse.scan(probe.getFullBytecode());
     log.debug("Injected services read by {}: {}", probe.getClassName(), uses.size());
+    // Decide now, for optional services too, whether policy lets each extension link. A refusal
+    // or a warning recorded only when a call site links lazily would miss the report below.
+    ExtensionLoader loader = Main.getExtensionLoader();
+    if (loader != null) {
+      for (InjectedServiceUse use : uses) {
+        ExtensionDescriptorDTO ext = loader.findExtensionForService(use.serviceClassName);
+        if (ext != null) {
+          ExtensionBridgeImpl.linkBlockReason(loader, ext);
+        }
+      }
+    }
     String error =
         requiredServiceError(
             probe.getDeclaredClassName(),

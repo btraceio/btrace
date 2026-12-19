@@ -86,10 +86,19 @@ public class EmbeddedExtensionIntegrationTest extends RuntimeTest {
         "resources.Main",
         "btrace/EmbeddedExtensionTest.java",
         Completion.untilContains("embedded-extension-linked"),
-        (stdout, stderr, retcode, args) ->
-            assertTrue(
-                stdout.contains("embedded-extension-linked"),
-                "probe should link the embedded extension and print through it:\n" + stdout));
+        (stdout, stderr, retcode, args) -> {
+          assertTrue(
+              stdout.contains("embedded-extension-linked"),
+              "probe should link the embedded extension and print through it:\n" + stdout);
+          // The agent reads the embedded .classdata before linking. The test policy allows every
+          // extension, so a failure to read them would still link, with this warning.
+          assertFalse(
+              (stdout + stderr).contains("could not be verified"),
+              "the agent could not read the embedded implementation classes:\n" + stdout + stderr);
+          assertFalse(
+              (stdout + stderr).contains("not declared by the extension"),
+              "a bundled extension's declaration does not cover its code:\n" + stdout + stderr);
+        });
   }
 
   @Test
