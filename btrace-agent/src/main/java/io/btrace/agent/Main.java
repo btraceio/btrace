@@ -20,6 +20,7 @@ import static io.btrace.core.Args.ALLOW_EXTENSIONS;
 import static io.btrace.core.Args.ALLOW_PRIVILEGED;
 import static io.btrace.core.Args.BOOT_CLASS_PATH;
 import static io.btrace.core.Args.CMD_QUEUE_LIMIT;
+import static io.btrace.core.Args.COMPAT;
 import static io.btrace.core.Args.CONFIG;
 import static io.btrace.core.Args.DEBUG;
 import static io.btrace.core.Args.DENY;
@@ -338,6 +339,10 @@ public final class Main {
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Parsing arguments");
       parseArgs();
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Arguments parsed");
+      String compatWarning = PermissionPolicy.get().compatWarning();
+      if (compatWarning != null) {
+        log.warn(compatWarning);
+      }
       Telemetry.fireAsync(argMap.get(TELEMETRY), readBTraceVersion(), agentMode);
       // settings are all built-up; set the logging system properties accordingly
       DebugSupport.initLoggers(settings.isDebug(), log);
@@ -1236,6 +1241,14 @@ public final class Main {
             if (!p.isEmpty()) {
               PermissionPolicy.get().setDenyExtensionsCsv(p);
               log.debug("denyExtensions: {}", p);
+            }
+            break;
+          }
+        case COMPAT:
+          {
+            if (!p.isEmpty()) {
+              PermissionPolicy.get().setCompat(p);
+              log.debug("compat: {}", p);
             }
             break;
           }

@@ -29,10 +29,12 @@ import io.btrace.core.comm.CommandListener;
 import io.btrace.core.comm.ExitCommand;
 import io.btrace.core.comm.PrintableCommand;
 import io.btrace.core.comm.StatusCommand;
+import io.btrace.extension.PermissionPolicy;
 import java.io.Console;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sun.misc.Signal;
@@ -127,6 +129,7 @@ public final class Main {
     boolean portDefined = false;
     boolean classpathDefined = false;
     String statsdDef = "";
+    String compat = null;
     String resumeProbe = null;
     String probeCommand = null;
     String probeCommandArg = null;
@@ -202,6 +205,16 @@ public final class Main {
           classpathDefined = true;
         } else if (args[count].equals("-statsd")) {
           statsdDef = args[++count];
+        } else if (args[count].equals("--compat")) {
+          compat = args[++count].toLowerCase(Locale.ROOT);
+          if (!PermissionPolicy.COMPAT_BTRACE2.equalsIgnoreCase(compat)) {
+            errorExit(
+                "Unknown compatibility level '"
+                    + compat
+                    + "' for --compat; the only known level is "
+                    + PermissionPolicy.COMPAT_BTRACE2,
+                1);
+          }
         } else if (args[count].equals("-v")) {
           // already processed
         } else if (args[count].equals("-host") && !hostDefined) {
@@ -294,6 +307,7 @@ public final class Main {
               DUMP_CLASSES,
               DUMP_DIR,
               statsdDef);
+      client.setCompat(compat);
       if (resumeProbe != null) {
         if (!hostDefined) {
           client.discoverPreparedAgent(pid.toString());

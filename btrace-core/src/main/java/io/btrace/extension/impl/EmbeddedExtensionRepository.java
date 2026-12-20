@@ -318,6 +318,7 @@ public final class EmbeddedExtensionRepository implements ExtensionRepository {
           .requiredExtensions(ExtensionMetadata.parseList(requiredExtensionsStr))
           .repository(this)
           .requiredPermissions(requiredPermissions)
+          .permissionRules(props.getProperty("permission.rules"))
           .embedded(true)
           .resourceBasePath(EXTENSIONS_BASE + extensionId)
           .configuratorClass(configurator)

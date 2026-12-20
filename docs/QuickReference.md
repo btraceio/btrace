@@ -473,6 +473,7 @@ form (`"status": "preparation_required"`).
 - `-statsd <host[:port]>` - StatSD server configuration
 - `-n <oneliner>` / `--oneliner <oneliner>` - Run a [oneliner](OnelinerGuide.md) instead of a script file
 - `-x` - Unattended mode (non-interactive)
+- `--compat btrace2` - Load the agent with `compat=btrace2`, so probes written against `BTraceUtils` link the extensions their calls are rewritten to ([BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility)); no effect when the agent is already running
 
 **Examples:**
 ```bash
@@ -540,7 +541,7 @@ Extension management CLI: inspect, list, and install extensions and edit the per
 btracex inspect [<path|dir|zip|id>] [--json]   # no args opens the interactive repo browser (TUI)
 btracex list [--json]
 btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]
-btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--policy-file <path>|--home|--classpath <outDir>]
+btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]
 btracex install <groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>] [--dry-run]
 ```
 
@@ -599,6 +600,8 @@ endpoint on port 2020. The command server starts unless `noServer=true` is given
 - `grant=<perm,...>` / `deny=<perm,...>` / `grantAll=true|false` - The same decision by permission:
   a privileged extension links when all its privileged permissions are granted; an extension
   declaring a denied permission does not link; `grantAll` is an alias of `allowPrivileged`
+- `compat=btrace2` - Probes written against `BTraceUtils` link the extensions their calls are
+  rewritten to, privileged or not ([BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility))
 - `trusted=true` - Trusted mode (no script verification); also required by the
   `-Dbtrace.system.appendJar` escape hatch. The `-Dbtrace.trusted` system property does not enable
   it: the agent logs a warning that names this argument

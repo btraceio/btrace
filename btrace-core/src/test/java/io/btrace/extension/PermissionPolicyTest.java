@@ -17,11 +17,14 @@
 package io.btrace.extension;
 
 import static io.btrace.core.extensions.Permission.CLASSLOADER;
+import static io.btrace.core.extensions.Permission.ENVIRONMENT;
 import static io.btrace.core.extensions.Permission.MESSAGING;
 import static io.btrace.core.extensions.Permission.NETWORK;
+import static io.btrace.core.extensions.Permission.REFLECTION;
 import static io.btrace.core.extensions.Permission.SYSTEM_PROPS;
 import static io.btrace.core.extensions.Permission.THREADS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -139,5 +142,83 @@ class PermissionPolicyTest {
     }
     assertNull(policy.blockReason("btrace-statsd", PermissionSet.of(NETWORK)));
     assertEquals("Blocked by policy (deny=SYSTEM_PROPS)", policy.blockReason("btrace-otel", OTEL));
+  }
+
+  @Test
+  void compatAllowsTheSplitExtensionsForRewrittenProbesOnly() {
+    PermissionSet refl = PermissionSet.of(REFLECTION);
+    policy.setCompat("btrace2");
+    assertTrue(policy.isCompatBTrace2());
+    assertNull(policy.blockReason("btrace-reflection", refl, true));
+    assertNull(policy.blockReason("btrace-env", PermissionSet.of(ENVIRONMENT), true));
+    assertTrue(policy.blockReason("btrace-reflection", refl, false) != null);
+    assertTrue(policy.blockReason("btrace-reflection", refl) != null);
+    assertTrue(policy.blockReason("btrace-otel", OTEL, true) != null, "not a split extension");
+  }
+
+  @Test
+  void compatDoesNotOverrideDenials() {
+    policy.setCompat("btrace2");
+    policy.denyPermissions(PermissionSet.of(REFLECTION));
+    assertEquals(
+        "Blocked by policy (deny=REFLECTION)",
+        policy.blockReason("btrace-reflection", PermissionSet.of(REFLECTION), true));
+    policy.setDenyExtensionsCsv("btrace-env");
+    assertEquals(
+        "Blocked by policy (denyExtensions)",
+        policy.blockReason("btrace-env", PermissionSet.of(ENVIRONMENT), true));
+  }
+
+  @Test
+  void aRewrittenProbeIsPointedAtCompatWhenItIsOff() {
+    String reason = policy.blockReason("btrace-reflection", PermissionSet.of(REFLECTION), true);
+    assertTrue(reason.contains("grant=REFLECTION"), reason);
+    assertTrue(reason.contains("compat=btrace2"), reason);
+    assertFalse(
+        policy.blockReason("btrace-reflection", PermissionSet.of(REFLECTION)).contains("compat"));
+    assertFalse(policy.blockReason("btrace-otel", OTEL, true).contains("compat"));
+  }
+
+  @Test
+  void allowedOnlyByCompatTellsWhatTheSwitchIsNeededFor() {
+    policy.setCompat("btrace2");
+    policy.grantPermissions(PermissionSet.of(CLASSLOADER, THREADS));
+    assertTrue(policy.allowedOnlyByCompat("btrace-reflection", PermissionSet.of(REFLECTION)));
+    assertFalse(
+        policy.allowedOnlyByCompat("btrace-classloader", PermissionSet.of(CLASSLOADER, THREADS)));
+    assertFalse(policy.allowedOnlyByCompat("btrace-utils", PermissionSet.of(MESSAGING)));
+  }
+
+  @Test
+  void compatValuesAreCheckedAndCanBeCleared() {
+    assertNull(policy.compatWarning());
+    policy.setCompat("BTrace2");
+    assertEquals("btrace2", policy.getCompat());
+    assertTrue(policy.compatWarning().contains("btrace-reflection"));
+    policy.setCompat("btrace9");
+    assertEquals("btrace2", policy.getCompat(), "an unknown level is ignored");
+    policy.setCompat("none");
+    assertNull(policy.getCompat());
+    policy.setCompat("btrace2");
+    policy.reset();
+    assertNull(policy.getCompat());
+  }
+
+  @Test
+  void policyFileSetsCompat(@TempDir Path dir) throws Exception {
+    Path file = dir.resolve("permissions.properties");
+    Files.write(file, "compat=btrace2\n".getBytes(StandardCharsets.UTF_8));
+    String old = System.getProperty("btrace.permissions");
+    System.setProperty("btrace.permissions", file.toString());
+    try {
+      policy.loadFromDefaults();
+    } finally {
+      if (old == null) {
+        System.clearProperty("btrace.permissions");
+      } else {
+        System.setProperty("btrace.permissions", old);
+      }
+    }
+    assertTrue(policy.isCompatBTrace2());
   }
 }

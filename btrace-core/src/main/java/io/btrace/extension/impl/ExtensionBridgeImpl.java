@@ -56,6 +56,12 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
 
   @Override
   public Class<?> getExtensionClass(String serviceClassName) throws Exception {
+    return getExtensionClass(serviceClassName, false);
+  }
+
+  @Override
+  public Class<?> getExtensionClass(String serviceClassName, boolean rewrittenProbe)
+      throws Exception {
     // 1) Locate the providing extension
     ExtensionDescriptorDTO ext = loader.findExtensionForService(serviceClassName);
     if (ext == null) {
@@ -74,7 +80,7 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
 
     // 2) Enforce the extension policy, the only permission gate, against what the extension
     // declares and what its code is found to need
-    String blocked = linkBlockReason(loader, ext);
+    String blocked = linkBlockReason(loader, ext, rewrittenProbe);
     if (blocked != null) {
       return fallbackInterface(ext, serviceClassName, blocked);
     }
@@ -135,11 +141,28 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
    * @return why the implementation must not be linked, or {@code null} if it may be
    */
   public static String linkBlockReason(ExtensionLoader loader, ExtensionDescriptorDTO ext) {
+    return linkBlockReason(loader, ext, false);
+  }
+
+  /**
+   * Like {@link #linkBlockReason(ExtensionLoader, ExtensionDescriptorDTO)}, for a given probe.
+   *
+   * <p>Under {@code compat=btrace2} an extension whose manifest was written by permission rules
+   * older than 3.1.0 is not refused because its code reads environment variables or triggers GC:
+   * those rules did not report {@code ENVIRONMENT} or {@code JVM_CONTROL}. It links with a warning
+   * instead.
+   *
+   * @param rewrittenProbe whether the probe linking the extension carries {@link
+   *     io.btrace.extension.RewrittenProbe}
+   * @return why the implementation must not be linked, or {@code null} if it may be
+   */
+  public static String linkBlockReason(
+      ExtensionLoader loader, ExtensionDescriptorDTO ext, boolean rewrittenProbe) {
     String id = ext.getId();
     PermissionPolicy policy = PermissionPolicy.get();
     PermissionSet declared =
         ext.getRequiredPermissions() != null ? ext.getRequiredPermissions() : PermissionSet.empty();
-    String reason = policy.blockReason(id, declared);
+    String reason = policy.blockReason(id, declared, rewrittenProbe);
     if (reason != null) {
       // Blocked on its own declaration; what the code needs cannot change that, so the
       // implementation is not read.
@@ -151,11 +174,26 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
       return null;
     }
     if (impl.isVerified()) {
+      PermissionSet excused = excusedUnderCompat(policy, ext, impl);
       PermissionSet effective = declared;
       for (Permission p : impl.detected()) {
-        effective = effective.with(p);
+        if (!excused.has(p)) {
+          effective = effective.with(p);
+        }
       }
-      reason = policy.blockReason(id, effective);
+      if (!excused.isEmpty()) {
+        warnOnce(
+            id,
+            "built before 3.1.0, its code uses "
+                + excused
+                + ", which its manifest could not declare; linked because compat="
+                + PermissionPolicy.COMPAT_BTRACE2
+                + " is on. Rebuild it with the 3.1.0 extension plugin");
+      }
+      reason = policy.blockReason(id, effective, rewrittenProbe);
+      if (reason == null && excused.size() == impl.undeclared().size()) {
+        return null;
+      }
     } else if (!policy.isAllowPrivileged() && !policy.isExplicitlyAllowed(id)) {
       reason =
           "Blocked privileged extension. Required="
@@ -172,6 +210,31 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
       ExtensionRegistry.registerExtensionWarning(id, warning);
     }
     return null;
+  }
+
+  /**
+   * The undeclared permissions that {@code compat=btrace2} excuses: {@code ENVIRONMENT} and {@code
+   * JVM_CONTROL} of an extension whose manifest predates the rules that report them.
+   */
+  private static PermissionSet excusedUnderCompat(
+      PermissionPolicy policy, ExtensionDescriptorDTO ext, ImplementationPermissions impl) {
+    PermissionSet excused = PermissionSet.empty();
+    if (!policy.isCompatBTrace2() || ext.getPermissionRules() >= 2) {
+      return excused;
+    }
+    for (Permission p : impl.undeclared()) {
+      if (p == Permission.ENVIRONMENT || p == Permission.JVM_CONTROL) {
+        excused = excused.with(p);
+      }
+    }
+    return excused;
+  }
+
+  private static void warnOnce(String extensionId, String warning) {
+    if (!warning.equals(ExtensionRegistry.getExtensionWarnings().get(extensionId))) {
+      log.warn("Extension {}: {}", extensionId, warning);
+      ExtensionRegistry.registerExtensionWarning(extensionId, warning);
+    }
   }
 
   private static String blocked(String extensionId, String reason) {

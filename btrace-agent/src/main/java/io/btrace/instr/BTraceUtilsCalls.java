@@ -18,6 +18,8 @@ package io.btrace.instr;
 
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
+import io.btrace.extension.RewrittenProbe;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.ListIterator;
@@ -30,6 +32,7 @@ import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -183,7 +186,8 @@ final class BTraceUtilsCalls {
   }
 
   /**
-   * Rewrites the {@code BTraceUtils} calls of a probe class in place.
+   * Rewrites the {@code BTraceUtils} calls of a probe class in place. A class in which any call was
+   * rewritten is marked with {@link RewrittenProbe}, the probes {@code compat=btrace2} applies to.
    *
    * @param report whether to log the calls that stay on {@code BTraceUtils}
    * @param installed whether the extension providing a service interface is installed
@@ -198,6 +202,9 @@ final class BTraceUtilsCalls {
     for (MethodNode mn : cn.methods) {
       changed |= rewriteCalls(mn, isInstalled, missing);
     }
+    if (changed) {
+      markRewritten(cn);
+    }
     if (isInstalled.test(SERVICES.get("Reflection")[1])) {
       changed |= remapFieldType(cn);
     }
@@ -211,6 +218,29 @@ final class BTraceUtilsCalls {
       }
     }
     return changed;
+  }
+
+  /** Adds {@link RewrittenProbe} to the class unless it is there already. */
+  static void markRewritten(ClassNode cn) {
+    if (isRewritten(cn)) {
+      return;
+    }
+    if (cn.visibleAnnotations == null) {
+      cn.visibleAnnotations = new ArrayList<>();
+    }
+    cn.visibleAnnotations.add(new AnnotationNode(RewrittenProbe.DESCRIPTOR));
+  }
+
+  /** Whether the class carries {@link RewrittenProbe}. */
+  static boolean isRewritten(ClassNode cn) {
+    if (cn.visibleAnnotations != null) {
+      for (AnnotationNode an : cn.visibleAnnotations) {
+        if (RewrittenProbe.DESCRIPTOR.equals(an.desc)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private static boolean rewriteCalls(

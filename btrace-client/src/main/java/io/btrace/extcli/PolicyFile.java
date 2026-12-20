@@ -17,6 +17,7 @@
 package io.btrace.extcli;
 
 import io.btrace.core.extensions.Permission;
+import io.btrace.extension.PermissionPolicy;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -73,7 +74,9 @@ final class PolicyFile {
    * Applies {@code policy set} options. {@code --allowExtensions}/{@code --denyExtensions} replace
    * that list, and every id they name is also removed from the opposite list, so the newest
    * decision for an id wins instead of being shadowed by an older entry. {@code --grant}/{@code
-   * --deny} replace the permission lists the same way. Options not given keep their current values.
+   * --deny} replace the permission lists the same way. {@code --compat} sets the compatibility
+   * level ({@code btrace2}, or {@code none} to remove it). Options not given keep their current
+   * values.
    */
   void updateFromArgs(String[] args) {
     List<String> allow = null;
@@ -96,6 +99,9 @@ final class PolicyFile {
           break;
         case "--deny":
           denyPerms = permissionList(optionValue(args, ++i));
+          break;
+        case "--compat":
+          setCompat(optionValue(args, ++i));
           break;
       }
     }
@@ -142,6 +148,22 @@ final class PolicyFile {
     }
   }
 
+  private void setCompat(String value) {
+    String v = value.trim().toLowerCase(Locale.ROOT);
+    if (v.isEmpty() || "none".equals(v)) {
+      props.remove("compat");
+    } else if (PermissionPolicy.COMPAT_BTRACE2.equals(v)) {
+      props.setProperty("compat", v);
+    } else {
+      throw new IllegalArgumentException(
+          "Unknown compatibility level '"
+              + value
+              + "'; use "
+              + PermissionPolicy.COMPAT_BTRACE2
+              + " or none");
+    }
+  }
+
   String describe(boolean json) {
     Map<String, Object> fields = new LinkedHashMap<>();
     fields.put("target", String.valueOf(target));
@@ -150,17 +172,19 @@ final class PolicyFile {
     fields.put("allowPrivileged", props.getProperty("allowPrivileged", "false"));
     fields.put("grant", props.getProperty("grant", ""));
     fields.put("deny", props.getProperty("deny", ""));
+    fields.put("compat", props.getProperty("compat", ""));
     Map<String, Object> m = Collections.unmodifiableMap(fields);
     if (json) return toJson(m);
     return String.format(
         "Policy: %s\n  allowExtensions=%s\n  denyExtensions=%s\n  allowPrivileged=%s\n  grant=%s\n"
-            + "  deny=%s",
+            + "  deny=%s\n  compat=%s",
         target,
         m.get("allowExtensions"),
         m.get("denyExtensions"),
         m.get("allowPrivileged"),
         m.get("grant"),
-        m.get("deny"));
+        m.get("deny"),
+        m.get("compat"));
   }
 
   void save() throws IOException {
@@ -234,13 +258,14 @@ final class PolicyFile {
     String allowPriv = props.getProperty("allowPrivileged", "false");
     return String.format(
         "Policy: %s | allowExtensions=%s | denyExtensions=%s | allowPrivileged=%s | grant=%s"
-            + " | deny=%s",
+            + " | deny=%s | compat=%s",
         String.valueOf(target),
         props.getProperty("allowExtensions", ""),
         props.getProperty("denyExtensions", ""),
         allowPriv,
         props.getProperty("grant", ""),
-        props.getProperty("deny", ""));
+        props.getProperty("deny", ""),
+        props.getProperty("compat", ""));
   }
 
   /** Parses a {@code --grant}/{@code --deny} value; unknown permission names are rejected. */

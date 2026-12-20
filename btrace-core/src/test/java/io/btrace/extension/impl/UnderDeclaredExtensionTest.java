@@ -265,6 +265,134 @@ class UnderDeclaredExtensionTest {
 
   // ---- fixtures ----
 
+  @Test
+  void compatLinksASplitExtensionForRewrittenProbesOnly() throws Exception {
+    String id = "btrace-reflection";
+    PermissionPolicy.get().setCompat("btrace2");
+    ExtensionLoaderImpl loader =
+        filesystemLoader(id, "REFLECTION", Collections.singletonMap(IMPL_INTERNAL, plainImpl()));
+    ExtensionBridgeImpl bridge = new ExtensionBridgeImpl(loader);
+
+    assertNull(bridge.getExtensionClass(SERVICE, false), "a probe written against the new API");
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertFalse(reason.contains("compat="), "no pointer for a probe the switch does not cover");
+    assertNotNull(bridge.getExtensionClass(SERVICE, true), "a rewritten BTraceUtils probe");
+  }
+
+  @Test
+  void withoutCompatARewrittenProbeIsPointedAtTheSwitch() throws Exception {
+    String id = "btrace-env";
+    ExtensionLoaderImpl loader =
+        filesystemLoader(id, "ENVIRONMENT", Collections.singletonMap(IMPL_INTERNAL, plainImpl()));
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE, true));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.contains("grant=ENVIRONMENT"), reason);
+    assertTrue(reason.contains("compat=btrace2"), reason);
+  }
+
+  @Test
+  void compatDoesNotAllowOtherPrivilegedExtensions() throws Exception {
+    String id = "compat-other";
+    PermissionPolicy.get().setCompat("btrace2");
+    ExtensionLoaderImpl loader =
+        filesystemLoader(id, "REFLECTION", Collections.singletonMap(IMPL_INTERNAL, plainImpl()));
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE, true));
+  }
+
+  @Test
+  void extensionBuiltBeforeTheEnvironmentRuleIsBlockedWithoutCompat() throws Exception {
+    String id = "old-env-blocked";
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", getenvImpl(), null);
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.contains("ENVIRONMENT"), reason);
+  }
+
+  @Test
+  void compatLinksAnExtensionBuiltBeforeTheEnvironmentRuleWithAWarning() throws Exception {
+    String id = "old-env-compat";
+    PermissionPolicy.get().setCompat("btrace2");
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", getenvImpl(), null);
+
+    Class<?> linked = new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE);
+
+    assertNotNull(linked, "its manifest could not declare ENVIRONMENT");
+    assertNull(ExtensionRegistry.getFailedExtensions().get(id));
+    String warning = ExtensionRegistry.getExtensionWarnings().get(id);
+    assertNotNull(warning);
+    assertTrue(warning.contains("built before 3.1.0") && warning.contains("ENVIRONMENT"), warning);
+  }
+
+  @Test
+  void compatDoesNotExcuseAnExtensionWrittenByTheCurrentRules() throws Exception {
+    String id = "new-env-compat";
+    PermissionPolicy.get().setCompat("btrace2");
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", getenvImpl(), "2");
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    assertNotNull(ExtensionRegistry.getFailedExtensions().get(id));
+  }
+
+  @Test
+  void compatExcusesOnlyEnvironmentAndJvmControl() throws Exception {
+    String id = "old-env-socket";
+    PermissionPolicy.get().setCompat("btrace2");
+    Map<String, byte[]> impl = new LinkedHashMap<>();
+    impl.put(IMPL_INTERNAL, plainImpl());
+    impl.put(SHADED_INTERNAL, classCalling(SHADED_INTERNAL, null, "java/net/Socket"));
+    impl.put("underdeclared/ext/Env", getenvClass("underdeclared/ext/Env", null));
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", impl, null);
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.contains("NETWORK"), reason);
+  }
+
+  /** An implementation whose {@code ping()} reads an environment variable. */
+  private static Map<String, byte[]> getenvImpl() {
+    return Collections.singletonMap(IMPL_INTERNAL, getenvClass(IMPL_INTERNAL, SERVICE_INTERNAL));
+  }
+
+  private static byte[] getenvClass(String internalName, String iface) {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(
+        Opcodes.V1_8,
+        Opcodes.ACC_PUBLIC,
+        internalName,
+        null,
+        "java/lang/Object",
+        iface != null ? new String[] {iface} : null);
+    MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+    init.visitCode();
+    init.visitVarInsn(Opcodes.ALOAD, 0);
+    init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+    init.visitInsn(Opcodes.RETURN);
+    init.visitMaxs(0, 0);
+    init.visitEnd();
+    MethodVisitor ping = cw.visitMethod(Opcodes.ACC_PUBLIC, "ping", "()V", null, null);
+    ping.visitCode();
+    ping.visitLdcInsn("HOME");
+    ping.visitMethodInsn(
+        Opcodes.INVOKESTATIC,
+        "java/lang/System",
+        "getenv",
+        "(Ljava/lang/String;)Ljava/lang/String;",
+        false);
+    ping.visitInsn(Opcodes.POP);
+    ping.visitInsn(Opcodes.RETURN);
+    ping.visitMaxs(0, 0);
+    ping.visitEnd();
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
   private static Map<String, byte[]> socketAndThreadImpl() {
     return Collections.singletonMap(
         IMPL_INTERNAL,
@@ -323,6 +451,19 @@ class UnderDeclaredExtensionTest {
 
   private ExtensionLoaderImpl filesystemLoader(
       String id, String declaredPermissions, Map<String, byte[]> implClasses) throws Exception {
+    return filesystemLoader(id, declaredPermissions, implClasses, "2");
+  }
+
+  /**
+   * @param permissionRules the {@code BTrace-Permission-Rules} value, or {@code null} for a
+   *     manifest written before 3.1.0
+   */
+  private ExtensionLoaderImpl filesystemLoader(
+      String id,
+      String declaredPermissions,
+      Map<String, byte[]> implClasses,
+      String permissionRules)
+      throws Exception {
     Path repo = tempDir.resolve("repo-" + id);
     Path extDir = Files.createDirectories(repo.resolve(id));
     Path apiJar = extDir.resolve(id + "-api.jar");
@@ -335,6 +476,9 @@ class UnderDeclaredExtensionTest {
     attrs.putValue("BTrace-Extension-Services", SERVICE);
     attrs.putValue("BTrace-Extension-Impl", implName);
     attrs.putValue("BTrace-Extension-Permissions", declaredPermissions);
+    if (permissionRules != null) {
+      attrs.putValue("BTrace-Permission-Rules", permissionRules);
+    }
     writeJar(
         apiJar,
         manifest,

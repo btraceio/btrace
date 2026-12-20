@@ -136,6 +136,7 @@ io.btrace.extension.ExtensionRegistry
 io.btrace.extension.ExtensionRepository
 io.btrace.extension.ImplementationPermissions
 io.btrace.extension.PermissionPolicy
+io.btrace.extension.RewrittenProbe
 io.btrace.extension.ServiceDeclarationRegistry
 io.btrace.extension.impl.ClassDataLoader
 io.btrace.extension.impl.EmbeddedExtensionRepository

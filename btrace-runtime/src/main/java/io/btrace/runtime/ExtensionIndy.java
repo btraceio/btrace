@@ -24,6 +24,7 @@ import io.btrace.core.extensions.Extension;
 import io.btrace.core.extensions.ExtensionContext;
 import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionBridge;
+import io.btrace.extension.RewrittenProbe;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandle;
@@ -82,7 +83,8 @@ public final class ExtensionIndy {
 
     boolean linkLog = isLinkLogEnabled();
     try {
-      Class<?> serviceClass = requireServiceClass(serviceClassName);
+      Class<?> serviceClass =
+          requireServiceClass(serviceClassName, isRewritten(caller.lookupClass()));
       Object instance =
           serviceInstanceFor(caller.lookupClass(), serviceClass, factoryMethod, serviceClassName);
       mh = MethodHandles.constant(type.returnType(), instance);
@@ -148,7 +150,8 @@ public final class ExtensionIndy {
       Integer dropLeading)
       throws Exception {
     int drop = dropLeading == null ? 0 : dropLeading;
-    Class<?> serviceClass = requireServiceClass(serviceClassName);
+    Class<?> serviceClass =
+        requireServiceClass(serviceClassName, isRewritten(caller.lookupClass()));
     Class<?> iface = serviceInterfaceOf(serviceClass, serviceClassName);
     if (iface == null) {
       throw new ClassNotFoundException(
@@ -193,11 +196,21 @@ public final class ExtensionIndy {
    */
   public static String requiredServiceProblem(
       String serviceClassName, int optionalFlag, String injectMode) {
+    return requiredServiceProblem(serviceClassName, optionalFlag, injectMode, false);
+  }
+
+  /**
+   * Like {@link #requiredServiceProblem(String, int, String)}, for a probe that may be a rewritten
+   * {@code BTraceUtils} probe ({@link RewrittenProbe}), which {@code compat=btrace2} treats
+   * differently.
+   */
+  public static String requiredServiceProblem(
+      String serviceClassName, int optionalFlag, String injectMode, boolean rewrittenProbe) {
     if (optionalFlag != 0 || resolveMode(parseInjectionMode(injectMode)) == InjectionMode.SHIM) {
       return null;
     }
     try {
-      requireServiceClass(serviceClassName);
+      requireServiceClass(serviceClassName, rewrittenProbe);
       return null;
     } catch (Throwable t) {
       String msg = t.getMessage();
@@ -285,11 +298,17 @@ public final class ExtensionIndy {
     return SharedSettings.GLOBAL.isDebug() || Boolean.getBoolean("btrace.extension.linkLog");
   }
 
-  private static Class<?> requireServiceClass(String serviceClassName) throws Exception {
+  /** Whether the probe class is one whose {@code BTraceUtils} calls the agent rewrote. */
+  static boolean isRewritten(Class<?> probe) {
+    return probe != null && probe.isAnnotationPresent(RewrittenProbe.class);
+  }
+
+  private static Class<?> requireServiceClass(String serviceClassName, boolean rewrittenProbe)
+      throws Exception {
     if (bridge == null) {
       throw new IllegalStateException("ExtensionIndy.bridge not initialized");
     }
-    Class<?> serviceClass = bridge.getExtensionClass(serviceClassName);
+    Class<?> serviceClass = bridge.getExtensionClass(serviceClassName, rewrittenProbe);
     if (serviceClass == null) {
       throw new ClassNotFoundException("Extension service not found: " + serviceClassName);
     }

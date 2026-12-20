@@ -21,6 +21,9 @@ import io.btrace.core.extensions.PermissionSet;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
@@ -38,10 +41,38 @@ import org.slf4j.LoggerFactory;
  * that declares any privileged permission) links only when {@code allowExtensions} names it, when
  * {@code allowPrivileged} (alias {@code grantAll}) is true, or when {@code grant} lists every
  * privileged permission it declares. A deny always wins over an allow.
+ *
+ * <p>{@code compat=btrace2} adds one more allow: the extensions that calls of the old {@code
+ * BTraceUtils} class are rewritten to ({@link #BTRACE2_EXTENSIONS}) link for a probe whose calls
+ * were rewritten ({@link RewrittenProbe}). Probes written against the new API get no more than
+ * before, and other privileged extensions stay blocked.
  */
 public final class PermissionPolicy {
   private static final Logger log = LoggerFactory.getLogger(PermissionPolicy.class);
   private static final PermissionPolicy INSTANCE = new PermissionPolicy();
+
+  /** The value of {@code compat} that lets rewritten {@code BTraceUtils} probes run as in 2.x. */
+  public static final String COMPAT_BTRACE2 = "btrace2";
+
+  /**
+   * The extensions {@code BTraceUtils} calls are rewritten to; under {@code compat=btrace2} they
+   * link for rewritten probes. The privileged ones among them need {@code REFLECTION}, {@code
+   * CLASSLOADER}, {@code THREADS}, {@code FILE_WRITE}, {@code ENVIRONMENT} and {@code JVM_CONTROL}.
+   */
+  public static final Set<String> BTRACE2_EXTENSIONS =
+      Collections.unmodifiableSet(
+          new LinkedHashSet<>(
+              Arrays.asList(
+                  "btrace-utils",
+                  "btrace-jfr",
+                  "btrace-threads",
+                  "btrace-memory",
+                  "btrace-sysprops",
+                  "btrace-env",
+                  "btrace-jvmcontrol",
+                  "btrace-reflection",
+                  "btrace-classloader",
+                  "btrace-dump")));
 
   public static PermissionPolicy get() {
     return INSTANCE;
@@ -58,7 +89,36 @@ public final class PermissionPolicy {
   // global switch to allow all privileged extensions
   private volatile boolean allowPrivileged = false;
 
+  // compatibility level; null when off
+  private volatile String compat = null;
+
   private PermissionPolicy() {}
+
+  /**
+   * Sets the compatibility level (agent option and policy file {@code compat=}). Only {@value
+   * #COMPAT_BTRACE2} is known; an empty value turns compatibility off, and an unknown one is logged
+   * and ignored.
+   */
+  public void setCompat(String level) {
+    String v = level == null ? "" : level.trim().toLowerCase(Locale.ROOT);
+    if (v.isEmpty() || "none".equals(v)) {
+      compat = null;
+    } else if (COMPAT_BTRACE2.equals(v)) {
+      compat = COMPAT_BTRACE2;
+    } else {
+      log.warn("Ignoring unknown compat={}; the only known value is {}", level, COMPAT_BTRACE2);
+    }
+  }
+
+  /** The compatibility level, or {@code null} when it is off. */
+  public String getCompat() {
+    return compat;
+  }
+
+  /** Whether {@code compat=btrace2} is on. */
+  public boolean isCompatBTrace2() {
+    return COMPAT_BTRACE2.equals(compat);
+  }
 
   public void setAllowExtensionsCsv(String csv) {
     parseCsvInto(csv, allowExtIds);
@@ -100,6 +160,7 @@ public final class PermissionPolicy {
     granted = PermissionSet.empty();
     denied = PermissionSet.empty();
     allowPrivileged = false;
+    compat = null;
   }
 
   /**
@@ -110,6 +171,18 @@ public final class PermissionPolicy {
    * @return {@code null} if the extension may link, otherwise why it is blocked
    */
   public String blockReason(String extensionId, PermissionSet required) {
+    return blockReason(extensionId, required, false);
+  }
+
+  /**
+   * Decides whether an extension may link for a given probe.
+   *
+   * @param extensionId the extension ID
+   * @param required the permissions the extension declares
+   * @param rewrittenProbe whether the probe linking it is a rewritten {@code BTraceUtils} probe
+   * @return {@code null} if the extension may link, otherwise why it is blocked
+   */
+  public String blockReason(String extensionId, PermissionSet required, boolean rewrittenProbe) {
     if (isExplicitlyDenied(extensionId)) {
       return "Blocked by policy (denyExtensions)";
     }
@@ -130,15 +203,49 @@ public final class PermissionPolicy {
     if (privileged.isEmpty()
         || allowPrivileged
         || isExplicitlyAllowed(extensionId)
-        || granted.hasAll(privileged)) {
+        || granted.hasAll(privileged)
+        || (rewrittenProbe && compatAllows(extensionId))) {
       return null;
     }
-    return "Blocked privileged extension. Required="
-        + req
-        + "; allow it with allowExtensions="
-        + extensionId
-        + " or grant="
-        + names(privileged);
+    String reason =
+        "Blocked privileged extension. Required="
+            + req
+            + "; allow it with allowExtensions="
+            + extensionId
+            + " or grant="
+            + names(privileged);
+    if (rewrittenProbe && BTRACE2_EXTENSIONS.contains(extensionId)) {
+      reason += ", or with compat=" + COMPAT_BTRACE2 + " for probes written against BTraceUtils";
+    }
+    return reason;
+  }
+
+  /**
+   * Whether an extension links for a rewritten probe only because of {@code compat=btrace2}, so the
+   * agent can name the grants that would replace the switch.
+   */
+  public boolean allowedOnlyByCompat(String extensionId, PermissionSet required) {
+    return blockReason(extensionId, required, false) != null
+        && blockReason(extensionId, required, true) == null;
+  }
+
+  private boolean compatAllows(String extensionId) {
+    return isCompatBTrace2() && BTRACE2_EXTENSIONS.contains(extensionId);
+  }
+
+  /** The startup warning for {@code compat=btrace2}, or {@code null} when it is off. */
+  public String compatWarning() {
+    if (!isCompatBTrace2()) {
+      return null;
+    }
+    return "compat="
+        + COMPAT_BTRACE2
+        + " is on: probes written against BTraceUtils may link "
+        + String.join(", ", BTRACE2_EXTENSIONS)
+        + " whatever the other rules say (deny= and denyExtensions still apply), which unlocks"
+        + " REFLECTION, CLASSLOADER, THREADS, FILE_WRITE, ENVIRONMENT and JVM_CONTROL for them;"
+        + " extensions built before 3.1.0 are not refused for ENVIRONMENT or JVM_CONTROL. Each"
+        + " probe that relies on it is logged with the grants that would replace it.";
   }
 
   /**
@@ -250,6 +357,10 @@ public final class PermissionPolicy {
     setDenyExtensionsCsv(props.getProperty("denyExtensions", ""));
     String ap = props.getProperty("allowPrivileged", "false");
     setAllowPrivileged(Boolean.parseBoolean(ap));
+    String c = props.getProperty("compat");
+    if (c != null) {
+      setCompat(c);
+    }
     grantPermissions(parsePermissionList("grant", props.getProperty("grant", "")));
     denyPermissions(parsePermissionList("deny", props.getProperty("deny", "")));
   }

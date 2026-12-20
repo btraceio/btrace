@@ -109,6 +109,8 @@ public class Client {
   private final String statsdDef;
   // Override path for the masked btrace.jar when classpath discovery is not available.
   private final String agentJarOverride;
+  // compat= for an agent this client loads; null for none
+  private volatile String compat;
 
   // connection state to the traced JVM
   private volatile Socket sock;
@@ -154,6 +156,11 @@ public class Client {
     this.trackRetransforms = trackRetransforms;
     this.statsdDef = statsdDef;
     this.agentJarOverride = agentJarOverride;
+  }
+
+  /** Sets {@code compat=} for an agent this client loads; a running agent keeps its own. */
+  public void setCompat(String compat) {
+    this.compat = compat;
   }
 
   /**
@@ -823,6 +830,13 @@ public class Client {
         if (log.isDebugEnabled()) {
           log.debug("skipping loadAgent, agent already active");
         }
+        if (compat != null) {
+          System.err.println(
+              "[BTrace] --compat "
+                  + compat
+                  + " has no effect: the agent is already running and keeps the policy it was"
+                  + " started with");
+        }
         return;
       }
 
@@ -839,6 +853,9 @@ public class Client {
       }
       if (trusted) {
         agentArgs = appendAgentArg(agentArgs, Args.TRUSTED, "true");
+      }
+      if (compat != null) {
+        agentArgs = appendAgentArg(agentArgs, Args.COMPAT, compat);
       }
       if (dumpClasses) {
         agentArgs = appendAgentArg(agentArgs, Args.DUMP_CLASSES, "true");
@@ -866,37 +883,20 @@ public class Client {
 
       // Pass-through selected system properties as agent system props via "$" args
       // so the agent can read them at startup. These become system properties in the target JVM.
-      String manifestLibs = System.getProperty("btrace.feature.manifestLibs");
-      String sysAppendJar = System.getProperty("btrace.system.appendJar");
-      String allowExternalLibs = System.getProperty("btrace.allowExternalLibs");
-      String testSkipLibs = System.getProperty("btrace.test.skipLibs");
-      if (manifestLibs != null && !manifestLibs.isEmpty()) {
-        if (manifestLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.feature.manifestLibs must not contain ','");
+      for (String prop :
+          new String[] {
+            "btrace.feature.manifestLibs",
+            "btrace.system.appendJar",
+            "btrace.allowExternalLibs",
+            "btrace.test.skipLibs"
+          }) {
+        String value = System.getProperty(prop);
+        if (value != null && !value.isEmpty()) {
+          if (value.indexOf(',') >= 0) {
+            throw new IllegalArgumentException("System property " + prop + " must not contain ','");
+          }
+          agentArgs = appendAgentArg(agentArgs, "$" + prop, value);
         }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.feature.manifestLibs", manifestLibs);
-      }
-      if (sysAppendJar != null && !sysAppendJar.isEmpty()) {
-        if (sysAppendJar.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.system.appendJar must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.system.appendJar", sysAppendJar);
-      }
-      if (allowExternalLibs != null && !allowExternalLibs.isEmpty()) {
-        if (allowExternalLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.allowExternalLibs must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.allowExternalLibs", allowExternalLibs);
-      }
-      if (testSkipLibs != null && !testSkipLibs.isEmpty()) {
-        if (testSkipLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.test.skipLibs must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.test.skipLibs", testSkipLibs);
       }
       if (log.isDebugEnabled()) {
         log.debug("agent args: {}", agentArgs);

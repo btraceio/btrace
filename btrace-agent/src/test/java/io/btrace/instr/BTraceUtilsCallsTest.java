@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.BTrace;
 import io.btrace.core.BTraceUtils;
+import io.btrace.extension.RewrittenProbe;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -258,6 +259,35 @@ class BTraceUtilsCallsTest {
   void aClassWithoutBTraceUtilsCallsIsUnchanged() {
     ClassNode cn = rewriteClass(ALL, mv -> {});
     assertFalse(BTraceUtilsCalls.rewrite(cn, false, ALL));
+    assertFalse(BTraceUtilsCalls.isRewritten(cn), "nothing for compat=btrace2 to apply to");
+  }
+
+  @Test
+  void aRewrittenClassIsMarkedOnce() {
+    ClassNode cn =
+        rewriteClass(
+            ALL, mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false));
+    assertTrue(BTraceUtilsCalls.isRewritten(cn));
+    // the agent rewrites again when it loads a persisted probe
+    BTraceUtilsCalls.rewrite(cn, false, ALL);
+    long marks =
+        cn.visibleAnnotations.stream()
+            .filter(an -> RewrittenProbe.DESCRIPTOR.equals(an.desc))
+            .count();
+    assertEquals(1, marks);
+  }
+
+  @Test
+  void aClassWhoseCallsAllStayOnBTraceUtilsIsNotMarked() {
+    ClassNode cn =
+        rewriteClass(
+            NONE,
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
+            });
+    assertFalse(BTraceUtilsCalls.isRewritten(cn));
   }
 
   private static List<Class<?>> utilsClasses() {

@@ -16,10 +16,12 @@
  */
 package io.btrace.agent;
 
+import io.btrace.extension.RewrittenProbe;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
@@ -106,5 +108,29 @@ final class InjectedServiceUse {
             },
             ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
     return new ArrayList<>(uses.values());
+  }
+
+  /**
+   * Whether the probe class carries {@link RewrittenProbe}: the agent rewrote its {@code
+   * BTraceUtils} calls, so {@code compat=btrace2} applies to it.
+   */
+  static boolean isRewrittenProbe(byte[] classBytes) {
+    if (classBytes == null) {
+      return false;
+    }
+    boolean[] found = {false};
+    new ClassReader(classBytes)
+        .accept(
+            new ClassVisitor(Opcodes.ASM9) {
+              @Override
+              public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                if (RewrittenProbe.DESCRIPTOR.equals(desc)) {
+                  found[0] = true;
+                }
+                return null;
+              }
+            },
+            ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    return found[0];
   }
 }

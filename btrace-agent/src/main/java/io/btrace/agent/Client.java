@@ -35,6 +35,7 @@ import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.ExtensionRegistry;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.impl.ExtensionBridgeImpl;
 import io.btrace.instr.BTraceProbe;
 import io.btrace.instr.BTraceProbeFactory;
@@ -66,6 +67,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -438,10 +440,10 @@ abstract class Client implements CommandListener {
         probe.checkVerified();
       }
 
-      // Extension policy (allowExtensions, denyExtensions, allowPrivileged, the policy file) is
-      // the only permission gate: validateRequiredServices applies it to every extension the
-      // probe links. A probe pack may still carry permission names recorded by earlier builds;
-      // they are not enforced.
+      // Extension policy (allowExtensions, denyExtensions, allowPrivileged, grant, deny, compat,
+      // the policy file) is the only permission gate: validateRequiredServices applies it to
+      // every extension the probe links. A probe pack may still carry permission names recorded
+      // by earlier builds; they are not enforced.
       // Validate that all injected service types are declared by available extensions
       validateDeclaredServices(probe);
       // Refuse the probe when a required injected service cannot be linked
@@ -626,16 +628,28 @@ abstract class Client implements CommandListener {
    * would deploy and then fail with a {@link BootstrapMethodError} at every call site.
    */
   private void validateRequiredServices(BTraceProbe probe) {
-    List<InjectedServiceUse> uses = InjectedServiceUse.scan(probe.getFullBytecode());
-    log.debug("Injected services read by {}: {}", probe.getClassName(), uses.size());
+    byte[] code = probe.getFullBytecode();
+    List<InjectedServiceUse> uses = InjectedServiceUse.scan(code);
+    boolean rewritten = InjectedServiceUse.isRewrittenProbe(code);
+    log.debug(
+        "Injected services read by {}: {} (rewritten BTraceUtils probe: {})",
+        probe.getClassName(),
+        uses.size(),
+        rewritten);
     // Decide now, for optional services too, whether policy lets each extension link. A refusal
     // or a warning recorded only when a call site links lazily would miss the report below.
     ExtensionLoader loader = Main.getExtensionLoader();
+    Map<String, PermissionSet> viaCompat = new TreeMap<>();
     if (loader != null) {
       for (InjectedServiceUse use : uses) {
         ExtensionDescriptorDTO ext = loader.findExtensionForService(use.serviceClassName);
         if (ext != null) {
-          ExtensionBridgeImpl.linkBlockReason(loader, ext);
+          if (ExtensionBridgeImpl.linkBlockReason(loader, ext, rewritten) == null
+              && rewritten
+              && PermissionPolicy.get()
+                  .allowedOnlyByCompat(ext.getId(), ext.getRequiredPermissions())) {
+            viaCompat.put(ext.getId(), ext.getRequiredPermissions());
+          }
         }
       }
     }
@@ -645,10 +659,15 @@ abstract class Client implements CommandListener {
             uses,
             use ->
                 ExtensionIndy.requiredServiceProblem(
-                    use.serviceClassName, use.optionalFlag, use.injectMode),
+                    use.serviceClassName, use.optionalFlag, use.injectMode, rewritten),
             Client::extensionFailure);
     if (error != null) {
       throw new IllegalStateException(error);
+    }
+    String compatUse = CompatUse.message(probe.getDeclaredClassName(), viaCompat);
+    if (compatUse != null) {
+      log.warn(compatUse);
+      sendCommand(new MessageCommand("[BTRACE WARN] " + compatUse + "\n"));
     }
   }
 

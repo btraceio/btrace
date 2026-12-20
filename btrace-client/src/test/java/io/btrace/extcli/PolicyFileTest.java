@@ -164,4 +164,21 @@ class PolicyFileTest {
         IllegalArgumentException.class,
         () -> pf.updateFromArgs(new String[] {"--grant", "NETWORK", "--deny", "network"}));
   }
+
+  @Test
+  void compatIsSetPrintedAndRemoved() throws IOException {
+    Path policy = tempDir.resolve("compat.properties");
+    PolicyFile pf = PolicyFile.fromArgs(new String[] {"--policy-file", policy.toString()});
+    pf.updateFromArgs(new String[] {"--compat", "BTrace2"});
+    pf.save();
+
+    PolicyFile reloaded = PolicyFile.fromArgs(new String[] {"--policy-file", policy.toString()});
+    assertTrue(reloaded.describe(true).contains("\"compat\":\"btrace2\""));
+    assertTrue(reloaded.describe(false).contains("compat=btrace2"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> reloaded.updateFromArgs(new String[] {"--compat", "btrace9"}));
+    reloaded.updateFromArgs(new String[] {"--compat", "none"});
+    assertTrue(reloaded.describe(true).contains("\"compat\":\"\""));
+  }
 }

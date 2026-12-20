@@ -32,6 +32,7 @@ btrace.jar (~3.8 MB)
 ├── io/btrace/core/jfr/*.class                  # Bootstrap: JFR integration
 ├── io/btrace/runtime/*.class                   # Bootstrap: selected runtime support classes
 ├── io/btrace/extension/ExtensionBridge.class   # Bootstrap: extension bridge interface
+├── io/btrace/extension/RewrittenProbe.class    # Bootstrap: marker ExtensionIndy reads from probes
 ├── io/btrace/extension/processor/*.class       # Root, tool-only: annotation processor for extension builds
 ├── io/btrace/libs/org/slf4j/**                 # Bootstrap: relocated SLF4J
 ├── META-INF/btrace/agent/*.classdata           # Masked: agent classes
@@ -140,6 +141,7 @@ The `bootIncludes` filter closure defined in `btrace-dist/build.gradle` determin
 - `io/btrace/runtime/` — selected runtime support classes only (`Indy*`, `ExtensionIndy`, `BTraceBootstrap`, `auxiliary/Auxiliary`)
 - `io/btrace/BTrace.class` — flat DSL entry class (needed by javac when compiling scripts)
 - `io/btrace/extension/ExtensionBridge.class` — extension bridge interface (referenced by `ExtensionIndy`)
+- `io/btrace/extension/RewrittenProbe.class` — marker annotation on rewritten `BTraceUtils` probes (read by `ExtensionIndy`)
 - `io/btrace/libs/org/slf4j/` — relocated SLF4J (logging from bootstrap code)
 
 `bootIncludes` itself leaves out `io/btrace/core/extensions/`, but the `btraceJar` task adds those

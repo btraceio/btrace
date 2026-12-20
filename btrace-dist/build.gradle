@@ -215,6 +215,7 @@ task prepareAgentClassdata(type: Copy) {
         exclude 'io/btrace/runtime/ModuleExports*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
+        exclude 'io/btrace/extension/RewrittenProbe.class'
         exclude 'io/btrace/extension/processor/**'
         exclude 'META-INF/**'
         rename { name -> name.endsWith('.class') ? name.replace('.class', '.classdata') : name }
@@ -262,6 +263,7 @@ task prepareClientClassdata(type: Copy) {
         exclude 'io/btrace/runtime/ModuleExports*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
+        exclude 'io/btrace/extension/RewrittenProbe.class'
         exclude 'io/btrace/extension/processor/**'
         exclude 'META-INF/**'
         rename { name -> name.endsWith('.class') ? name.replace('.class', '.classdata') : name }
@@ -368,6 +370,10 @@ def bootIncludes = {
     }
     // Include ExtensionBridge interface (referenced by ExtensionIndy)
     if (it.path == 'io/btrace/extension/ExtensionBridge.class') {
+        return true
+    }
+    // Include the RewrittenProbe annotation (ExtensionIndy reads it from probe classes)
+    if (it.path == 'io/btrace/extension/RewrittenProbe.class') {
         return true
     }
     // Include slf4j for bootstrap classes (DebugSupport needs it)

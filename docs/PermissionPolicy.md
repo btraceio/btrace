@@ -21,6 +21,8 @@ stub by default, or a no-op SHIM with `mode = SHIM` / `-Dbtrace.extension.shimMo
 - `deny=<perm1,perm2>`: an extension that declares any of these permissions does not link. Default
   permissions (`MESSAGING`, `JFR_EVENTS`) are always granted and cannot be denied.
 - `grantAll=true|false`: alias of `allowPrivileged`.
+- `compat=btrace2`: lets probes written against `BTraceUtils` run as they did in BTrace 2 (see
+  [BTrace 2 compatibility](#btrace-2-compatibility)). Off by default.
 
 ## File Format (properties)
 - `allowExtensions=id1,id2`
@@ -28,6 +30,7 @@ stub by default, or a no-op SHIM with `mode = SHIM` / `-Dbtrace.extension.shimMo
 - `allowPrivileged=false`
 - `grant=perm1,perm2`
 - `deny=perm3`
+- `compat=btrace2`
 
 Example:
 ```
@@ -38,7 +41,8 @@ grant=NETWORK
 deny=EXEC
 ```
 
-`btracex policy set --grant <perms> --deny <perms>` edits the two permission lists.
+`btracex policy set --grant <perms> --deny <perms>` edits the two permission lists, and
+`btracex policy set --compat btrace2` (or `--compat none`) the compatibility level.
 
 ## Behavior
 Rules are checked in this order; the first that applies decides:
@@ -48,13 +52,49 @@ Rules are checked in this order; the first that applies decides:
 3. The extension declares no privileged permission: links.
 4. `allowPrivileged`/`grantAll` is true, `allowExtensions` names the extension, or `grant` lists
    every privileged permission it declares: links.
-5. Otherwise: blocked, with a message naming the `allowExtensions=` and `grant=` values that would
+5. `compat=btrace2` is on, the probe linking the extension is a rewritten `BTraceUtils` probe, and
+   the extension is one of those `BTraceUtils` calls are rewritten to: links.
+6. Otherwise: blocked, with a message naming the `allowExtensions=` and `grant=` values that would
    allow it.
 
 A blocked implementation is not linked; APIs remain available, so optional injections fall back to
 a throwing stub or SHIM and non-optional ones fail the deployment. Agent arguments add to the lists
 read from the policy file. Extensions can still read their own declared permissions through the
 deprecated `ExtensionContext.getPermissions()` and `hasPermission()`.
+
+## BTrace 2 compatibility
+
+Since 3.1.0 the agent rewrites the `BTraceUtils` calls of a probe written for an older release when
+it loads the probe: each call becomes a call to the core DSL or to the extension service that took
+the method over. Some of those extensions are privileged (`btrace-reflection`,
+`btrace-classloader`, `btrace-env`, `btrace-jvmcontrol`, `btrace-dump`), so a probe that read
+private fields, loaded classes by name, read environment variables, triggered GC or dumped the heap
+needs a grant it never needed before.
+
+`compat=btrace2` (agent option, policy file, `btrace --compat btrace2` for an agent the client
+loads, or `btracex policy set --compat btrace2`) restores the old behaviour in one step:
+
+- **What it allows.** The ten extensions `BTraceUtils` calls are rewritten to (`btrace-utils`,
+  `btrace-jfr`, `btrace-threads`, `btrace-memory`, `btrace-sysprops`, `btrace-env`,
+  `btrace-jvmcontrol`, `btrace-reflection`, `btrace-classloader`, `btrace-dump`) link even when
+  privileged. That unlocks `REFLECTION`, `CLASSLOADER`, `THREADS`, `FILE_WRITE`, `ENVIRONMENT` and
+  `JVM_CONTROL` for them, and for nothing else: other privileged extensions stay blocked.
+  `denyExtensions` and `deny=` still win.
+- **Which probes.** Only probes whose `BTraceUtils` calls the agent rewrote. A probe written against
+  the new API gets the normal policy.
+- **Extensions built before 3.1.0.** The 3.1.0 rules report `System.getenv` as `ENVIRONMENT` and
+  `gc`/`runFinalization` as `JVM_CONTROL`, which older manifests could not declare. With the switch
+  on, an extension whose manifest has no `BTrace-Permission-Rules` attribute is not refused for
+  those two; it links with a warning asking for a rebuild.
+- **What you see.** The agent logs a warning at startup saying the switch is on. Each probe that
+  relies on it is reported, in the log and to the client, with the extensions it linked through the
+  switch and the `allowExtensions=` or `grant=` value that would replace it:
+
+  ```
+  [BTRACE WARN] probe OldRefl links btrace-classloader [CLASSLOADER, THREADS], btrace-reflection [REFLECTION] through compat=btrace2; allowExtensions=btrace-classloader,btrace-reflection or grant=CLASSLOADER,REFLECTION,THREADS would replace it
+  ```
+
+The switch exists as long as `BTraceUtils` rewriting does.
 
 ## The declaration is checked against the code
 
