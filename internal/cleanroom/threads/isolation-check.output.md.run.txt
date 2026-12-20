@@ -1,0 +1,10 @@
+started:        2026-12-20T14:04:15Z
+finished:       2026-12-20T14:04:25Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.C9nXOqljTO (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ threads/isolation-check.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         threads/isolation-check.prompt.md sha256=4f98053db9724a599a09d96c13adab53e94af138acfa5b7fb7dc0c67f672e537
+reply:          threads/isolation-check.output.md sha256=fe159f0516291ac7be82008fa6fc77affd76f8d375388778e9a064e5aaaee349

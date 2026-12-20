@@ -70,6 +70,11 @@ public final class ExtensionContextImpl implements ExtensionContext {
   }
 
   @Override
+  public Class<?> callerClass() {
+    return runtime.callerClass();
+  }
+
+  @Override
   public String resolveFileName(String name) {
     return runtime.resolveFileName(name);
   }

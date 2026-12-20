@@ -34,6 +34,7 @@ subprojects {
 // fat agent embeds by default (both in btrace-dist/build.gradle) and the set published to Maven
 // Central as io.btrace:<id>:<version>. Example and test extensions are deliberately absent.
 ext.releaseExtensionProjects = [
+    ':btrace-extensions:btrace-classloader',
     ':btrace-extensions:btrace-contracts',
     ':btrace-extensions:btrace-dump',
     ':btrace-extensions:btrace-env',
@@ -49,6 +50,7 @@ ext.releaseExtensionProjects = [
     ':btrace-extensions:btrace-rag-quality',
     ':btrace-extensions:btrace-statsd',
     ':btrace-extensions:btrace-sysprops',
+    ':btrace-extensions:btrace-threads',
     ':btrace-extensions:btrace-utils'
 ]
 

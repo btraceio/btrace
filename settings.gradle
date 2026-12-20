@@ -60,6 +60,8 @@ include 'btrace-extensions:btrace-jfr'
 include 'btrace-extensions:btrace-jvmcontrol'
 include 'btrace-extensions:btrace-memory'
 include 'btrace-extensions:btrace-sysprops'
+include 'btrace-extensions:btrace-classloader'
+include 'btrace-extensions:btrace-threads'
 
 dependencyResolutionManagement {
     versionCatalogs {

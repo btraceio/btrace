@@ -45,6 +45,7 @@ class BTraceJarPackagingTest {
       Collections.unmodifiableSet(
           new HashSet<>(
               Arrays.asList(
+                  "btrace-classloader",
                   "btrace-contracts",
                   "btrace-dump",
                   "btrace-env",
@@ -60,6 +61,7 @@ class BTraceJarPackagingTest {
                   "btrace-rag-quality",
                   "btrace-statsd",
                   "btrace-sysprops",
+                  "btrace-threads",
                   "btrace-utils")));
 
   @Test

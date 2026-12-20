@@ -102,3 +102,4 @@ The original and the rewrite must pass the same tests:
 | 4 | `Messages`, `VerifierException`, `BTraceMap`, `MemoryJavaFileManager` | [small/](small/) |
 | 5 | 25 sample scripts in `btrace-dist` (six more were deleted) | [samples/](samples/) |
 | 6 | The Sun-derived bodies of the core DSL growth: `str`, `identityStr`, `probeMethod`, `probeLine` (`io.btrace.DslStrings`, `io.btrace.ProbeSite`) | [dsl/](dsl/) |
+| 7 | The all-thread dump, the deadlock report and `classForName`, for the `btrace-threads` and `btrace-classloader` extensions (`io.btrace.threads.ThreadDumps`, `io.btrace.classloader.ClassLoaderServiceImpl`) | [threads/](threads/) |

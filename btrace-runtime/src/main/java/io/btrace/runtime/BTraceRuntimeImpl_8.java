@@ -22,6 +22,8 @@ import io.btrace.core.jfr.JfrEvent;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import sun.reflect.CallerSensitive;
 import sun.reflect.Reflection;
@@ -168,6 +170,21 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
       c = Reflection.getCallerClass(stackDec + 2);
     }
     return c;
+  }
+
+  @CallerSensitive
+  @Override
+  protected Class<?>[] stackClasses() {
+    List<Class<?>> classes = new ArrayList<>();
+    // depth 0 is Reflection itself
+    for (int depth = 1; ; depth++) {
+      Class<?> c = Reflection.getCallerClass(depth);
+      if (c == null) {
+        break;
+      }
+      classes.add(c);
+    }
+    return classes.toArray(new Class<?>[0]);
   }
 
   @Override

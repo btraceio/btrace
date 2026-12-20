@@ -1,0 +1,2 @@
+btrace-core/src/main/java/io/btrace/core/BTraceRuntime.java (the stackTraceAll, stackTraceAllStr and deadlocks bodies; BTraceRuntime itself stays)
+btrace-core/src/main/java/io/btrace/core/BTraceUtils.java (the classForName bodies; BTraceUtils itself stays until it is removed)

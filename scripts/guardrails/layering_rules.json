@@ -133,6 +133,10 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-classloader",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-contracts",
       "btrace-core"
     ],
@@ -194,6 +198,10 @@
     ],
     [
       "btrace-extensions:btrace-sysprops",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-threads",
       "btrace-core"
     ],
     [

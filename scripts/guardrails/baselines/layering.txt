@@ -24,3 +24,5 @@ import btrace-extensions/btrace-env/src/test/java/io/btrace/env/RecordingContext
 import btrace-extensions/btrace-sysprops/src/test/java/io/btrace/sysprops/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
 import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrService.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it
 import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrServiceImpl.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it
+import btrace-extensions/btrace-classloader/src/test/java/io/btrace/classloader/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-threads/src/test/java/io/btrace/threads/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap

@@ -176,6 +176,12 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
   }
 
   @Override
+  protected Class<?>[] stackClasses() {
+    return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+        .walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass).toArray(Class<?>[]::new));
+  }
+
+  @Override
   public Class<?> getCallerClass(int stackDec) {
     AtomicInteger cont = new AtomicInteger(stackDec);
     AtomicReference<Class<?>> cl = new AtomicReference<>(null);

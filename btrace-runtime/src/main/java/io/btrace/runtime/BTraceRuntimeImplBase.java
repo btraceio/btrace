@@ -1124,6 +1124,72 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     return buf.toString();
   }
 
+  /**
+   * The class whose code triggered the probe that is calling an extension on this thread, for
+   * {@link ExtensionContextImpl#callerClass()}; {@code null} if there is none.
+   */
+  public final Class<?> callerClass() {
+    return pickCaller(stackClasses());
+  }
+
+  /**
+   * The classes of the current thread's stack frames, innermost first, as far as this JVM reports
+   * them; empty where it does not.
+   */
+  protected Class<?>[] stackClasses() {
+    return new Class<?>[0];
+  }
+
+  /**
+   * Picks the traced class from the classes of a stack, innermost first. The stack starts with
+   * frames of this runtime package (the context and the runtime asking), then the extension that
+   * asked. Below it, frames of BTrace (including probe handlers), of the method-handle and
+   * reflection machinery, and of the asking extension's class loader are skipped; the first other
+   * class is the answer.
+   */
+  static Class<?> pickCaller(Class<?>[] frames) {
+    int i = 0;
+    while (i < frames.length && (isRuntimePackage(frames[i]) || isMachinery(frames[i]))) {
+      i++;
+    }
+    if (i == frames.length) {
+      return null;
+    }
+    ClassLoader extensionLoader = frames[i].getClassLoader();
+    if (extensionLoader == ClassLoader.getSystemClassLoader()) {
+      // an extension on the application class path: its loader says nothing about the frame
+      extensionLoader = null;
+    }
+    // frames[i] is the asking extension itself
+    for (i++; i < frames.length; i++) {
+      Class<?> c = frames[i];
+      if (isMachinery(c) || c.getName().startsWith("io.btrace.")) {
+        continue;
+      }
+      if (extensionLoader != null && c.getClassLoader() == extensionLoader) {
+        continue;
+      }
+      return c;
+    }
+    return null;
+  }
+
+  private static final String RUNTIME_PACKAGE = "io.btrace.runtime.";
+
+  private static boolean isRuntimePackage(Class<?> c) {
+    String name = c.getName();
+    return name.startsWith(RUNTIME_PACKAGE) && name.indexOf('.', RUNTIME_PACKAGE.length()) < 0;
+  }
+
+  private static boolean isMachinery(Class<?> c) {
+    String name = c.getName();
+    return name.startsWith("java.lang.invoke.")
+        || name.startsWith("java.lang.reflect.")
+        || name.startsWith("jdk.internal.")
+        || name.startsWith("sun.reflect.")
+        || name.startsWith("sun.invoke.");
+  }
+
   private static String sanitizePathSegment(String s) {
     if (s == null) return "";
     // replace path separators and control chars with underscore; allow alnum, dash, underscore, dot

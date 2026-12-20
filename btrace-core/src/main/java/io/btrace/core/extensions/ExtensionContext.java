@@ -62,6 +62,18 @@ public interface ExtensionContext {
   }
 
   /**
+   * The class whose code triggered the probe that is calling this extension on the current thread:
+   * the traced class. Use its class loader to find the application's classes the way the traced
+   * code sees them.
+   *
+   * @return the traced class, or {@code null} when the extension is not called from a probe
+   * @since 3.1.0
+   */
+  default Class<?> callerClass() {
+    throw new UnsupportedOperationException("callerClass");
+  }
+
+  /**
    * Returns the fully qualified name of the script class using this extension.
    *
    * @return script class name

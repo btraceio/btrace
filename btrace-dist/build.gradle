@@ -742,10 +742,10 @@ build.dependsOn buildSdkmanZip, buildZip, buildTgz, buildDeb, buildRpm
 // them would make this assert only that the list equals itself, and the ids and the project paths
 // are different identifier spaces.
 def publishedExtensionIds = [
-    'btrace-contracts', 'btrace-dump', 'btrace-env', 'btrace-gpu-bridge', 'btrace-jfr',
-    'btrace-jmx', 'btrace-jvmcontrol', 'btrace-jvmstat', 'btrace-llm-trace', 'btrace-memory',
-    'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-statsd', 'btrace-sysprops',
-    'btrace-utils'
+    'btrace-classloader', 'btrace-contracts', 'btrace-dump', 'btrace-env', 'btrace-gpu-bridge',
+    'btrace-jfr', 'btrace-jmx', 'btrace-jvmcontrol', 'btrace-jvmstat', 'btrace-llm-trace',
+    'btrace-memory', 'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-statsd',
+    'btrace-sysprops', 'btrace-threads', 'btrace-utils'
 ]
 
 task verifyEmbeddedExtensions {
