@@ -170,22 +170,6 @@ public final class InstrumentUtils {
     reader.accept(visitor, flags);
   }
 
-  private static boolean isJDK16OrAbove(byte[] code) {
-    return isJDK16OrAbove(getMajor(code));
-  }
-
-  private static boolean isJDK16OrAbove(BTraceClassReader cr) {
-    return isJDK16OrAbove(getMajor(cr));
-  }
-
-  private static boolean isJDK16OrAbove(int major) {
-    return major >= 50;
-  }
-
-  private static int getMajor(BTraceClassReader cr) {
-    return cr.getClassVersion();
-  }
-
   static int getMajor(byte[] code) {
     // skip 0xCAFEBABE magic and minor version
     int majorOffset = 4 + 2;
