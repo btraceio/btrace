@@ -18,9 +18,7 @@ each ships its LICENSE and NOTICE.
 Files containing original Sun Microsystems code:
 
   btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
-  btrace-dist/src/main/resources/samples/AWTEventTracer.java
   btrace-dist/src/main/resources/samples/AllLines.java
-  btrace-dist/src/main/resources/samples/AllSync.java
   btrace-dist/src/main/resources/samples/ArgArray.java
   btrace-dist/src/main/resources/samples/Classload.java
   btrace-dist/src/main/resources/samples/CommandArg.java
@@ -28,8 +26,6 @@ Files containing original Sun Microsystems code:
   btrace-dist/src/main/resources/samples/FileTracker.java
   btrace-dist/src/main/resources/samples/FileTrackerJfr.java
   btrace-dist/src/main/resources/samples/FinalizeTracker.java
-  btrace-dist/src/main/resources/samples/HistoOnEvent.java
-  btrace-dist/src/main/resources/samples/HistogramBean.java
   btrace-dist/src/main/resources/samples/JInfo.java
   btrace-dist/src/main/resources/samples/JMap.java
   btrace-dist/src/main/resources/samples/JStack.java
@@ -37,7 +33,6 @@ Files containing original Sun Microsystems code:
   btrace-dist/src/main/resources/samples/Memory.java
   btrace-dist/src/main/resources/samples/MultiClass.java
   btrace-dist/src/main/resources/samples/NewArray.java
-  btrace-dist/src/main/resources/samples/NewComponent.java
   btrace-dist/src/main/resources/samples/OnThrow.java
   btrace-dist/src/main/resources/samples/ProbeExit.java
   btrace-dist/src/main/resources/samples/SocketTracker.java
@@ -48,7 +43,6 @@ Files containing original Sun Microsystems code:
   btrace-dist/src/main/resources/samples/ThreadStart.java
   btrace-dist/src/main/resources/samples/Timers.java
   btrace-dist/src/main/resources/samples/URLTracker.java
-  btrace-dist/src/main/resources/samples/WebServiceTracker.java
   integration-tests/src/test/btrace/ThreadStart.java
 
 Test scripts that keep their original header (not part of any release artifact):

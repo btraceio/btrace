@@ -888,7 +888,7 @@ Contributions are accepted under the Apache License 2.0; no contributor agreemen
 See the [Contributing Guide](../CONTRIBUTING.md) for details.
 
 ### Where can I find more examples?
-- **Sample scripts**: `btrace-dist/src/main/resources/samples/` (50+ examples)
+- **Sample scripts**: `btrace-dist/src/main/resources/samples/` (40+ examples)
 - **Tutorial**: [BTrace Tutorial](BTraceTutorial.md)
 - **Wiki**: [BTrace Wiki](https://github.com/btraceio/btrace/wiki)
 - **GitHub**: [BTrace Issues](https://github.com/btraceio/btrace/issues) (search for examples)

@@ -1033,7 +1033,7 @@ Now that you have BTrace running, explore these resources:
 
 1. **[BTrace Tutorial](BTraceTutorial.md)** - Progressive lessons covering all features
 2. **[Quick Reference](QuickReference.md)** - Annotation and API cheat sheet
-3. **[Sample Scripts](../btrace-dist/src/main/resources/samples/)** - 50+ real-world examples
+3. **[Sample Scripts](../btrace-dist/src/main/resources/samples/)** - 40+ real-world examples
 4. **[Troubleshooting Guide](Troubleshooting.md)** - Solutions to common problems
 5. **[BTrace Wiki](https://github.com/btraceio/btrace/wiki/Home)** - Comprehensive user guide
 
@@ -1041,7 +1041,7 @@ Now that you have BTrace running, explore these resources:
 
 - **Start simple**: Begin with basic method tracing before complex instrumentation
 - **Test locally**: Verify scripts on test applications before production use
-- **Use samples**: Browse the 50+ sample scripts for patterns
+- **Use samples**: Browse the 40+ sample scripts for patterns
 - **Monitor overhead**: Always measure BTrace's performance impact
 - **Keep scripts focused**: One script per specific issue
 - **Version control**: Save useful scripts for reuse

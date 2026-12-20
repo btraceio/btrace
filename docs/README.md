@@ -129,7 +129,7 @@ Tip: Want latency histograms fast? See [Quick Start: Histogram Metrics Extension
 
 ## Sample Scripts
 
-BTrace includes 50+ sample scripts demonstrating real-world use cases:
+BTrace includes 40+ sample scripts demonstrating real-world use cases:
 - Location: `btrace-dist/src/main/resources/samples/`
 - Examples: File I/O tracking, JDBC monitoring, HTTP requests, memory allocation, thread analysis
 - Browse: [BTrace Samples Directory](../btrace-dist/src/main/resources/samples/)

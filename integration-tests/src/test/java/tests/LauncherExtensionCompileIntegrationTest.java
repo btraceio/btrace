@@ -123,9 +123,8 @@ public class LauncherExtensionCompileIntegrationTest extends RuntimeTest {
   }
 
   /**
-   * Every sample the distribution ships compiles with its own btracec. Three did not
-   * (AWTEventTracer, SubtypeTracer, ThreadCounterBean passed non-String values to the flat-DSL
-   * print/println, which take a String).
+   * Every sample the distribution ships compiles with its own btracec. Some once did not: they
+   * passed non-String values to the flat-DSL print/println, which take a String.
    */
   @Test
   void everyBundledSampleCompiles() throws Exception {
