@@ -28,8 +28,7 @@ import org.jetbrains.annotations.Nullable;
 @ServiceDescriptor(permissions = {Permission.JFR_EVENTS})
 public interface JfrService {
   /** Creates a new event from the factory. */
-  @Nullable
-  JfrEvent prepareEvent(JfrEvent.Factory factory);
+  @Nullable JfrEvent prepareEvent(JfrEvent.Factory factory);
 
   /** Sets a field of the event. */
   void setEventField(JfrEvent event, String fieldName, byte value);

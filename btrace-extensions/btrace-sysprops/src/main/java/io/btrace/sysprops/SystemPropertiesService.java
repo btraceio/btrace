@@ -29,15 +29,13 @@ public interface SystemPropertiesService {
   String property(String key);
 
   /** All system properties. */
-  @Nullable
-  Properties properties();
+  @Nullable Properties properties();
 
   /** Prints all system properties. */
   void printProperties();
 
   /** The arguments the JVM was started with, excluding those of the main method. */
-  @Nullable
-  List<String> vmArguments();
+  @Nullable List<String> vmArguments();
 
   /** Prints {@link #vmArguments()}. */
   void printVmArguments();

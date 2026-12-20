@@ -31,8 +31,7 @@ public interface EnvironmentService {
   String getenv(String name);
 
   /** All environment variables. */
-  @Nullable
-  Map<String, String> getenv();
+  @Nullable Map<String, String> getenv();
 
   /** Prints all environment variables. */
   void printEnv();

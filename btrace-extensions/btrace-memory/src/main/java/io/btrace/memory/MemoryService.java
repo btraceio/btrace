@@ -34,12 +34,10 @@ public interface MemoryService {
   long maxMemory();
 
   /** Current heap usage. */
-  @Nullable
-  MemoryUsage heapUsage();
+  @Nullable MemoryUsage heapUsage();
 
   /** Current non-heap usage. */
-  @Nullable
-  MemoryUsage nonHeapUsage();
+  @Nullable MemoryUsage nonHeapUsage();
 
   /** {@link MemoryUsage#getInit()}. */
   long init(MemoryUsage usage);
