@@ -63,11 +63,6 @@ class StackTrackingMethodVisitor extends MethodVisitor {
   }
 
   @Override
-  public void visitMultiANewArrayInsn(String string, int i) {
-    super.visitMultiANewArrayInsn(string, i);
-  }
-
-  @Override
   public void visitLookupSwitchInsn(Label label, int[] ints, Label[] labels) {
     state.pop();
     super.visitLookupSwitchInsn(label, ints, labels);
@@ -1218,7 +1213,10 @@ class StackTrackingMethodVisitor extends MethodVisitor {
     }
 
     public FrameState duplicate() {
-      return new FrameState(stack, vars, args);
+      FrameState copy = new FrameState(stack, vars, args);
+      copy.maxStack = maxStack;
+      copy.maxVars = maxVars;
+      return copy;
     }
 
     public boolean isEmpty() {
@@ -1302,6 +1300,8 @@ class StackTrackingMethodVisitor extends MethodVisitor {
         if (fState.isEmpty() && !states.isEmpty()) {
           FrameState s = states.iterator().next();
           if (!s.isEmpty()) {
+            s.maxStack = Math.max(s.maxStack, fState.maxStack);
+            s.maxVars = Math.max(s.maxVars, fState.maxVars);
             fState = s;
           }
         }

@@ -16,6 +16,8 @@
  */
 package io.btrace.instr;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.io.IOException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
@@ -74,5 +77,41 @@ public class StackTrackingMethodVisitorTest extends InstrumentorTestBase {
           }
         },
         ClassReader.EXPAND_FRAMES);
+  }
+
+  @Test
+  public void maxLocalsSurviveABranchJoin() {
+    // static void m(Object a) { Object b = a; String.valueOf(a, b == null); } in effect: b is
+    // stored in slot 1 before a branch taken with a value still on the operand stack, and nothing
+    // touches slot 1 after the join. The join must not forget slot 1.
+    int[] reported = new int[1];
+    MethodVisitor sink =
+        new MethodVisitor(Opcodes.ASM9) {
+          @Override
+          public void visitMaxs(int maxStack, int maxLocals) {
+            reported[0] = maxLocals;
+          }
+        };
+    StackTrackingMethodVisitor mv =
+        new StackTrackingMethodVisitor(sink, "Fixture", "(Ljava/lang/Object;)V", true);
+    mv.visitCode();
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitVarInsn(Opcodes.ASTORE, 1);
+    mv.visitVarInsn(Opcodes.ALOAD, 0);
+    mv.visitVarInsn(Opcodes.ALOAD, 1);
+    Label nonNull = new Label();
+    Label done = new Label();
+    mv.visitJumpInsn(Opcodes.IFNONNULL, nonNull);
+    mv.visitInsn(Opcodes.ICONST_1);
+    mv.visitJumpInsn(Opcodes.GOTO, done);
+    mv.visitLabel(nonNull);
+    mv.visitInsn(Opcodes.ICONST_0);
+    mv.visitLabel(done);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.POP);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+    assertEquals(2, reported[0]);
   }
 }
