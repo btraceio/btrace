@@ -1,114 +1,99 @@
 /*
- * Copyright (c) 2008, 2016, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package io.btrace.instr;
 
-import static org.objectweb.asm.Opcodes.*;
+import static org.objectweb.asm.Opcodes.AALOAD;
+import static org.objectweb.asm.Opcodes.AASTORE;
+import static org.objectweb.asm.Opcodes.BALOAD;
+import static org.objectweb.asm.Opcodes.BASTORE;
+import static org.objectweb.asm.Opcodes.CALOAD;
+import static org.objectweb.asm.Opcodes.CASTORE;
+import static org.objectweb.asm.Opcodes.DALOAD;
+import static org.objectweb.asm.Opcodes.DASTORE;
+import static org.objectweb.asm.Opcodes.FALOAD;
+import static org.objectweb.asm.Opcodes.FASTORE;
+import static org.objectweb.asm.Opcodes.IALOAD;
+import static org.objectweb.asm.Opcodes.IASTORE;
+import static org.objectweb.asm.Opcodes.LALOAD;
+import static org.objectweb.asm.Opcodes.LASTORE;
+import static org.objectweb.asm.Opcodes.SALOAD;
+import static org.objectweb.asm.Opcodes.SASTORE;
 
-import io.btrace.core.types.AnyType;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.StringTokenizer;
 import org.objectweb.asm.Type;
 
 public final class TypeUtils {
-  public static final Type objectArrayType = Type.getType(Object[].class);
-  public static final Type anyTypeArray = Type.getType(AnyType[].class);
-  private static final Map<String, String> primitives;
+  private static final String ANYTYPE_ARRAY_DESC = "[Lio/btrace/core/types/AnyType;";
 
-  static {
-    primitives = new HashMap<>();
-    primitives.put("void", "V");
-    primitives.put("byte", "B");
-    primitives.put("char", "C");
-    primitives.put("double", "D");
-    primitives.put("float", "F");
-    primitives.put("int", "I");
-    primitives.put("long", "J");
-    primitives.put("short", "S");
-    primitives.put("boolean", "Z");
-  }
+  private static final Type INT_ARRAY = Type.getType("[I");
+  private static final Type LONG_ARRAY = Type.getType("[J");
+  private static final Type FLOAT_ARRAY = Type.getType("[F");
+  private static final Type DOUBLE_ARRAY = Type.getType("[D");
+  private static final Type OBJECT_ARRAY = Type.getType("[Ljava/lang/Object;");
+  private static final Type BYTE_ARRAY = Type.getType("[B");
+  private static final Type CHAR_ARRAY = Type.getType("[C");
+  private static final Type SHORT_ARRAY = Type.getType("[S");
 
   private TypeUtils() {}
 
   public static boolean isPrimitive(String typeDesc) {
-    if (typeDesc.length() == 1) {
-      switch (typeDesc.charAt(0)) {
-        case 'I':
-        case 'J':
-        case 'F':
-        case 'D':
-        case 'Z':
-        case 'C':
-        case 'B':
-        case 'S':
-          {
-            return true;
-          }
-      }
+    if (typeDesc == null || typeDesc.length() != 1) {
+      return false;
     }
-    return false;
+    switch (typeDesc.charAt(0)) {
+      case 'Z':
+      case 'B':
+      case 'C':
+      case 'S':
+      case 'I':
+      case 'J':
+      case 'F':
+      case 'D':
+        return true;
+      default:
+        return false;
+    }
   }
 
-  @SuppressWarnings("ReferenceEquality")
   public static boolean isPrimitive(Type t) {
-    return t == Type.BOOLEAN_TYPE
-        || t == Type.BYTE_TYPE
-        || t == Type.CHAR_TYPE
-        || t == Type.DOUBLE_TYPE
-        || t == Type.FLOAT_TYPE
-        || t == Type.INT_TYPE
-        || t == Type.LONG_TYPE
-        || t == Type.SHORT_TYPE;
+    switch (t.getSort()) {
+      case Type.BOOLEAN:
+      case Type.BYTE:
+      case Type.CHAR:
+      case Type.SHORT:
+      case Type.INT:
+      case Type.LONG:
+      case Type.FLOAT:
+      case Type.DOUBLE:
+        return true;
+      default:
+        return false;
+    }
   }
 
   public static boolean isAnyType(Type t) {
-    return t.equals(Constants.ANYTYPE_TYPE);
+    return Constants.ANYTYPE_TYPE.equals(t);
   }
 
   public static boolean isAnyTypeArray(Type t) {
-    return t.equals(anyTypeArray);
+    return t != null && ANYTYPE_ARRAY_DESC.equals(t.getDescriptor());
   }
 
   public static boolean isObject(Type t) {
-    return t.equals(Constants.OBJECT_TYPE);
-  }
-
-  public static boolean isObjectOrAnyType(Type t) {
-    return isObject(t) || isAnyType(t);
-  }
-
-  public static boolean isString(Type t) {
-    return t.equals(Constants.STRING_TYPE);
-  }
-
-  public static boolean isArray(Type t) {
-    return t.getSort() == Type.ARRAY;
-  }
-
-  public static boolean isThrowable(Type t) {
-    return t.equals(Constants.THROWABLE_TYPE);
+    return Constants.OBJECT_TYPE.equals(t);
   }
 
   public static boolean isVoid(Type t) {
@@ -119,39 +104,31 @@ public final class TypeUtils {
     switch (arrayOpcode) {
       case IALOAD:
       case IASTORE:
-        return Type.getType("[I");
-
-      case BALOAD:
-      case BASTORE:
-        return Type.getType("[B");
-
-      case AALOAD:
-      case AASTORE:
-        return objectArrayType;
-
-      case CALOAD:
-      case CASTORE:
-        return Type.getType("[C");
-
-      case FALOAD:
-      case FASTORE:
-        return Type.getType("[F");
-
-      case SALOAD:
-      case SASTORE:
-        return Type.getType("[S");
-
+        return INT_ARRAY;
       case LALOAD:
       case LASTORE:
-        return Type.getType("[J");
-
+        return LONG_ARRAY;
+      case FALOAD:
+      case FASTORE:
+        return FLOAT_ARRAY;
       case DALOAD:
       case DASTORE:
-        return Type.getType("[D");
-
+        return DOUBLE_ARRAY;
+      case AALOAD:
+      case AASTORE:
+        return OBJECT_ARRAY;
+      case BALOAD:
+      case BASTORE:
+        return BYTE_ARRAY;
+      case CALOAD:
+      case CASTORE:
+        return CHAR_ARRAY;
+      case SALOAD:
+      case SASTORE:
+        return SHORT_ARRAY;
       default:
         throw new InstrumentationException(
-            String.format("Invalid array opcode in getArrayType: 0x%02X", arrayOpcode));
+            "getArrayType: unsupported array opcode " + hex(arrayOpcode));
     }
   }
 
@@ -160,105 +137,86 @@ public final class TypeUtils {
       case IALOAD:
       case IASTORE:
         return Type.INT_TYPE;
-
-      case BALOAD:
-      case BASTORE:
-        return Type.BYTE_TYPE;
-
-      case AALOAD:
-      case AASTORE:
-        return Constants.OBJECT_TYPE;
-
-      case CALOAD:
-      case CASTORE:
-        return Type.CHAR_TYPE;
-
-      case FALOAD:
-      case FASTORE:
-        return Type.FLOAT_TYPE;
-
-      case SALOAD:
-      case SASTORE:
-        return Type.SHORT_TYPE;
-
       case LALOAD:
       case LASTORE:
         return Type.LONG_TYPE;
-
+      case FALOAD:
+      case FASTORE:
+        return Type.FLOAT_TYPE;
       case DALOAD:
       case DASTORE:
         return Type.DOUBLE_TYPE;
-
+      case AALOAD:
+      case AASTORE:
+        return Constants.OBJECT_TYPE;
+      case BALOAD:
+      case BASTORE:
+        return Type.BYTE_TYPE;
+      case CALOAD:
+      case CASTORE:
+        return Type.CHAR_TYPE;
+      case SALOAD:
+      case SASTORE:
+        return Type.SHORT_TYPE;
       default:
         throw new InstrumentationException(
-            String.format("Invalid array opcode in getElementType: 0x%02X", arrayOpcode));
+            "getElementType: unsupported array opcode " + hex(arrayOpcode));
     }
   }
 
   public static String declarationToDescriptor(String decl) {
-    int leftParen = decl.indexOf('(');
-    int rightParen = decl.indexOf(')');
-    if (leftParen == -1 || rightParen == -1) {
-      throw new IllegalArgumentException();
+    int open = decl.indexOf('(');
+    int close = decl.indexOf(')');
+    if (open < 0 || close < 0) {
+      throw new IllegalArgumentException("Invalid method declaration: " + decl);
     }
-
-    StringBuilder buf = new StringBuilder();
-    String descriptor;
-
-    buf.append('(');
-    String args = decl.substring(leftParen + 1, rightParen);
-    StringTokenizer st = new StringTokenizer(args, ",");
-    while (st.hasMoreTokens()) {
-      String arg = st.nextToken().trim();
-      descriptor = primitives.get(arg);
-      if (arg.length() == 0) {
-        throw new IllegalArgumentException();
+    if (close < open) {
+      throw new IllegalArgumentException("Invalid method declaration: " + decl);
+    }
+    String retType = decl.substring(0, open).trim();
+    if (retType.isEmpty()) {
+      throw new IllegalArgumentException("Missing return type in declaration: " + decl);
+    }
+    String params = decl.substring(open + 1, close);
+    StringBuilder sb = new StringBuilder("(");
+    for (String piece : params.split(",", -1)) {
+      if (piece.isEmpty()) {
+        continue;
       }
-      if (descriptor == null) {
-        descriptor = objectOrArrayType(arg);
+      String p = piece.trim();
+      if (p.isEmpty()) {
+        throw new IllegalArgumentException("Empty parameter type in declaration: " + decl);
       }
-      buf.append(descriptor);
+      sb.append(typeNameToDescriptor(p));
     }
-    buf.append(')');
-
-    String returnType = decl.substring(0, leftParen).trim();
-    descriptor = primitives.get(returnType);
-    if (returnType.length() == 0) {
-      throw new IllegalArgumentException();
-    }
-    if (descriptor == null) {
-      descriptor = objectOrArrayType(returnType);
-    }
-    buf.append(descriptor);
-    return buf.toString();
+    sb.append(')').append(typeNameToDescriptor(retType));
+    return sb.toString();
   }
 
   public static String descriptorToSimplified(String desc, String owner, String name) {
-    String retTypeDesc = null;
-    Type[] args = null;
-    if (desc.contains("(")) {
-      retTypeDesc = Type.getReturnType(desc).getDescriptor();
+    Type result;
+    Type[] args;
+    if (desc.indexOf('(') >= 0) {
+      result = Type.getReturnType(desc);
       args = Type.getArgumentTypes(desc);
     } else {
-      retTypeDesc = isPrimitive(desc) ? desc : Type.getType(desc).getDescriptor();
+      String resultDesc = isPrimitive(desc) ? desc : Type.getType(desc).getDescriptor();
+      result = Type.getType(resultDesc);
       args = new Type[0];
     }
     StringBuilder sb = new StringBuilder();
-    sb.append(getJavaType(retTypeDesc))
+    sb.append(getJavaType(result.getDescriptor()))
         .append(' ')
         .append(owner.replace('/', '.'))
         .append('#')
         .append(name);
     if (args.length > 0) {
-      sb.append("(");
-      boolean more = false;
-      for (Type t : args) {
-        if (more) {
+      sb.append('(');
+      for (int i = 0; i < args.length; i++) {
+        if (i > 0) {
           sb.append(", ");
-        } else {
-          more = true;
         }
-        sb.append(getJavaType(t.getDescriptor()));
+        sb.append(getJavaType(args[i].getDescriptor()));
       }
       sb.append(')');
     }
@@ -266,44 +224,98 @@ public final class TypeUtils {
   }
 
   public static String getJavaType(String desc) {
-    int arrIndex = desc.lastIndexOf('[') + 1;
-    desc = arrIndex > 0 ? desc.substring(arrIndex) : desc;
-    if (desc.startsWith("L")) {
-      desc = desc.substring(1, desc.length() - 1).replace('/', '.');
+    int d = desc.lastIndexOf('[') + 1;
+    String rest = desc.substring(d);
+    String base;
+    if (rest.startsWith("L")) {
+      base = rest.length() >= 2 ? rest.substring(1, rest.length() - 1).replace('/', '.') : "";
     } else {
-      for (Map.Entry<String, String> entry : primitives.entrySet()) {
-        if (entry.getValue().equals(desc)) {
-          desc = entry.getKey();
-          break;
-        }
-      }
+      String kw = letterToKeyword(rest);
+      base = kw != null ? kw : rest;
     }
-    StringBuilder sb = new StringBuilder(desc);
-    for (int i = 0; i < arrIndex; i++) {
+    StringBuilder sb = new StringBuilder(base);
+    for (int i = 0; i < d; i++) {
       sb.append("[]");
     }
     return sb.toString();
   }
 
-  public static String objectOrArrayType(String type) {
-    StringBuilder buf = new StringBuilder();
-    int index = 0;
-    while ((index = type.indexOf("[]", index) + 1) > 0) {
-      buf.append('[');
+  private static String typeNameToDescriptor(String typeName) {
+    String letter = keywordToLetter(typeName);
+    if (letter != null) {
+      return letter;
     }
-    String t = type.substring(0, type.length() - buf.length() * 2);
-    String desc = primitives.get(t);
-    if (desc != null) {
-      buf.append(desc);
+    int n = 0;
+    int idx = typeName.indexOf("[]");
+    while (idx >= 0) {
+      n++;
+      idx = typeName.indexOf("[]", idx + 2);
+    }
+    String base = typeName.substring(0, typeName.length() - 2 * n);
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < n; i++) {
+      sb.append('[');
+    }
+    String baseLetter = keywordToLetter(base);
+    if (baseLetter != null) {
+      sb.append(baseLetter);
     } else {
-      buf.append('L');
-      if (t.indexOf('.') < 0) {
-        buf.append(t);
-      } else {
-        buf.append(t.replace('.', '/'));
-      }
-      buf.append(';');
+      sb.append('L').append(base.replace('.', '/')).append(';');
     }
-    return buf.toString();
+    return sb.toString();
+  }
+
+  private static String keywordToLetter(String kw) {
+    switch (kw) {
+      case "boolean":
+        return "Z";
+      case "byte":
+        return "B";
+      case "char":
+        return "C";
+      case "short":
+        return "S";
+      case "int":
+        return "I";
+      case "long":
+        return "J";
+      case "float":
+        return "F";
+      case "double":
+        return "D";
+      case "void":
+        return "V";
+      default:
+        return null;
+    }
+  }
+
+  private static String letterToKeyword(String letter) {
+    switch (letter) {
+      case "Z":
+        return "boolean";
+      case "B":
+        return "byte";
+      case "C":
+        return "char";
+      case "S":
+        return "short";
+      case "I":
+        return "int";
+      case "J":
+        return "long";
+      case "F":
+        return "float";
+      case "D":
+        return "double";
+      case "V":
+        return "void";
+      default:
+        return null;
+    }
+  }
+
+  private static String hex(int opcode) {
+    return String.format("0x%02X", opcode);
   }
 }

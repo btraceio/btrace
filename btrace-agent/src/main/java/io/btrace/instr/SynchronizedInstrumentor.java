@@ -1,42 +1,34 @@
 /*
- * Copyright (c) 2008, 2016, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package io.btrace.instr;
 
-import static org.objectweb.asm.Opcodes.*;
+import static org.objectweb.asm.Opcodes.ACC_STATIC;
+import static org.objectweb.asm.Opcodes.ACC_SYNCHRONIZED;
+import static org.objectweb.asm.Opcodes.MONITORENTER;
+import static org.objectweb.asm.Opcodes.MONITOREXIT;
 
 import org.objectweb.asm.MethodVisitor;
 
 /**
- * This visitor helps in inserting code whenever a synchronized method or block is about to be
- * entered/exited. The code to insert on synchronized method or block entry/exit may be decided by
- * derived class. By default, this class inserts code to print a message.
- *
- * @author A. Sundararajan
+ * Method visitor base class allowing subclasses to generate code around monitor acquisition and
+ * release, both for explicit monitor instructions and for the implicit monitor of a synchronized
+ * method.
  */
 public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
-
   protected final boolean isStatic;
   protected final boolean isSyncMethod;
 
@@ -50,9 +42,27 @@ public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
       String name,
       String desc) {
     super(cl, mv, mHelper, parentClz, superClz, access, name, desc);
-
     isStatic = (access & ACC_STATIC) != 0;
     isSyncMethod = (access & ACC_SYNCHRONIZED) != 0;
+  }
+
+  @Override
+  public void visitInsn(int opcode) {
+    switch (opcode) {
+      case MONITORENTER:
+        onBeforeSyncEntry();
+        super.visitInsn(opcode);
+        onAfterSyncEntry();
+        break;
+      case MONITOREXIT:
+        onBeforeSyncExit();
+        super.visitInsn(opcode);
+        onAfterSyncExit();
+        break;
+      default:
+        super.visitInsn(opcode);
+        break;
+    }
   }
 
   @Override
@@ -71,21 +81,6 @@ public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
   protected void onErrorReturn() {
     if (isSyncMethod) {
       onBeforeSyncExit();
-    }
-  }
-
-  @Override
-  public void visitInsn(int opcode) {
-    if (opcode == MONITORENTER) {
-      onBeforeSyncEntry();
-    } else if (opcode == MONITOREXIT) {
-      onBeforeSyncExit();
-    }
-    super.visitInsn(opcode);
-    if (opcode == MONITORENTER) {
-      onAfterSyncEntry();
-    } else if (opcode == MONITOREXIT) {
-      onAfterSyncExit();
     }
   }
 

@@ -17,13 +17,6 @@ each ships its LICENSE and NOTICE.
 
 Files containing original Sun Microsystems code:
 
-  btrace-agent/src/main/java/io/btrace/instr/ArrayAccessInstrumentor.java
-  btrace-agent/src/main/java/io/btrace/instr/CatchInstrumentor.java
-  btrace-agent/src/main/java/io/btrace/instr/Location.java
-  btrace-agent/src/main/java/io/btrace/instr/MethodReturnInstrumentor.java
-  btrace-agent/src/main/java/io/btrace/instr/SynchronizedInstrumentor.java
-  btrace-agent/src/main/java/io/btrace/instr/TypeCheckInstrumentor.java
-  btrace-agent/src/main/java/io/btrace/instr/TypeUtils.java
   btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java
   btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
   btrace-core/src/main/java/io/btrace/core/Messages.java

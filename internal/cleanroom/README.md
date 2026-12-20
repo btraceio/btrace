@@ -1,0 +1,92 @@
+# Clean-room rewrites
+
+This directory records how code derived from the original Sun Microsystems BTrace sources is
+replaced by independently written code. It is kept in the repository as evidence of the process.
+The list of affected files and why each one is affected is in
+[2026-12-20-licensing-provenance.md](../plans/2026-12-20-licensing-provenance.md).
+
+## Roles
+
+- **Spec writer** (has read the original). Writes a behaviour specification for one file: its
+  role, the API other code depends on (class, method and field names, signatures), behaviour,
+  edge cases and errors. A spec contains no code from the original, no Javadoc or comment
+  wording, and no private names. It may name public JDK, ASM and BTrace types, since those are
+  interfaces the new code has to meet.
+- **Implementer** (has not read the original). A fresh agent session with no access to the
+  repository and no tools. Its only input is the prompt recorded here: a fixed preamble and one
+  spec. It replies with the new source file.
+
+## Implementer setup
+
+Every implementer run goes through [run-implementer.sh](run-implementer.sh), which starts a new
+headless Claude Code session (`claude -p`) with:
+
+| Setting | Value | Effect |
+|---|---|---|
+| `--tools ""` | no built-in tools | cannot read or write files, run commands, search or fetch |
+| `--strict-mcp-config` (no `--mcp-config`) | no MCP servers | no connector tools either |
+| `--setting-sources ""` | no user, project or local settings | no hooks, permissions or plugins from settings |
+| `--no-session-persistence` | session not saved | nothing to resume or reuse |
+| `--system-prompt` | [implementer-system-prompt.md](implementer-system-prompt.md) | replaces the default system prompt |
+| working directory | a new empty temporary directory, deleted afterwards | no repository, `CLAUDE.md` or project memory nearby |
+| stdin | `/dev/null` | the prompt argument is the only input |
+| model | `claude-opus-5-5` unless `CLEANROOM_MODEL` is set | |
+
+Each session starts fresh: it shares nothing with the session that wrote the specs. The script
+writes the exact command, Claude Code version, model, working directory, times and SHA-256 sums
+of the system prompt, prompt and reply next to each reply.
+
+Before each batch the same setup is run with [isolation-check.prompt.md](isolation-check.prompt.md),
+which asks the implementer which tools it has and to read a repository file. The batch
+directory keeps that run's reply and `.run.txt`. For batch 1 it had no tools and could not read
+anything.
+
+Before any prompt is sent, [check-spec-overlap.py](check-spec-overlap.py) lists every run of six
+words a spec shares with its original (comments included); the remaining matches must be API
+declarations. Its output is kept with the batch.
+
+## What is recorded
+
+For each rewritten file, in a subdirectory per package:
+
+| File | Content |
+|---|---|
+| `<Class>.spec.md` | The specification, as written by the spec writer. |
+| `<Class>.prompt.md` | The exact prompt given to the implementer, verbatim. |
+| `<Class>.output.md` | The implementer's reply, verbatim. |
+| `<Class>.output.md.run.txt` | How that reply was produced (see above). |
+
+A batch directory also lists its rewritten files, one repository path per line, in
+`_targets.txt`; the provenance census reads it.
+
+It also holds `_environment.md`, the description of the surrounding code that is
+part of every spec in the batch, and the isolation check run for that batch.
+
+The source file committed to the tree is the code block from `<Class>.output.md`. Changes made
+afterwards (formatting by Spotless, the license header, fixes for failing tests) go in the same
+commit and are listed in the batch's `_integration.md`, together with the test results and any
+behaviour that differs from the original, so that every difference between the reply and the
+committed file is accounted for.
+
+## Acceptance
+
+The original and the rewrite must pass the same tests:
+
+- the existing tests that exercise the file (named in each spec);
+- characterization tests written by the spec writer from the original's observable behaviour
+  where no such tests existed. They are committed before the rewrite and must pass against the
+  original first.
+
+## Limits
+
+- The implementer is a language model. It has not seen the original in this process, but it
+  may have seen the public BTrace sources during training. The prompts ask it not to draw on
+  such recollection; that cannot be verified.
+- Outside contributors whose lines are affected cannot be reached (most addresses are defunct,
+  and earlier requests went unanswered), so their lines are rewritten rather than relicensed.
+
+## Batches
+
+| Batch | Files | Directory |
+|---|---|---|
+| 1 | The seven Sun-derived classes in `io.btrace.instr` | [instr/](instr/) |
