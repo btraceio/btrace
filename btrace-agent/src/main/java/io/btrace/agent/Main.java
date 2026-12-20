@@ -987,15 +987,8 @@ public final class Main {
 
     List<String> scripts = new ArrayList<>();
     if (script != null) {
-      StringTokenizer tokenizer = new StringTokenizer(script, ":");
-      if (log.isDebugEnabled()) {
-        log.debug(
-            ((tokenizer.countTokens() == 1) ? "initial script is {}" : "initial scripts are {}"),
-            script);
-      }
-      while (tokenizer.hasMoreTokens()) {
-        scripts.add(tokenizer.nextToken());
-      }
+      scripts.addAll(StartupScriptReport.splitScripts(script));
+      log.debug("initial scripts: {}", scripts);
     }
     if (scriptDir != null) {
       File dir = new File(scriptDir);
