@@ -29,7 +29,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -251,7 +256,28 @@ public class PreparedModeAuthenticationFunctionalTest extends RuntimeTest {
       Files.createFile(
           path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
     } catch (UnsupportedOperationException ignored) {
+      // No POSIX permissions (Windows): the file inherits the directory's ACL, which the agent
+      // rightly refuses, so leave only the owner on it.
       Files.createFile(path);
+      AclFileAttributeView acl = Files.getFileAttributeView(path, AclFileAttributeView.class);
+      acl.setAcl(
+          Collections.singletonList(
+              AclEntry.newBuilder()
+                  .setType(AclEntryType.ALLOW)
+                  .setPrincipal(acl.getOwner())
+                  .setPermissions(
+                      AclEntryPermission.READ_DATA,
+                      AclEntryPermission.WRITE_DATA,
+                      AclEntryPermission.APPEND_DATA,
+                      AclEntryPermission.READ_NAMED_ATTRS,
+                      AclEntryPermission.WRITE_NAMED_ATTRS,
+                      AclEntryPermission.READ_ATTRIBUTES,
+                      AclEntryPermission.WRITE_ATTRIBUTES,
+                      AclEntryPermission.READ_ACL,
+                      AclEntryPermission.WRITE_ACL,
+                      AclEntryPermission.DELETE,
+                      AclEntryPermission.SYNCHRONIZE)
+                  .build()));
     }
     Files.write(path, token, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
     return path;

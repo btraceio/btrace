@@ -123,23 +123,48 @@ class Issue884PublishedFatAgentE2ETest {
     publishArtifact(repository, "io/btrace", "btrace", VERSION, engineJar);
   }
 
-  private void publishPluginArtifacts(Path root, Path repository) throws Exception {
+  /** The Gradle wrapper script for this platform; Windows cannot start the shell script. */
+  private static String gradlew(Path root) {
+    boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+    return root.resolve(windows ? "gradlew.bat" : "gradlew").toString();
+  }
+
+  /**
+   * Runs a nested build and returns its output. The output goes to a file: a nested build that
+   * fills the pipe before anyone reads it never finishes.
+   */
+  private String runGradle(Path root, long timeoutSeconds, String what, String... args)
+      throws Exception {
+    Path log = Files.createTempFile(temporaryDirectory, "gradle-", ".log");
+    String[] command = new String[args.length + 1];
+    command[0] = gradlew(root);
+    System.arraycopy(args, 0, command, 1, args.length);
     Process process =
-        new ProcessBuilder(
-                root.resolve("gradlew").toString(),
-                "-p",
-                root.resolve("btrace-gradle-plugin").toString(),
-                "-PbtraceVersion=" + VERSION,
-                "-PpublicationRepository=" + repository,
-                "publish")
+        new ProcessBuilder(command)
             .directory(root.toFile())
             .redirectErrorStream(true)
+            .redirectOutput(log.toFile())
             .start();
-    assertTrue(
-        process.waitFor(NESTED_BUILD_TIMEOUT_SECONDS, TimeUnit.SECONDS),
-        "plugin publication did not finish");
-    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+    if (!finished) {
+      process.destroyForcibly();
+    }
+    String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
+    assertTrue(finished, what + " did not finish:\n" + output);
     assertTrue(process.exitValue() == 0, output);
+    return output;
+  }
+
+  private void publishPluginArtifacts(Path root, Path repository) throws Exception {
+    runGradle(
+        root,
+        NESTED_BUILD_TIMEOUT_SECONDS,
+        "plugin publication",
+        "-p",
+        root.resolve("btrace-gradle-plugin").toString(),
+        "-PbtraceVersion=" + VERSION,
+        "-PpublicationRepository=" + repository,
+        "publish");
   }
 
   private void publishArtifact(
@@ -199,17 +224,14 @@ class Issue884PublishedFatAgentE2ETest {
             + "') } }\n"
             + "btraceFatAgent { }\n",
         StandardCharsets.UTF_8);
-    Process process =
-        new ProcessBuilder(
-                root.resolve("gradlew").toString(), "-p", consumer.toString(), "fatAgentJar")
-            .directory(root.toFile())
-            .redirectErrorStream(true)
-            .start();
-    assertTrue(
-        process.waitFor(NESTED_BUILD_TIMEOUT_SECONDS, TimeUnit.SECONDS),
-        "external consumer did not finish");
-    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-    assertTrue(process.exitValue() == 0, output);
+    String output =
+        runGradle(
+            root,
+            NESTED_BUILD_TIMEOUT_SECONDS,
+            "external consumer",
+            "-p",
+            consumer.toString(),
+            "fatAgentJar");
     assertTrue(output.contains("Staged masked BTrace engine"), output);
     return consumer.resolve("build/libs/btrace-agent-fat.jar");
   }
@@ -238,15 +260,7 @@ class Issue884PublishedFatAgentE2ETest {
             + VERSION
             + "' }\n",
         StandardCharsets.UTF_8);
-    Process process =
-        new ProcessBuilder(
-                root.resolve("gradlew").toString(), "-p", consumer.toString(), "compileJava")
-            .directory(root.toFile())
-            .redirectErrorStream(true)
-            .start();
-    assertTrue(process.waitFor(60, TimeUnit.SECONDS), "external extension compile did not finish");
-    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-    assertTrue(process.exitValue() == 0, output);
+    runGradle(root, 60, "external extension compile", "-p", consumer.toString(), "compileJava");
   }
 
   private void assertMaskedAgent(Path fatAgent) throws Exception {
