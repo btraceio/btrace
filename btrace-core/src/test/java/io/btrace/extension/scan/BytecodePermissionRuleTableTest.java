@@ -123,6 +123,27 @@ class BytecodePermissionRuleTableTest {
     assertCall("java/lang/Thread", "getState");
     assertCall("java/lang/Thread", "getAllStackTraces", "THREAD_INFO");
     assertCall("java/lang/Thread", "getStackTrace", "THREAD_INFO");
+    assertEquals(
+        set(),
+        scan(
+            new Body() {
+              @Override
+              public void emit(MethodVisitor mv) {
+                mv.visitMethodInsn(
+                    Opcodes.INVOKESTATIC,
+                    "java/lang/Thread",
+                    "currentThread",
+                    "()Ljava/lang/Thread;",
+                    false);
+                mv.visitMethodInsn(
+                    Opcodes.INVOKEVIRTUAL,
+                    "java/lang/Thread",
+                    "getStackTrace",
+                    "()[Ljava/lang/StackTraceElement;",
+                    false);
+              }
+            }),
+        "Thread.currentThread().getStackTrace()");
     assertCall("java/lang/Thread", "getContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/lang/Thread", "setContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/util/concurrent/Executors", "newCachedThreadPool", "THREADS");

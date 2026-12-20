@@ -250,7 +250,7 @@ public final class BytecodePermissionRules {
       permissions.add(FILE_WRITE);
     }
     if (owner.equals("java/lang/Thread")) {
-      onThreadCall(name, permissions);
+      onThreadCall(name, ownThread(at), permissions);
     }
     if (owner.startsWith("java/util/concurrent/") && !isPassiveConcurrency(owner)) {
       permissions.add(THREADS);
@@ -383,8 +383,13 @@ public final class BytecodePermissionRules {
     return PASSIVE_CONCURRENCY.contains(nested < 0 ? rest : rest.substring(0, nested));
   }
 
-  private static void onThreadCall(String name, Set<String> permissions) {
+  private static void onThreadCall(String name, boolean ownThread, Set<String> permissions) {
     if (THREAD_READS.contains(name)) {
+      return;
+    }
+    if (ownThread && name.equals("getStackTrace")) {
+      // Thread.currentThread().getStackTrace(): the calling thread's own stack, as a Throwable
+      // would give it; no other thread's information
       return;
     }
     if (THREAD_INSPECTION.contains(name)) {
@@ -456,6 +461,22 @@ public final class BytecodePermissionRules {
   }
 
   /** The nearest string constant loaded within {@code window} instructions before {@code from}. */
+  /** Whether the call at {@code at} is made directly on {@code Thread.currentThread()}. */
+  private static boolean ownThread(AbstractInsnNode at) {
+    AbstractInsnNode p = at == null ? null : at.getPrevious();
+    while (p != null && p.getOpcode() < 0) {
+      // labels, line numbers and frames are not instructions
+      p = p.getPrevious();
+    }
+    if (!(p instanceof MethodInsnNode)) {
+      return false;
+    }
+    MethodInsnNode m = (MethodInsnNode) p;
+    return m.getOpcode() == Opcodes.INVOKESTATIC
+        && m.owner.equals("java/lang/Thread")
+        && m.name.equals("currentThread");
+  }
+
   private static String previousStringConstant(AbstractInsnNode from, int window) {
     int count = 0;
     for (AbstractInsnNode p = from.getPrevious();
