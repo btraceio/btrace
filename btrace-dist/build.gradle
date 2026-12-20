@@ -19,6 +19,9 @@ repositories {
 def distBase = layout.buildDirectory.dir("resources/main").get().asFile.absolutePath
 def distTarget = "${distBase}/v${project.version}"
 def libsDir = new File("${distTarget}/libs")
+// Shipped next to every distribution and inside every published jar: the Apache license, the NOTICE
+// naming the files that remain under GPLv2 with the Classpath Exception, and that license's text.
+def legalFiles = ['LICENSE', 'NOTICE', 'LICENSE-GPLv2-CPE.txt'].collect { rootProject.file(it) }
 
 def includes = [:]
 
@@ -136,6 +139,11 @@ sourceSets {
     main {
         output.resourcesDir = file("${distTarget}")
     }
+}
+// LICENSE itself has a copy in src/main/resources; NOTICE and the GPL text are kept only at the root
+processResources {
+    from(rootProject.file('NOTICE'))
+    from(rootProject.file('LICENSE-GPLv2-CPE.txt'))
 }
 artifacts {
     archives file("${distTarget}/libs/btrace.jar")
@@ -466,6 +474,11 @@ task btraceJar(type: Jar) {
             // `java -jar btrace.jar -l` lists JVMs through jvmstat (ignored by JDK 8)
             'Add-Exports': 'jdk.internal.jvmstat/sun.jvmstat.monitor'
         )
+    }
+
+    // The fat agent copies this jar's entries, so it carries these too
+    into('META-INF') {
+        from(legalFiles)
     }
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -805,6 +818,18 @@ tasks.register('verifyBtracePublication') {
         if (javadoc != null && !entriesOf(javadoc).contains('io/btrace/core/BTraceUtils.html')) {
             failures << "${javadoc.name} does not contain io/btrace/core/BTraceUtils.html"
         }
+        // Every published jar carries the license texts and the NOTICE that names the GPL files
+        ['.jar', '-sources.jar', '-javadoc.jar'].each { suffix ->
+            def jar = find(suffix)
+            if (jar != null) {
+                def entries = entriesOf(jar)
+                legalFiles.each { legal ->
+                    if (!entries.contains('META-INF/' + legal.name)) {
+                        failures << "${jar.name} does not contain META-INF/${legal.name}"
+                    }
+                }
+            }
+        }
         if (failures) {
             throw new GradleException('io.btrace:btrace is not publishable to Maven Central:\n  ' + failures.join('\n  '))
         }
@@ -1089,6 +1114,9 @@ tasks.register('btraceSourcesJar', Jar) {
             }
         }
     }
+    into('META-INF') {
+        from(legalFiles)
+    }
 }
 tasks.register('btraceJavadocJar', Jar) {
     group = 'Documentation'
@@ -1099,6 +1127,9 @@ tasks.register('btraceJavadocJar', Jar) {
     destinationDirectory.set(layout.buildDirectory.dir('publication-jars'))
     dependsOn ':btrace-core:javadoc'
     from({ project(':btrace-core').tasks.javadoc.destinationDir })
+    into('META-INF') {
+        from(legalFiles)
+    }
 }
 
 publishing {
