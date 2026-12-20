@@ -18,7 +18,12 @@ package io.btrace.utils;
 
 import io.btrace.core.extensions.ServiceDescriptor;
 
-/** Simple printer service API for BTrace scripts. */
+/**
+ * Simple printer service API for BTrace scripts.
+ *
+ * @deprecated print with the BTrace DSL ({@code println}) instead
+ */
+@Deprecated
 @ServiceDescriptor
 public interface PrinterService {
   void print(String s);

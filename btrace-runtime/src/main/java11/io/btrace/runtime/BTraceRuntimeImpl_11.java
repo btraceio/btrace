@@ -257,6 +257,11 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
   }
 
   @Override
+  public long processId() {
+    return ProcessHandle.current().pid();
+  }
+
+  @Override
   protected Class<?>[] stackClasses() {
     return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
         .walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass).toArray(Class<?>[]::new));

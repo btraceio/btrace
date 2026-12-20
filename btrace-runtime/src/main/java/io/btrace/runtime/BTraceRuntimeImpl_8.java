@@ -20,6 +20,7 @@ import io.btrace.core.ArgsMap;
 import io.btrace.core.comm.CommandListener;
 import io.btrace.core.jfr.JfrEvent;
 import java.lang.instrument.Instrumentation;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -170,6 +171,18 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
       c = Reflection.getCallerClass(stackDec + 2);
     }
     return c;
+  }
+
+  @Override
+  public long processId() {
+    // JDK 8 has no ProcessHandle; the runtime bean's name is "<pid>@<host>" on HotSpot
+    String name = ManagementFactory.getRuntimeMXBean().getName();
+    int at = name.indexOf('@');
+    try {
+      return Long.parseLong(at > 0 ? name.substring(0, at) : name);
+    } catch (NumberFormatException e) {
+      return -1;
+    }
   }
 
   @CallerSensitive

@@ -74,6 +74,57 @@ public interface ExtensionContext {
   }
 
   /**
+   * The traced JVM's process id, found without JMX where the JVM allows it.
+   *
+   * @return the process id, or -1 if it cannot be determined
+   * @since 3.1.0
+   */
+  default long processId() {
+    throw new UnsupportedOperationException("processId");
+  }
+
+  /**
+   * Starts a new speculation buffer for the script: output sent while a thread speculates on it is
+   * held until {@link #commitSpeculation(int)} or {@link #discardSpeculation(int)}.
+   *
+   * @return the buffer id
+   * @since 3.1.0
+   */
+  default int speculation() {
+    throw new UnsupportedOperationException("speculation");
+  }
+
+  /**
+   * Sends what the current thread prints from now on to speculation buffer {@code id}.
+   *
+   * @param id a buffer id from {@link #speculation()}
+   * @since 3.1.0
+   */
+  default void speculate(int id) {
+    throw new UnsupportedOperationException("speculate");
+  }
+
+  /**
+   * Sends the output held in speculation buffer {@code id} to the client.
+   *
+   * @param id a buffer id from {@link #speculation()}
+   * @since 3.1.0
+   */
+  default void commitSpeculation(int id) {
+    throw new UnsupportedOperationException("commitSpeculation");
+  }
+
+  /**
+   * Drops the output held in speculation buffer {@code id}.
+   *
+   * @param id a buffer id from {@link #speculation()}
+   * @since 3.1.0
+   */
+  default void discardSpeculation(int id) {
+    throw new UnsupportedOperationException("discardSpeculation");
+  }
+
+  /**
    * Returns the fully qualified name of the script class using this extension.
    *
    * @return script class name

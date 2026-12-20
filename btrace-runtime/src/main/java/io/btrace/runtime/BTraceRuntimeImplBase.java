@@ -1133,6 +1133,14 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   }
 
   /**
+   * The traced JVM's process id, for {@link ExtensionContextImpl#processId()}; -1 where this JVM
+   * offers no way to find it.
+   */
+  public long processId() {
+    return -1;
+  }
+
+  /**
    * The classes of the current thread's stack frames, innermost first, as far as this JVM reports
    * them; empty where it does not.
    */

@@ -19,7 +19,7 @@ package io.btrace.utils;
 import io.btrace.core.extensions.Extension;
 
 public final class PrinterServiceImpl extends Extension implements PrinterService {
-  private static final String NL = System.getProperty("line.separator");
+  private static final String NL = System.lineSeparator();
 
   @Override
   public void print(String s) {

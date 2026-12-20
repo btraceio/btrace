@@ -75,6 +75,31 @@ public final class ExtensionContextImpl implements ExtensionContext {
   }
 
   @Override
+  public long processId() {
+    return runtime.processId();
+  }
+
+  @Override
+  public int speculation() {
+    return runtime.speculation();
+  }
+
+  @Override
+  public void speculate(int id) {
+    runtime.speculate(id);
+  }
+
+  @Override
+  public void commitSpeculation(int id) {
+    runtime.commit(id);
+  }
+
+  @Override
+  public void discardSpeculation(int id) {
+    runtime.discard(id);
+  }
+
+  @Override
   public String resolveFileName(String name) {
     return runtime.resolveFileName(name);
   }

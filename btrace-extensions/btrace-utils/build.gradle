@@ -14,12 +14,31 @@ compileJava {
 btraceExtension {
     id = 'btrace-utils'
     name = 'BTrace Utilities'
-    description = 'Utility services for BTrace scripts (eg. printer)'
-    services = ['io.btrace.utils.PrinterService']
+    description = 'Utility services for BTrace scripts: text, numbers, collections, stacks, class metadata, runtime numbers and speculative output'
+    services = [
+        'io.btrace.utils.ClassInfoService',
+        'io.btrace.utils.CollectionsService',
+        'io.btrace.utils.NumbersService',
+        'io.btrace.utils.PrinterService',
+        'io.btrace.utils.RuntimeInfoService',
+        'io.btrace.utils.SpeculationService',
+        'io.btrace.utils.StackService',
+        'io.btrace.utils.TextService'
+    ]
 }
 
 dependencies {
     // API dependencies (minimal) - no legacy services API
     apiCompileOnly project(':btrace-core')
-    implImplementation project(':btrace-core')
+    // the agent provides btrace-core on the bootstrap path; shading it would also put copies of
+    // the comm commands in the impl jar, which the permission scan then reads as our own code
+    implCompileOnly project(':btrace-core')
+    apiCompileOnly 'org.jetbrains:annotations:26.1.0'
+
+    testImplementation project(':btrace-core')
+    testImplementation libs.junit.jupiter
+}
+
+test {
+    useJUnitPlatform()
 }

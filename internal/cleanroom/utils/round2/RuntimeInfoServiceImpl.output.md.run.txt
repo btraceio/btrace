@@ -1,0 +1,10 @@
+started:        2026-12-20T14:30:40Z
+finished:       2026-12-20T14:30:52Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.xy0b0mau64 (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ utils/RuntimeInfoServiceImpl.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         utils/RuntimeInfoServiceImpl.prompt.md sha256=ade6139b3ded2063c47185dd064202725355baf4fd8f1046f3081165f7ac064a
+reply:          utils/RuntimeInfoServiceImpl.output.md sha256=646e2887efbdfe2ee9da26221501af2b067089539e0bda29053cf2e4c04e55be
