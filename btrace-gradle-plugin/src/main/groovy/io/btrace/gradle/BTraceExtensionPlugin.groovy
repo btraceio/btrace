@@ -1112,6 +1112,7 @@ class BTraceExtensionPlugin implements Plugin<Project> {
             destinationDirectory.set(shimsClsDir)
             classpath = project.files(authoredClassesDirs(), authoredCompileClasspath())
             options.release = 8
+            options.incremental = false // doFirst wipes the output; a partial compile misses shims
             doFirst {
                 project.delete(shimsClsDir)
             }
