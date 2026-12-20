@@ -37,3 +37,4 @@ import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsS
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceDeque  # test that the service creates BTrace's marked collections
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceMap  # test that the service creates BTrace's marked collections
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-reflection/src/test/java/io/btrace/reflection/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap

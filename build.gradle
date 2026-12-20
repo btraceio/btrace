@@ -48,6 +48,7 @@ ext.releaseExtensionProjects = [
     ':btrace-extensions:btrace-metrics',
     ':btrace-extensions:btrace-otel',
     ':btrace-extensions:btrace-rag-quality',
+    ':btrace-extensions:btrace-reflection',
     ':btrace-extensions:btrace-statsd',
     ':btrace-extensions:btrace-sysprops',
     ':btrace-extensions:btrace-threads',

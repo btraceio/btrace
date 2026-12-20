@@ -744,8 +744,8 @@ build.dependsOn buildSdkmanZip, buildZip, buildTgz, buildDeb, buildRpm
 def publishedExtensionIds = [
     'btrace-classloader', 'btrace-contracts', 'btrace-dump', 'btrace-env', 'btrace-gpu-bridge',
     'btrace-jfr', 'btrace-jmx', 'btrace-jvmcontrol', 'btrace-jvmstat', 'btrace-llm-trace',
-    'btrace-memory', 'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-statsd',
-    'btrace-sysprops', 'btrace-threads', 'btrace-utils'
+    'btrace-memory', 'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-reflection',
+    'btrace-statsd', 'btrace-sysprops', 'btrace-threads', 'btrace-utils'
 ]
 
 task verifyEmbeddedExtensions {

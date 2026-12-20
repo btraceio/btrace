@@ -59,6 +59,7 @@ class BTraceJarPackagingTest {
                   "btrace-metrics",
                   "btrace-otel",
                   "btrace-rag-quality",
+                  "btrace-reflection",
                   "btrace-statsd",
                   "btrace-sysprops",
                   "btrace-threads",

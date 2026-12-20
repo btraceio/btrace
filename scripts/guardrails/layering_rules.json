@@ -193,6 +193,10 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-reflection",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-statsd",
       "btrace-core"
     ],

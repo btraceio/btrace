@@ -62,6 +62,7 @@ include 'btrace-extensions:btrace-memory'
 include 'btrace-extensions:btrace-sysprops'
 include 'btrace-extensions:btrace-classloader'
 include 'btrace-extensions:btrace-threads'
+include 'btrace-extensions:btrace-reflection'
 
 dependencyResolutionManagement {
     versionCatalogs {

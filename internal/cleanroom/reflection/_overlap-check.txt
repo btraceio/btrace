@@ -1,0 +1,20 @@
+ReflectionServiceImpl: 19 shared 6-word runs
+    boolean getboolean string name object instance
+    boolean getbooleanstatic string name class clazz
+    byte getbyte string name object instance
+    byte getbytestatic string name class clazz
+    char getchar string name object instance
+    char getcharstatic string name class clazz
+    double getdouble string name object instance
+    field class clazz string name boolean
+    float getfloat string name object instance
+    float getfloatstatic string name class clazz
+    int getint string name object instance
+    int getintstatic string name class clazz
+    long getlong string name object instance
+    long getlongstatic string name class clazz
+    object get string name object instance
+    object getstatic string name class clazz
+    short getshort string name object instance
+    short getshortstatic string name class clazz
+    void printstaticfields class clazz boolean classnameprefix
