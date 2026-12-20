@@ -134,4 +134,13 @@ public final class TextServiceImpl extends Extension implements TextService {
   public String formatTimestamp(String format) {
     return new SimpleDateFormat(format).format(new Date());
   }
+
+  // Test hook of the extension lifecycle integration tests; moved here from the removed
+  // PrinterServiceImpl, because their probes now use this service.
+  @Override
+  public void close() {
+    if (getContext().getArgs().containsKey("extensionCloseTest")) {
+      getContext().send("extension close: btrace-utils");
+    }
+  }
 }
