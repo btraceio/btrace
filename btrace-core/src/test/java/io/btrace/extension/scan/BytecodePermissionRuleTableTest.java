@@ -153,9 +153,23 @@ class BytecodePermissionRuleTableTest {
 
   @Test
   void managementAndJfrRules() {
+    assertCall("java/lang/management/ManagementFactory", "getThreadMXBean");
     assertCall(
-        "java/lang/management/ManagementFactory", "getThreadMXBean", "THREAD_INFO", "MEMORY_INFO");
-    assertCall("com/sun/management/HotSpotDiagnosticMXBean", "dumpHeap", "MEMORY_INFO");
+        "java/lang/management/ManagementFactory",
+        "getPlatformMBeanServer",
+        "THREAD_INFO",
+        "MEMORY_INFO",
+        "SYSTEM_PROPS");
+    assertCall("java/lang/management/ThreadMXBean", "getThreadInfo", "THREAD_INFO");
+    assertCall("java/lang/management/ThreadMXBean", "getCurrentThreadCpuTime");
+    assertCall("com/sun/management/ThreadMXBean", "getThreadAllocatedBytes", "THREAD_INFO");
+    assertCall("java/lang/management/MemoryMXBean", "getHeapMemoryUsage", "MEMORY_INFO");
+    assertCall("java/lang/management/MemoryPoolMXBean", "getUsage", "MEMORY_INFO");
+    assertCall("java/lang/management/GarbageCollectorMXBean", "getCollectionTime", "MEMORY_INFO");
+    assertCall("java/lang/management/RuntimeMXBean", "getInputArguments", "SYSTEM_PROPS");
+    assertCall("java/lang/management/RuntimeMXBean", "getUptime");
+    assertCall(
+        "com/sun/management/HotSpotDiagnosticMXBean", "dumpHeap", "MEMORY_INFO", "FILE_WRITE");
     assertCall("jdk/jfr/Event", "commit", "JFR_EVENTS");
     assertCall("io/btrace/core/jfr/JfrEvent", "commit", "JFR_EVENTS");
   }

@@ -99,8 +99,17 @@ class BytecodePermissionRulesTest {
   }
 
   @Test
-  void gcThroughTheMemoryMXBeanIsReported() throws IOException {
-    assertTrue(scan(GcThroughMXBean.class).contains("JVM_CONTROL"));
+  void gcThroughTheMemoryMXBeanIsOnlyJvmControl() throws IOException {
+    assertEquals(set("JVM_CONTROL"), scan(GcThroughMXBean.class));
+  }
+
+  @Test
+  void managementBeansAreJudgedByWhatTheyRead() throws IOException {
+    assertEquals(set("MEMORY_INFO"), scan(ReadsHeap.class));
+    assertEquals(set("THREAD_INFO"), scan(ReadsOtherThreads.class));
+    assertEquals(set("SYSTEM_PROPS"), scan(ReadsJvmArguments.class));
+    assertEquals(Collections.emptySet(), scan(ReadsOwnProcessNumbers.class));
+    assertEquals(set("THREAD_INFO", "MEMORY_INFO", "SYSTEM_PROPS"), scan(UsesMBeanServer.class));
   }
 
   @Test
@@ -147,6 +156,38 @@ class BytecodePermissionRulesTest {
       System.gc();
       Runtime.getRuntime().gc();
       System.runFinalization();
+    }
+  }
+
+  static final class ReadsHeap {
+    Object run() {
+      return ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+    }
+  }
+
+  static final class ReadsOtherThreads {
+    Object run() {
+      return ManagementFactory.getThreadMXBean().findDeadlockedThreads();
+    }
+  }
+
+  static final class ReadsJvmArguments {
+    Object run() {
+      return ManagementFactory.getRuntimeMXBean().getInputArguments();
+    }
+  }
+
+  static final class ReadsOwnProcessNumbers {
+    long run() {
+      return ManagementFactory.getRuntimeMXBean().getUptime()
+          + ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
+          + ManagementFactory.getOperatingSystemMXBean().getAvailableProcessors();
+    }
+  }
+
+  static final class UsesMBeanServer {
+    Object run() {
+      return ManagementFactory.getPlatformMBeanServer();
     }
   }
 

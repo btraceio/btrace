@@ -284,15 +284,64 @@ public final class BytecodePermissionRules {
     if (owner.equals("java/lang/management/MemoryMXBean") && name.equals("gc")) {
       permissions.add(JVM_CONTROL);
     }
-    if (owner.equals("java/lang/management/ManagementFactory")) {
-      permissions.add(THREAD_INFO);
-      permissions.add(MEMORY_INFO);
-    }
-    if (owner.startsWith("com/sun/management/")) {
-      permissions.add(MEMORY_INFO);
-    }
+    onManagementCall(owner, name, permissions);
     if (owner.startsWith("jdk/jfr/") || owner.startsWith("io/btrace/core/jfr/")) {
       permissions.add(JFR_EVENTS);
+    }
+  }
+
+  /**
+   * Getting a platform MXBean reads nothing; what a call on the bean reads decides the permission.
+   * The MBean server is the exception: through it any attribute of any bean can be read.
+   */
+  private static void onManagementCall(String owner, String name, Set<String> permissions) {
+    if (owner.equals("java/lang/management/ManagementFactory")) {
+      if (name.equals("getPlatformMBeanServer")) {
+        permissions.add(THREAD_INFO);
+        permissions.add(MEMORY_INFO);
+        permissions.add(SYSTEM_PROPS);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/ThreadMXBean")
+        || owner.equals("com/sun/management/ThreadMXBean")) {
+      // the calling thread's own CPU time and allocation are not other threads' information
+      if (!name.startsWith("getCurrentThread") && !name.startsWith("isCurrentThread")) {
+        permissions.add(THREAD_INFO);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/MemoryMXBean")) {
+      if (!name.equals("gc")) {
+        permissions.add(MEMORY_INFO);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/MemoryPoolMXBean")
+        || owner.equals("java/lang/management/MemoryManagerMXBean")
+        || owner.equals("java/lang/management/GarbageCollectorMXBean")
+        || owner.equals("com/sun/management/GarbageCollectorMXBean")
+        || owner.equals("com/sun/management/GcInfo")) {
+      permissions.add(MEMORY_INFO);
+      return;
+    }
+    if (owner.equals("java/lang/management/RuntimeMXBean")) {
+      // uptime, start time, process name and spec versions are not system properties
+      if (name.equals("getSystemProperties")
+          || name.equals("getInputArguments")
+          || name.equals("getClassPath")
+          || name.equals("getLibraryPath")
+          || name.equals("getBootClassPath")
+          || name.startsWith("getVm")) {
+        permissions.add(SYSTEM_PROPS);
+      }
+      return;
+    }
+    if (owner.equals("com/sun/management/HotSpotDiagnosticMXBean")) {
+      permissions.add(MEMORY_INFO);
+      if (name.equals("dumpHeap")) {
+        permissions.add(FILE_WRITE);
+      }
     }
   }
 
