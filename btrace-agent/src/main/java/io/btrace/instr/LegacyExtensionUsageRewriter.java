@@ -58,6 +58,8 @@ import org.slf4j.LoggerFactory;
  *       {@code @DTraceRef} D-scripts are ignored.
  *   <li>A class with {@code @Property} fields, which the runtime used to expose as an MBean,
  *       registers itself with {@code PropertyMBeans} in {@code btrace-jmx} when the probe starts.
+ *   <li>Every other {@code BTraceUtils} call becomes a call to the core DSL or to the extension
+ *       service that replaced it ({@link BTraceUtilsCalls}).
  * </ul>
  *
  * <p>A probe that uses the method profiler ({@code BTraceUtils.Profiling} or a {@code Profiler}
@@ -185,6 +187,8 @@ final class LegacyExtensionUsageRewriter {
     if (clinit != null) {
       changed |= addStartActions(cn, clinit, report);
     }
+    // the remaining BTraceUtils calls go to the core DSL and the extensions that replaced them
+    changed |= BTraceUtilsCalls.rewrite(cn, report, BTraceUtilsCalls.INSTALLED);
     return changed;
   }
 

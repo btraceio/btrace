@@ -92,6 +92,16 @@ dependencies {
     // @Export and @Property, used by the test probes, live in these extensions
     testImplementation project(':btrace-extensions:btrace-jvmstat')
     testImplementation project(':btrace-extensions:btrace-jmx')
+    // targets of the BTraceUtils call table, checked by BTraceUtilsCallsTest
+    testImplementation project(':btrace-extensions:btrace-reflection')
+    testImplementation project(':btrace-extensions:btrace-classloader')
+    testImplementation project(':btrace-extensions:btrace-jfr')
+    testImplementation project(':btrace-extensions:btrace-memory')
+    testImplementation project(':btrace-extensions:btrace-threads')
+    testImplementation project(':btrace-extensions:btrace-sysprops')
+    testImplementation project(':btrace-extensions:btrace-env')
+    testImplementation project(':btrace-extensions:btrace-dump')
+    testImplementation project(':btrace-extensions:btrace-jvmcontrol')
 }
 
 jar {

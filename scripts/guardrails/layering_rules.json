@@ -62,7 +62,27 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-classloader"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-dump"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-env"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-jfr"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-jmx"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-jvmcontrol"
     ],
     [
       "btrace-agent",
@@ -70,7 +90,23 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-memory"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-reflection"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-statsd"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-sysprops"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-threads"
     ],
     [
       "btrace-agent",

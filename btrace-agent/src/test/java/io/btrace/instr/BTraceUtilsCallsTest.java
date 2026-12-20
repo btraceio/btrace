@@ -1,0 +1,363 @@
+/*
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.btrace.instr;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.btrace.BTrace;
+import io.btrace.core.BTraceUtils;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
+class BTraceUtilsCallsTest {
+  private static final String UTILS = "io/btrace/core/BTraceUtils";
+  private static final String FIELD_DESC = "Ljava/lang/reflect/Field;";
+  private static final String FIELD_REF_DESC = "Lio/btrace/reflection/FieldRef;";
+  private static final Predicate<String> ALL = s -> true;
+  private static final Predicate<String> NONE = s -> false;
+
+  @Test
+  void everyBTraceUtilsMethodHasAnEntry() {
+    List<String> unmapped = new ArrayList<>();
+    for (Class<?> c : utilsClasses()) {
+      for (Method m : publicStatics(c)) {
+        String owner = Type.getInternalName(c);
+        if (BTraceUtilsCalls.entryFor(owner, m.getName(), Type.getMethodDescriptor(m)) == null) {
+          unmapped.add(owner + "." + m.getName() + Type.getMethodDescriptor(m));
+        }
+      }
+    }
+    assertEquals(new ArrayList<>(), unmapped, "BTraceUtils methods missing from the call table");
+  }
+
+  @Test
+  void everyTargetExistsWithTheTableDescriptor() throws Exception {
+    List<String> broken = new ArrayList<>();
+    Set<String> dsl = signatures(BTrace.class);
+    for (Class<?> c : utilsClasses()) {
+      for (Method m : publicStatics(c)) {
+        BTraceUtilsCalls.Target t =
+            BTraceUtilsCalls.entryFor(
+                Type.getInternalName(c), m.getName(), Type.getMethodDescriptor(m));
+        if (t == null || t.removed) {
+          continue;
+        }
+        Set<String> available =
+            t.core ? dsl : signatures(Class.forName(t.service, false, getClass().getClassLoader()));
+        if (!available.contains(t.name + t.desc)) {
+          broken.add(c.getSimpleName() + "." + m.getName() + " -> " + t.name + t.desc);
+        }
+      }
+    }
+    assertEquals(new ArrayList<>(), broken, "call table targets that do not exist");
+  }
+
+  @Test
+  void coreTargetsBecomeDslCallSites() {
+    MethodNode run =
+        rewrite(
+            ALL,
+            mv -> {
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "exit", "()V", false);
+              mv.visitLdcInsn("a.*");
+              mv.visitLdcInsn("abc");
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS + "$Strings",
+                  "matches",
+                  "(Ljava/lang/String;Ljava/lang/String;)Z",
+                  false);
+              mv.visitInsn(Opcodes.POP);
+            });
+    List<AbstractInsnNode> insns = code(run);
+    assertCore(insns.get(0), "printStack", "()V");
+    assertEquals(Opcodes.ICONST_0, insns.get(1).getOpcode());
+    assertCore(insns.get(2), "exit", "(I)V");
+    assertEquals(Opcodes.SWAP, insns.get(5).getOpcode());
+    assertCore(insns.get(6), "matches", "(Ljava/lang/String;Ljava/lang/String;)Z");
+    assertTrue(utilsCalls(run).isEmpty());
+  }
+
+  @Test
+  void extensionTargetsBecomeServiceCalls() {
+    MethodNode run =
+        rewrite(
+            ALL,
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC, UTILS + "$Sys$Env", "availableProcessors", "()J", false);
+              mv.visitInsn(Opcodes.POP2);
+            });
+    List<AbstractInsnNode> insns = code(run);
+    assertService(
+        insns.get(1), "io.btrace.utils.CollectionsService", "printMap", "(Ljava/util/Map;)V");
+    assertService(insns.get(2), "io.btrace.utils.RuntimeInfoService", "availableProcessors", "()I");
+    assertEquals(Opcodes.I2L, insns.get(3).getOpcode());
+  }
+
+  @Test
+  void callsOfMissingExtensionsStayOnBTraceUtils() {
+    MethodNode run =
+        rewrite(
+            NONE,
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+            });
+    List<MethodInsnNode> left = utilsCalls(run);
+    assertEquals(1, left.size());
+    assertEquals("printMap", left.get(0).name);
+    assertCore(code(run).get(2), "printStack", "()V");
+  }
+
+  @Test
+  void fieldByClassNameResolvesTheClassFirstAndFieldBecomesFieldRef() {
+    ClassNode cn =
+        rewriteClass(
+            ALL,
+            mv -> {
+              mv.visitLdcInsn("java.lang.Thread");
+              mv.visitLdcInsn("name");
+              mv.visitInsn(Opcodes.ICONST_0);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS,
+                  "field",
+                  "(Ljava/lang/String;Ljava/lang/String;Z)" + FIELD_DESC,
+                  false);
+              mv.visitFieldInsn(Opcodes.PUTSTATIC, "test/Probe", "f", FIELD_DESC);
+            });
+    MethodNode run = method(cn, "run");
+    List<AbstractInsnNode> insns = code(run);
+    assertEquals(Opcodes.ISTORE, insns.get(3).getOpcode());
+    assertEquals(Opcodes.SWAP, insns.get(4).getOpcode());
+    assertService(
+        insns.get(5),
+        "io.btrace.classloader.ClassLoaderService",
+        "classForName",
+        "(Ljava/lang/String;)Ljava/lang/Class;");
+    assertEquals(Opcodes.SWAP, insns.get(6).getOpcode());
+    assertEquals(Opcodes.ILOAD, insns.get(7).getOpcode());
+    assertEquals(((VarInsnNode) insns.get(3)).var, ((VarInsnNode) insns.get(7)).var);
+    assertService(
+        insns.get(8),
+        "io.btrace.reflection.ReflectionService",
+        "field",
+        "(Ljava/lang/Class;Ljava/lang/String;Z)" + FIELD_REF_DESC);
+    assertEquals(FIELD_REF_DESC, ((FieldInsnNode) insns.get(9)).desc);
+    assertEquals(FIELD_REF_DESC, field(cn, "f").desc);
+  }
+
+  @Test
+  void withoutTheClassLoaderExtensionTheClassIsResolvedByBTraceUtils() {
+    MethodNode run =
+        rewrite(
+            s -> !s.startsWith("io.btrace.classloader."),
+            mv -> {
+              mv.visitLdcInsn("java.lang.Thread");
+              mv.visitLdcInsn("name");
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS + "$Reflective",
+                  "field",
+                  "(Ljava/lang/String;Ljava/lang/String;)" + FIELD_DESC,
+                  false);
+              mv.visitInsn(Opcodes.POP);
+            });
+    List<AbstractInsnNode> insns = code(run);
+    assertEquals(Opcodes.SWAP, insns.get(2).getOpcode());
+    MethodInsnNode forName = (MethodInsnNode) insns.get(3);
+    assertEquals(UTILS, forName.owner);
+    assertEquals("classForName", forName.name);
+    assertEquals(Opcodes.SWAP, insns.get(4).getOpcode());
+    assertService(
+        insns.get(5),
+        "io.btrace.reflection.ReflectionService",
+        "field",
+        "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_REF_DESC);
+  }
+
+  @Test
+  void withoutTheReflectionExtensionFieldStaysField() {
+    ClassNode cn =
+        rewriteClass(
+            s -> !s.startsWith("io.btrace.reflection."),
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitLdcInsn("name");
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS,
+                  "field",
+                  "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_DESC,
+                  false);
+              mv.visitFieldInsn(Opcodes.PUTSTATIC, "test/Probe", "f", FIELD_DESC);
+            });
+    assertEquals(FIELD_DESC, field(cn, "f").desc);
+    assertEquals(1, utilsCalls(method(cn, "run")).size());
+  }
+
+  @Test
+  void oneDotXCallsOfNestedMethodsOnBTraceUtilsAreFound() {
+    // ProbeUpgradeVisitor_1_2 points 1.x nested class calls at BTraceUtils itself
+    assertNull(BTraceUtilsCalls.entryFor(UTILS, "copy", "(Ljava/util/Map;Ljava/util/Map;)V"));
+    BTraceUtilsCalls.Target t =
+        BTraceUtilsCalls.targetFor(UTILS, "copy", "(Ljava/util/Map;Ljava/util/Map;)V");
+    assertNotNull(t);
+    assertEquals("io.btrace.utils.CollectionsService", t.service);
+    assertNull(BTraceUtilsCalls.targetFor("some/Other", "strstr", "()V"));
+  }
+
+  @Test
+  void aClassWithoutBTraceUtilsCallsIsUnchanged() {
+    ClassNode cn = rewriteClass(ALL, mv -> {});
+    assertFalse(BTraceUtilsCalls.rewrite(cn, false, ALL));
+  }
+
+  private static List<Class<?>> utilsClasses() {
+    List<Class<?>> classes = new ArrayList<>();
+    collect(BTraceUtils.class, classes);
+    return classes;
+  }
+
+  private static void collect(Class<?> c, List<Class<?>> into) {
+    into.add(c);
+    for (Class<?> nested : c.getDeclaredClasses()) {
+      if (Modifier.isPublic(nested.getModifiers())) {
+        collect(nested, into);
+      }
+    }
+  }
+
+  private static List<Method> publicStatics(Class<?> c) {
+    return Arrays.stream(c.getDeclaredMethods())
+        .filter(m -> Modifier.isPublic(m.getModifiers()) && Modifier.isStatic(m.getModifiers()))
+        .filter(m -> !m.isSynthetic())
+        .collect(Collectors.toList());
+  }
+
+  private static Set<String> signatures(Class<?> c) {
+    Set<String> out = new HashSet<>();
+    for (Method m : c.getMethods()) {
+      out.add(m.getName() + Type.getMethodDescriptor(m));
+    }
+    return out;
+  }
+
+  private static MethodNode rewrite(Predicate<String> installed, Consumer<MethodVisitor> body) {
+    return method(rewriteClass(installed, body), "run");
+  }
+
+  private static ClassNode rewriteClass(Predicate<String> installed, Consumer<MethodVisitor> body) {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
+    cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "f", FIELD_DESC, null, null).visitEnd();
+    MethodVisitor mv =
+        cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "()V", null, null);
+    mv.visitCode();
+    body.accept(mv);
+    mv.visitInsn(Opcodes.RETURN);
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+    cw.visitEnd();
+    ClassNode cn = new ClassNode(Opcodes.ASM9);
+    new ClassReader(cw.toByteArray()).accept(cn, 0);
+    BTraceUtilsCalls.rewrite(cn, false, installed);
+    // the rewritten class still writes
+    ClassWriter out = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cn.accept(out);
+    assertTrue(out.toByteArray().length > 0);
+    return cn;
+  }
+
+  private static MethodNode method(ClassNode cn, String name) {
+    return cn.methods.stream().filter(m -> m.name.equals(name)).findFirst().get();
+  }
+
+  private static FieldNode field(ClassNode cn, String name) {
+    return cn.fields.stream().filter(f -> f.name.equals(name)).findFirst().get();
+  }
+
+  private static List<AbstractInsnNode> code(MethodNode mn) {
+    List<AbstractInsnNode> out = new ArrayList<>();
+    for (AbstractInsnNode insn : mn.instructions) {
+      if (insn.getOpcode() >= 0) {
+        out.add(insn);
+      }
+    }
+    return out;
+  }
+
+  private static List<MethodInsnNode> utilsCalls(MethodNode mn) {
+    List<MethodInsnNode> out = new ArrayList<>();
+    for (AbstractInsnNode insn : mn.instructions) {
+      if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.startsWith(UTILS)) {
+        out.add((MethodInsnNode) insn);
+      }
+    }
+    return out;
+  }
+
+  private static void assertCore(AbstractInsnNode insn, String name, String desc) {
+    InvokeDynamicInsnNode indy = (InvokeDynamicInsnNode) insn;
+    assertEquals("io/btrace/runtime/BTraceBootstrap", indy.bsm.getOwner());
+    assertEquals(name, indy.name);
+    assertEquals(desc, indy.desc);
+  }
+
+  private static void assertService(
+      AbstractInsnNode insn, String service, String name, String desc) {
+    InvokeDynamicInsnNode indy = (InvokeDynamicInsnNode) insn;
+    assertEquals("io/btrace/runtime/ExtensionIndy", indy.bsm.getOwner());
+    assertEquals("bootstrapServiceCall", indy.bsm.getName());
+    assertEquals(service, indy.bsmArgs[0]);
+    assertEquals(name, indy.name);
+    assertEquals(desc, indy.desc);
+  }
+}
