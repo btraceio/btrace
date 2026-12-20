@@ -503,75 +503,73 @@ public abstract class RuntimeTest {
     if (pid == null) {
       throw notReady(p, targetTail);
     }
-    if (pid != null) {
-      System.out.println("Target process ready: " + pid);
-      ensureBTracePort();
-      if (attachDelayMs > 0) {
-        try {
-          Thread.sleep(attachDelayMs);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
+    System.out.println("Target process ready: " + pid);
+    ensureBTracePort();
+    if (attachDelayMs > 0) {
+      try {
+        Thread.sleep(attachDelayMs);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
       }
-
-      Process client = attachOneliner(pid, oneliner, cmdArgs, completion, stdout, stderr);
-
-      System.out.println("Detached.");
-
-      // If JFR was enabled, dump the recording while the target is still guaranteed alive.
-      // This MUST happen before the process is signaled to shut down and potentially
-      // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
-      // dumponexit=true never fires, and dumping against an already-dead PID silently does
-      // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
-      if (startJfr && pidStringRef.get() != null) {
-        try {
-          Thread.sleep(1500L);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-        try {
-          ProcessBuilder jcmdPb;
-          String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
-          if (jfrFile != null) {
-            jcmdPb =
-                new ProcessBuilder(
-                    jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
-          } else {
-            jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
-          }
-          Process jcmdProcess = jcmdPb.start();
-          // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
-          // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
-          // hang the whole test run indefinitely.
-          if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
-            jcmdProcess.destroyForcibly();
-          }
-        } catch (Exception e) {
-          e.printStackTrace(System.err);
-        }
-      }
-
-      // Signal the target app to shut down
-      pw.println("done");
-      pw.flush();
-
-      // Wait for the target process to exit gracefully
-      if (!p.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Target process did not exit in time, destroying.");
-        p.destroyForcibly();
-      }
-
-      // Now wait for the client process (should exit quickly once target is gone)
-      if (!client.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Client process did not exit in time, destroying.");
-        client.destroyForcibly();
-      }
-
-      ret.set(client.isAlive() ? -1 : client.exitValue());
-
-      outT.join(5000);
-      errT.join(5000);
     }
+
+    Process client = attachOneliner(pid, oneliner, cmdArgs, completion, stdout, stderr);
+
+    System.out.println("Detached.");
+
+    // If JFR was enabled, dump the recording while the target is still guaranteed alive.
+    // This MUST happen before the process is signaled to shut down and potentially
+    // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
+    // dumponexit=true never fires, and dumping against an already-dead PID silently does
+    // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
+    if (startJfr && pidStringRef.get() != null) {
+      try {
+        Thread.sleep(1500L);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+      try {
+        ProcessBuilder jcmdPb;
+        String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
+        if (jfrFile != null) {
+          jcmdPb =
+              new ProcessBuilder(
+                  jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
+        } else {
+          jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
+        }
+        Process jcmdProcess = jcmdPb.start();
+        // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
+        // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
+        // hang the whole test run indefinitely.
+        if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
+          jcmdProcess.destroyForcibly();
+        }
+      } catch (Exception e) {
+        e.printStackTrace(System.err);
+      }
+    }
+
+    // Signal the target app to shut down
+    pw.println("done");
+    pw.flush();
+
+    // Wait for the target process to exit gracefully
+    if (!p.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Target process did not exit in time, destroying.");
+      p.destroyForcibly();
+    }
+
+    // Now wait for the client process (should exit quickly once target is gone)
+    if (!client.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Client process did not exit in time, destroying.");
+      client.destroyForcibly();
+    }
+
+    ret.set(client.isAlive() ? -1 : client.exitValue());
+
+    outT.join(5000);
+    errT.join(5000);
 
     // Allow a brief grace period for any final output to flush before validation
     try {
@@ -719,75 +717,73 @@ public abstract class RuntimeTest {
     if (pid == null) {
       throw notReady(p, targetTail);
     }
-    if (pid != null) {
-      System.out.println("Target process ready: " + pid);
-      ensureBTracePort();
-      if (attachDelayMs > 0) {
-        try {
-          Thread.sleep(attachDelayMs);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
+    System.out.println("Target process ready: " + pid);
+    ensureBTracePort();
+    if (attachDelayMs > 0) {
+      try {
+        Thread.sleep(attachDelayMs);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
       }
-
-      Process client = attach(pid, testScript, cmdArgs, completion, stdout, stderr);
-
-      System.out.println("Detached.");
-
-      // If JFR was enabled, dump the recording while the target is still guaranteed alive.
-      // This MUST happen before the process is signaled to shut down and potentially
-      // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
-      // dumponexit=true never fires, and dumping against an already-dead PID silently does
-      // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
-      if (startJfr && pidStringRef.get() != null) {
-        try {
-          Thread.sleep(1500L);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-        try {
-          ProcessBuilder jcmdPb;
-          String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
-          if (jfrFile != null) {
-            jcmdPb =
-                new ProcessBuilder(
-                    jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
-          } else {
-            jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
-          }
-          Process jcmdProcess = jcmdPb.start();
-          // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
-          // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
-          // hang the whole test run indefinitely.
-          if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
-            jcmdProcess.destroyForcibly();
-          }
-        } catch (Exception ignore) {
-          // best effort
-        }
-      }
-
-      // Signal the target app to shut down
-      pw.println("done");
-      pw.flush();
-
-      // Wait for the target process to exit gracefully
-      if (!p.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Target process did not exit in time, destroying.");
-        p.destroyForcibly();
-      }
-
-      // Now wait for the client process (should exit quickly once target is gone)
-      if (!client.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Client process did not exit in time, destroying.");
-        client.destroyForcibly();
-      }
-
-      ret.set(client.isAlive() ? -1 : client.exitValue());
-
-      outT.join(5000);
-      errT.join(5000);
     }
+
+    Process client = attach(pid, testScript, cmdArgs, completion, stdout, stderr);
+
+    System.out.println("Detached.");
+
+    // If JFR was enabled, dump the recording while the target is still guaranteed alive.
+    // This MUST happen before the process is signaled to shut down and potentially
+    // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
+    // dumponexit=true never fires, and dumping against an already-dead PID silently does
+    // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
+    if (startJfr && pidStringRef.get() != null) {
+      try {
+        Thread.sleep(1500L);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+      try {
+        ProcessBuilder jcmdPb;
+        String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
+        if (jfrFile != null) {
+          jcmdPb =
+              new ProcessBuilder(
+                  jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
+        } else {
+          jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
+        }
+        Process jcmdProcess = jcmdPb.start();
+        // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
+        // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
+        // hang the whole test run indefinitely.
+        if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
+          jcmdProcess.destroyForcibly();
+        }
+      } catch (Exception ignore) {
+        // best effort
+      }
+    }
+
+    // Signal the target app to shut down
+    pw.println("done");
+    pw.flush();
+
+    // Wait for the target process to exit gracefully
+    if (!p.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Target process did not exit in time, destroying.");
+      p.destroyForcibly();
+    }
+
+    // Now wait for the client process (should exit quickly once target is gone)
+    if (!client.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Client process did not exit in time, destroying.");
+      client.destroyForcibly();
+    }
+
+    ret.set(client.isAlive() ? -1 : client.exitValue());
+
+    outT.join(5000);
+    errT.join(5000);
 
     // Allow a brief grace period for any final output to flush before validation
     try {
