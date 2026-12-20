@@ -83,7 +83,22 @@ public enum Permission {
   /** Permission to access classloaders */
   CLASSLOADER,
   /** Permission for unlimited buffer allocation */
-  UNLIMITED_MEMORY;
+  UNLIMITED_MEMORY,
+  /**
+   * Permission to read environment variables.
+   *
+   * @since 3.1.0
+   */
+  ENVIRONMENT,
+  /**
+   * Permission to trigger actions that change the target JVM's state, such as garbage collection
+   * and finalization.
+   *
+   * @since 3.1.0
+   */
+  JVM_CONTROL;
+
+  // New constants go at the end: the tier checks below compare ordinals.
 
   /**
    * Returns whether this is a default permission.
@@ -151,6 +166,10 @@ public enum Permission {
         return "Access classloaders. Risk: Load arbitrary code.";
       case UNLIMITED_MEMORY:
         return "Unlimited buffer allocation. Risk: Memory exhaustion.";
+      case ENVIRONMENT:
+        return "Read environment variables. Risk: Credential disclosure.";
+      case JVM_CONTROL:
+        return "Trigger GC and finalization in the target JVM. Risk: Pauses, performance impact.";
       default:
         return "Unknown permission.";
     }

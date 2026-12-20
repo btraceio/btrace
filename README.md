@@ -170,7 +170,7 @@ BTrace supports extensions (like the bundled StatsD extension) that provide addi
 
 * **Default permissions** (always granted): MESSAGING, JFR_EVENTS
 * **Standard permissions** (granted unless denied with `deny=`): FILE_READ, SYSTEM_PROPS, THREAD_INFO, MEMORY_INFO
-* **Privileged permissions** (require an explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY
+* **Privileged permissions** (require an explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY, ENVIRONMENT, JVM_CONTROL
 
 Permissions are declared by extensions and decided per extension by the target JVM's agent options and permission policy file; nothing is granted per probe.
 

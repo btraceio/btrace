@@ -784,6 +784,8 @@ These permissions have security implications. An extension that declares one lin
 * **REFLECTION** - Use reflection
 * **CLASSLOADER** - Access classloaders
 * **UNLIMITED_MEMORY** - Unlimited buffer allocation
+* **ENVIRONMENT** - Read environment variables (since 3.1.0)
+* **JVM_CONTROL** - Trigger GC and finalization in the target JVM (since 3.1.0)
 
 ##### Permission Model
 
