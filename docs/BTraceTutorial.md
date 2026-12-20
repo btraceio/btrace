@@ -933,7 +933,7 @@ public class OTelExample {
 }
 ```
 
-Run with (after allowing the extension, which needs `NETWORK`, `THREADS` and `SYSTEM_PROPS`):
+Run with (after allowing the extension, which needs `NETWORK`, `THREADS`, `CLASSLOADER` and `SYSTEM_PROPS`):
 ```bash
 btracex policy set --allowExtensions btrace-otel
 btrace <pid> OTelExample.class otel.endpoint=http://collector:4318 otel.service.name=checkout

@@ -248,7 +248,10 @@ public final class BytecodePermissionRules {
     if (owner.equals("java/util/logging/FileHandler") && name.equals("<init>")) {
       permissions.add(FILE_WRITE);
     }
-    if (owner.equals("java/lang/Thread") || owner.startsWith("java/util/concurrent/")) {
+    if (owner.equals("java/lang/Thread")) {
+      onThreadCall(name, permissions);
+    }
+    if (owner.startsWith("java/util/concurrent/")) {
       permissions.add(THREADS);
     }
     if (owner.equals("sun/misc/Unsafe") || owner.equals("jdk/internal/misc/Unsafe")) {
@@ -294,6 +297,52 @@ public final class BytecodePermissionRules {
    * Getting a platform MXBean reads nothing; what a call on the bean reads decides the permission.
    * The MBean server is the exception: through it any attribute of any bean can be read.
    */
+  /**
+   * Methods of {@code java.lang.Thread} that only read a thread's own description. Anything not
+   * named here or below changes threads (creates, starts, interrupts, sleeps, renames) and needs
+   * {@code THREADS}.
+   */
+  private static final Set<String> THREAD_READS =
+      new HashSet<>(
+          Arrays.asList(
+              "currentThread",
+              "getName",
+              "getId",
+              "threadId",
+              "getState",
+              "isAlive",
+              "isDaemon",
+              "isInterrupted",
+              "isVirtual",
+              "getPriority",
+              "holdsLock",
+              "getThreadGroup",
+              "getUncaughtExceptionHandler",
+              "getDefaultUncaughtExceptionHandler",
+              "toString",
+              "hashCode",
+              "equals"));
+
+  /** Methods of {@code java.lang.Thread} that read other threads' stacks or list threads. */
+  private static final Set<String> THREAD_INSPECTION =
+      new HashSet<>(
+          Arrays.asList("getAllStackTraces", "getStackTrace", "activeCount", "enumerate"));
+
+  private static void onThreadCall(String name, Set<String> permissions) {
+    if (THREAD_READS.contains(name)) {
+      return;
+    }
+    if (THREAD_INSPECTION.contains(name)) {
+      permissions.add(THREAD_INFO);
+    } else if (name.equals("getContextClassLoader") || name.equals("setContextClassLoader")) {
+      // a thread's context class loader: both a property of the thread and a class loader
+      permissions.add(THREADS);
+      permissions.add(CLASSLOADER);
+    } else {
+      permissions.add(THREADS);
+    }
+  }
+
   private static void onManagementCall(String owner, String name, Set<String> permissions) {
     if (owner.equals("java/lang/management/ManagementFactory")) {
       if (name.equals("getPlatformMBeanServer")) {

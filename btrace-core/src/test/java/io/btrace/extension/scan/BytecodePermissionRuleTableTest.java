@@ -108,6 +108,17 @@ class BytecodePermissionRuleTableTest {
   @Test
   void threadRules() {
     assertCall("java/lang/Thread", "start", "THREADS");
+    assertCall("java/lang/Thread", "<init>", "THREADS");
+    assertCall("java/lang/Thread", "interrupt", "THREADS");
+    assertCall("java/lang/Thread", "sleep", "THREADS");
+    assertCall("java/lang/Thread", "setName", "THREADS");
+    assertCall("java/lang/Thread", "currentThread");
+    assertCall("java/lang/Thread", "getName");
+    assertCall("java/lang/Thread", "getState");
+    assertCall("java/lang/Thread", "getAllStackTraces", "THREAD_INFO");
+    assertCall("java/lang/Thread", "getStackTrace", "THREAD_INFO");
+    assertCall("java/lang/Thread", "getContextClassLoader", "THREADS", "CLASSLOADER");
+    assertCall("java/lang/Thread", "setContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/util/concurrent/Executors", "newCachedThreadPool", "THREADS");
   }
 

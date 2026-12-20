@@ -85,7 +85,15 @@ import org.jetbrains.annotations.Nullable;
  * }
  * </pre>
  */
-@ServiceDescriptor(permissions = {Permission.NETWORK, Permission.THREADS, Permission.SYSTEM_PROPS})
+// CLASSLOADER: the exporter thread clears its context class loader so that it does not pin the
+// loader of the application thread that started it
+@ServiceDescriptor(
+    permissions = {
+      Permission.NETWORK,
+      Permission.THREADS,
+      Permission.CLASSLOADER,
+      Permission.SYSTEM_PROPS
+    })
 public interface OTel {
 
   /**

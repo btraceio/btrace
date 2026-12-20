@@ -107,6 +107,8 @@ class BytecodePermissionRulesTest {
   void managementBeansAreJudgedByWhatTheyRead() throws IOException {
     assertEquals(set("MEMORY_INFO"), scan(ReadsHeap.class));
     assertEquals(set("THREAD_INFO"), scan(ReadsOtherThreads.class));
+    assertEquals(set("THREAD_INFO"), scan(DumpsAllThreads.class));
+    assertEquals(set(), scan(ReadsCurrentThread.class));
     assertEquals(set("SYSTEM_PROPS"), scan(ReadsJvmArguments.class));
     assertEquals(Collections.emptySet(), scan(ReadsOwnProcessNumbers.class));
     assertEquals(set("THREAD_INFO", "MEMORY_INFO", "SYSTEM_PROPS"), scan(UsesMBeanServer.class));
@@ -168,6 +170,19 @@ class BytecodePermissionRulesTest {
   static final class ReadsOtherThreads {
     Object run() {
       return ManagementFactory.getThreadMXBean().findDeadlockedThreads();
+    }
+  }
+
+  static final class DumpsAllThreads {
+    Object run() {
+      return Thread.getAllStackTraces();
+    }
+  }
+
+  static final class ReadsCurrentThread {
+    Object run() {
+      Thread t = Thread.currentThread();
+      return t.getName() + t.getState();
     }
   }
 
