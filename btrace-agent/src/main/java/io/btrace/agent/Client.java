@@ -404,11 +404,8 @@ abstract class Client implements CommandListener {
         }
         log.debug("done");
       } catch (Throwable th) {
-        // ExitException is expected here
-        if (!th.getClass().getName().equals("ExitException")) {
-          log.debug("Failed to gracefully exit BTrace probe", th);
-          BTraceRuntime.handleException(th);
-        }
+        log.debug("Failed to gracefully exit BTrace probe", th);
+        BTraceRuntime.handleException(th);
       } finally {
         CLIENTS.remove(id);
       }

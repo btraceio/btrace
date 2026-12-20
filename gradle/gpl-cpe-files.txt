@@ -50,7 +50,6 @@ btrace-dist/src/main/resources/samples/ThreadStart.java
 btrace-dist/src/main/resources/samples/Timers.java
 btrace-dist/src/main/resources/samples/URLTracker.java
 btrace-dist/src/main/resources/samples/WebServiceTracker.java
-btrace-runtime/src/main/java/io/btrace/runtime/ExitException.java
 integration-tests/src/test/btrace/ThreadStart.java
 
 # 2. Test scripts with their original header

@@ -53,7 +53,6 @@ Files containing original Sun Microsystems code:
   btrace-dist/src/main/resources/samples/Timers.java
   btrace-dist/src/main/resources/samples/URLTracker.java
   btrace-dist/src/main/resources/samples/WebServiceTracker.java
-  btrace-runtime/src/main/java/io/btrace/runtime/ExitException.java
   integration-tests/src/test/btrace/ThreadStart.java
 
 Test scripts that keep their original header (not part of any release artifact):

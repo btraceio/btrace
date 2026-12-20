@@ -635,29 +635,25 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     try {
       currentException.set(th);
 
-      if (th instanceof ExitException) {
-        requestTerminalShutdown(((ExitException) th).exitCode());
-      } else {
-        log.error("BTrace handler execution failed", th);
-        if (errorHandlers != null) {
-          for (ErrorHandler eh : errorHandlers) {
-            // @OnError handlers are guarded: their woven prologue calls enter(runtime),
-            // which refuses while this thread is already entered (we are inside the probe's
-            // catch block). Dispatch through doWithCurrent so the thread-local runtime is
-            // escaped to null and the handler can enter itself. Without this the handler
-            // silently bails out and the error is lost.
-            BTraceRuntimeAccessImpl.doWithCurrent(
-                (Callable<Void>)
-                    () -> {
-                      eh.getMethod(clazz).invoke(null, th);
-                      return null;
-                    });
-          }
-        } else {
-          // Do not call send(Command). Exception messages should not
-          // go to speculative buffers!
-          enqueue(new ErrorCommand(th));
+      log.error("BTrace handler execution failed", th);
+      if (errorHandlers != null) {
+        for (ErrorHandler eh : errorHandlers) {
+          // @OnError handlers are guarded: their woven prologue calls enter(runtime),
+          // which refuses while this thread is already entered (we are inside the probe's
+          // catch block). Dispatch through doWithCurrent so the thread-local runtime is
+          // escaped to null and the handler can enter itself. Without this the handler
+          // silently bails out and the error is lost.
+          BTraceRuntimeAccessImpl.doWithCurrent(
+              (Callable<Void>)
+                  () -> {
+                    eh.getMethod(clazz).invoke(null, th);
+                    return null;
+                  });
         }
+      } else {
+        // Do not call send(Command). Exception messages should not
+        // go to speculative buffers!
+        enqueue(new ErrorCommand(th));
       }
     } finally {
       currentException.set(null);
