@@ -16,6 +16,7 @@
  */
 package io.btrace.instr;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -103,7 +104,8 @@ public class OnMethodInstrumenterTest extends InstrumentorTestBase {
     return Files.walk(root, FileVisitOption.FOLLOW_LINKS)
         .filter(Files::isRegularFile)
         .map(root::relativize)
-        .map(Path::toString)
+        // trace names are keys into the maps above, which use '/' on every OS
+        .map(p -> p.toString().replace(File.separatorChar, '/'))
         .map(p -> p.replace(".class", ""))
         .map(
             p ->
