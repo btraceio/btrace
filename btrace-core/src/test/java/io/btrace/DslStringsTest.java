@@ -1,0 +1,112 @@
+/*
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.btrace;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import org.junit.jupiter.api.Test;
+
+/** Acceptance test for the clean-room {@code DslStrings} (internal/cleanroom/dsl). */
+class DslStringsTest {
+  enum Colour {
+    RED {
+      @Override
+      public String toString() {
+        throw new AssertionError("application code must not run");
+      }
+    }
+  }
+
+  static final class AppObject {
+    @Override
+    public String toString() {
+      throw new AssertionError("application code must not run");
+    }
+  }
+
+  static final class ThrowsNpe {
+    @Override
+    public String toString() {
+      throw new NullPointerException();
+    }
+  }
+
+  static final class ThrowsIse {
+    @Override
+    public String toString() {
+      throw new IllegalStateException();
+    }
+  }
+
+  @Test
+  void nullAndStrings() {
+    assertEquals("null", DslStrings.str((Object) null));
+    assertEquals("abc", DslStrings.str((Object) "abc"));
+  }
+
+  @Test
+  void jdkObjectsDescribeThemselves() {
+    assertEquals("42", DslStrings.str(Integer.valueOf(42)));
+    assertEquals("[a, b]", DslStrings.str(new ArrayList<>(Arrays.asList("a", "b"))));
+  }
+
+  @Test
+  void npeFromAJdkToStringGivesNull() {
+    assertEquals("null", DslStrings.str(Collections.singletonList(new ThrowsNpe())));
+  }
+
+  @Test
+  void otherExceptionsFromAJdkToStringPropagate() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> DslStrings.str(Collections.singletonList(new ThrowsIse())));
+  }
+
+  @Test
+  void enumsGiveTheirNameWithoutRunningTheirCode() {
+    assertEquals("RED", DslStrings.str(Colour.RED));
+  }
+
+  @Test
+  void applicationObjectsGiveTheirIdentity() {
+    AppObject o = new AppObject();
+    assertEquals(
+        AppObject.class.getName() + "@" + Integer.toHexString(System.identityHashCode(o)),
+        DslStrings.str(o));
+  }
+
+  @Test
+  void arraysAreListedElementByElement() {
+    assertEquals("null", DslStrings.str((Object[]) null));
+    assertEquals("[]", DslStrings.str(new Object[0]));
+    assertEquals("[1, a, null]", DslStrings.str(new Object[] {1, "a", null}));
+    assertEquals("[RED]", DslStrings.str(new Object[] {Colour.RED}));
+  }
+
+  @Test
+  void identityStrOfNullAndArrays() {
+    assertEquals("null", DslStrings.identityStr(null));
+    String[] a = new String[0];
+    assertEquals(
+        "[Ljava.lang.String;@" + Integer.toHexString(System.identityHashCode(a)),
+        DslStrings.identityStr(a));
+  }
+}

@@ -46,6 +46,7 @@ import static io.btrace.core.Args.TELEMETRY;
 import static io.btrace.core.Args.TRACK_RETRANSFORMS;
 import static io.btrace.core.Args.TRUSTED;
 
+import io.btrace.BTrace;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeAccess;
@@ -78,6 +79,8 @@ import java.lang.instrument.Instrumentation;
 import java.lang.instrument.UnmodifiableClassException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.file.Files;
@@ -1789,60 +1792,18 @@ public final class Main {
   static void registerCoreOps() {
     try {
       MethodHandles.Lookup lookup = MethodHandles.lookup();
-      // --- Output ---
-      reg(lookup, "print", MethodType.methodType(void.class, String.class));
-      reg(lookup, "println", MethodType.methodType(void.class, String.class));
-      reg(lookup, "println", MethodType.methodType(void.class));
-      reg(lookup, "printf", MethodType.methodType(void.class, String.class, Object[].class));
-      // --- Strings ---
-      reg(lookup, "str", MethodType.methodType(String.class, Object.class));
-      reg(lookup, "str", MethodType.methodType(String.class, boolean.class));
-      reg(lookup, "str", MethodType.methodType(String.class, int.class));
-      reg(lookup, "str", MethodType.methodType(String.class, long.class));
-      reg(lookup, "str", MethodType.methodType(String.class, float.class));
-      reg(lookup, "str", MethodType.methodType(String.class, double.class));
-      reg(lookup, "concat", MethodType.methodType(String.class, String.class, String.class));
-      reg(
-          lookup,
-          "substr",
-          MethodType.methodType(String.class, String.class, int.class, int.class));
-      reg(lookup, "matches", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "startsWith", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "endsWith", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "length", MethodType.methodType(int.class, String.class));
-      // --- Numbers ---
-      reg(lookup, "abs", MethodType.methodType(long.class, long.class));
-      reg(lookup, "abs", MethodType.methodType(double.class, double.class));
-      reg(lookup, "min", MethodType.methodType(long.class, long.class, long.class));
-      reg(lookup, "max", MethodType.methodType(long.class, long.class, long.class));
-      reg(lookup, "min", MethodType.methodType(double.class, double.class, double.class));
-      reg(lookup, "max", MethodType.methodType(double.class, double.class, double.class));
-      // --- Time ---
-      reg(lookup, "timestamp", MethodType.methodType(long.class));
-      reg(lookup, "monotonic", MethodType.methodType(long.class));
-      // --- Threads ---
-      reg(lookup, "currentThread", MethodType.methodType(Thread.class));
-      reg(lookup, "threadName", MethodType.methodType(String.class, Thread.class));
-      reg(lookup, "threadId", MethodType.methodType(long.class, Thread.class));
-      // --- Stack ---
-      reg(lookup, "stackTrace", MethodType.methodType(String.class));
-      reg(lookup, "printStack", MethodType.methodType(void.class));
-      reg(lookup, "stackDepth", MethodType.methodType(int.class));
-      // --- Object ---
-      reg(lookup, "className", MethodType.methodType(String.class, Object.class));
-      reg(lookup, "identity", MethodType.methodType(int.class, Object.class));
-      reg(lookup, "size", MethodType.methodType(long.class, Object.class));
-      // --- Control ---
-      reg(lookup, "exit", MethodType.methodType(void.class, int.class));
+      for (Method m : BTrace.class.getDeclaredMethods()) {
+        int mod = m.getModifiers();
+        if (Modifier.isPublic(mod) && Modifier.isStatic(mod)) {
+          BTraceBootstrap.registerCoreOp(
+              m.getName(),
+              MethodType.methodType(m.getReturnType(), m.getParameterTypes()),
+              lookup.unreflect(m));
+        }
+      }
     } catch (Exception e) {
       throw new RuntimeException("BTrace core op registration failed", e);
     }
-  }
-
-  private static void reg(MethodHandles.Lookup lookup, String name, MethodType type)
-      throws NoSuchMethodException, IllegalAccessException {
-    BTraceBootstrap.registerCoreOp(
-        name, type, lookup.findStatic(io.btrace.BTrace.class, name, type));
   }
 
   private static void error(String msg) {

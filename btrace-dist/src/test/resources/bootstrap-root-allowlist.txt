@@ -20,8 +20,10 @@ io/btrace/core/types/
 # btraceJar: io/btrace/core/extensions/ from the btrace-core output, needed by bootstrap code
 io/btrace/core/extensions/
 
-# bootIncludes: flat DSL entry class, needed by javac when compiling scripts
+# bootIncludes: flat DSL entry class, needed by javac when compiling scripts, and its helpers
 io/btrace/BTrace.class
+io/btrace/DslStrings.class
+io/btrace/ProbeSite.class
 
 # bootIncludes: selected runtime support classes
 io/btrace/runtime/BTraceBootstrap.class

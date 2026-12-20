@@ -14,3 +14,4 @@ import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java
 import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.BTrace  # test of an impl class that itself reads @BTrace
 import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.Property  # test of the annotation this extension provides
 split-package btrace-core/src/main/java/io/btrace/core/annotations:btrace-extensions/btrace-jmx,btrace-extensions/btrace-jvmstat  # @Export and @Property keep their io.btrace.core.annotations names so 2.x and 3.0 scripts and compiled probes still resolve; they live in GPLv2+CPE extensions
+literal btrace-core/src/main/java/io/btrace/ProbeSite.java:io.btrace.runtime.auxiliary  # probe handler classes live there; skipping their frames mirrors the runtime getCallerClass

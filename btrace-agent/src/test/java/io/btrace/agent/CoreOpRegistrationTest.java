@@ -18,8 +18,12 @@ package io.btrace.agent;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.btrace.BTrace;
 import io.btrace.runtime.BTraceBootstrap;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.*;
 
@@ -115,6 +119,17 @@ public class CoreOpRegistrationTest {
     for (String op : allExpected) {
       assertTrue(table.containsKey(op), "Missing: " + op);
     }
+
+    for (Method m : BTrace.class.getDeclaredMethods()) {
+      if (Modifier.isPublic(m.getModifiers())) {
+        String key =
+            m.getName()
+                + MethodType.methodType(m.getReturnType(), m.getParameterTypes())
+                    .toMethodDescriptorString();
+        assertTrue(table.containsKey(key), "Missing: " + key);
+      }
+    }
+    assertEquals(63, table.size(), "the core DSL has 63 methods");
 
     // Duplicate registration is idempotent — second call must not throw
     assertDoesNotThrow(Main::registerCoreOps);

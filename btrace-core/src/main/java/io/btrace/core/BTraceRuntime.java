@@ -118,11 +118,11 @@ public final class BTraceRuntime {
     return unsafe;
   }
 
-  static int getInstrumentationLevel() {
+  public static int getInstrumentationLevel() {
     return getRt().getInstrumentationLevel();
   }
 
-  static void setInstrumentationLevel(int level) {
+  public static void setInstrumentationLevel(int level) {
     getRt().setInstrumentationLevel(level);
   }
 
@@ -179,7 +179,7 @@ public final class BTraceRuntime {
    * @param obj2 second object to compare equality
    * @return <code>true</code> if the given objects are equal; <code>false</code> otherwise.
    */
-  static boolean compare(Object obj1, Object obj2) {
+  public static boolean compare(Object obj1, Object obj2) {
     if (obj1 instanceof String) {
       return obj1.equals(obj2);
     } else if (obj1.getClass().getClassLoader() == null) {
@@ -443,31 +443,31 @@ public final class BTraceRuntime {
   }
 
   // BTrace exit built-in function
-  static void exit(int exitCode) {
+  public static void exit(int exitCode) {
     getRt().exit(exitCode);
   }
 
-  static long sizeof(Object obj) {
+  public static long sizeof(Object obj) {
     return getRt().sizeof(obj);
   }
 
   // BTrace command line argument functions
-  static int $length() {
+  public static int $length() {
     return getRt().$length();
   }
 
-  static String $(int n) {
+  public static String $(int n) {
     return getRt().$(n);
   }
 
-  static String $(String key) {
+  public static String $(String key) {
     return getRt().$(key);
   }
 
   /**
    * @see BTraceUtils#instanceOf(java.lang.Object, java.lang.String)
    */
-  static boolean instanceOf(Object obj, String className) {
+  public static boolean instanceOf(Object obj, String className) {
     if (obj instanceof AnyType) {
       // the only time we can have AnyType on stack
       // is if it was passed in as a placeholder
@@ -756,15 +756,15 @@ public final class BTraceRuntime {
   }
 
   // print/println functions
-  static void print(String str) {
+  public static void print(String str) {
     getRt().send(str);
   }
 
-  static void println(String str) {
+  public static void println(String str) {
     getRt().send(str + LINE_SEPARATOR);
   }
 
-  static void println() {
+  public static void println() {
     getRt().send(LINE_SEPARATOR);
   }
 

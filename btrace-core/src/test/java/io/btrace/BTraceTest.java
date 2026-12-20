@@ -18,6 +18,7 @@ package io.btrace;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 public class BTraceTest {
@@ -187,5 +188,39 @@ public class BTraceTest {
   @Test
   void matches_null_subject_returnsFalse() {
     assertFalse(BTrace.matches(null, ".*"));
+  }
+
+  @Test
+  void str_char_and_array() {
+    assertEquals("x", BTrace.str('x'));
+    assertEquals("[1, x]", BTrace.str(new Object[] {1, "x"}));
+  }
+
+  @Test
+  void substr_from_start() {
+    assertEquals("llo", BTrace.substr("hello", 2));
+    assertEquals("", BTrace.substr(null, 2));
+  }
+
+  @Test
+  void enum_str_is_its_name() {
+    assertEquals("SECONDS", BTrace.str(TimeUnit.SECONDS));
+  }
+
+  @Test
+  void instanceOf_null_isFalse() {
+    assertFalse(BTrace.instanceOf(null, "java.lang.Object"));
+  }
+
+  @Test
+  void compare_handles_null() {
+    assertTrue(BTrace.compare(null, null));
+    assertFalse(BTrace.compare(null, "a"));
+    assertTrue(BTrace.compare("a", "a"));
+  }
+
+  @Test
+  void identityStr_of_null() {
+    assertEquals("null", BTrace.identityStr(null));
   }
 }

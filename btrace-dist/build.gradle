@@ -335,8 +335,10 @@ def bootIncludes = {
         }
         return true
     }
-    // Include BTrace flat DSL class — needed by javac when compiling scripts
-    if (it.path == 'io/btrace/BTrace.class') {
+    // Include BTrace flat DSL class — needed by javac when compiling scripts — and the
+    // package-private helpers its methods call
+    if (it.path == 'io/btrace/BTrace.class' || it.path == 'io/btrace/DslStrings.class'
+            || it.path == 'io/btrace/ProbeSite.class') {
         return true
     }
     if (it.path.startsWith('META-INF/services')) {
