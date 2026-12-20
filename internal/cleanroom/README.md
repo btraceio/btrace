@@ -43,7 +43,14 @@ anything.
 
 Before any prompt is sent, [check-spec-overlap.py](check-spec-overlap.py) lists every run of six
 words a spec shares with its original (comments included); the remaining matches must be API
-declarations. Its output is kept with the batch.
+declarations. Its output is kept with the batch. Run it against the originals as committed (for
+example a `git show HEAD:<path>` copy), never against a working tree that already holds a
+rewrite.
+
+When a reply fails a check that the spec or environment should have prevented (for example a
+Javadoc construct the build rejects), the environment or spec is amended and the implementer is
+run again with a fresh session. The earlier prompts and replies move to `round<N>/` in the batch
+directory, and `_integration.md` says what changed between rounds.
 
 ## What is recorded
 
@@ -90,3 +97,4 @@ The original and the rewrite must pass the same tests:
 | Batch | Files | Directory |
 |---|---|---|
 | 1 | The seven Sun-derived classes in `io.btrace.instr` | [instr/](instr/) |
+| 2 | The eleven core script annotations and enums in `io.btrace.core.annotations` | [core-annotations/](core-annotations/) |

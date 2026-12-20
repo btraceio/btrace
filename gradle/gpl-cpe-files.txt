@@ -18,17 +18,6 @@ btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java
 btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
 btrace-core/src/main/java/io/btrace/core/Messages.java
 btrace-core/src/main/java/io/btrace/core/VerifierException.java
-btrace-core/src/main/java/io/btrace/core/annotations/BTrace.java
-btrace-core/src/main/java/io/btrace/core/annotations/Kind.java
-btrace-core/src/main/java/io/btrace/core/annotations/Location.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnError.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnEvent.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnExit.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnLowMemory.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnMethod.java
-btrace-core/src/main/java/io/btrace/core/annotations/OnTimer.java
-btrace-core/src/main/java/io/btrace/core/annotations/TLS.java
-btrace-core/src/main/java/io/btrace/core/annotations/Where.java
 btrace-core/src/main/java/io/btrace/core/comm/Command.java
 btrace-core/src/main/java/io/btrace/core/comm/CommandListener.java
 btrace-core/src/main/java/io/btrace/core/comm/DataCommand.java

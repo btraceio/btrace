@@ -1,0 +1,10 @@
+started:        2026-12-20T10:53:40Z
+finished:       2026-12-20T10:53:52Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.ghPywnWGcM (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/core-annotations/OnLowMemory.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/core-annotations/OnLowMemory.prompt.md sha256=c6fe259f150fbd83d9f6e5d326c2680dfcd211b00ef7bb74ca9958ff3df8e376
+reply:          internal/cleanroom/core-annotations/OnLowMemory.output.md sha256=30223a82df8a33035be013de3c4f4f1c986eb7a4cb92dd1b91490cc552fe035a

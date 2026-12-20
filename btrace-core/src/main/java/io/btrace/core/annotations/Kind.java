@@ -1,444 +1,241 @@
 /*
- * Copyright (c) 2008, 2016, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the "Classpath" exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package io.btrace.core.annotations;
 
-import io.btrace.core.types.AnyType;
-
 /**
- * This enum is specified in the Location annotation to specify probe point kind. This enum
- * identifies various "points" of interest within a Java method's bytecode.
+ * The kinds of place in a probed method where an {@link OnMethod} handler can be called. A kind is
+ * chosen with {@link Location#value()}.
  *
- * @author A. Sundararajan
+ * <p>Besides the place, the kind also decides which values the parameters of the handler can
+ * receive. The documentation of each constant lists them.
+ *
+ * <p>Rules that apply to every kind:
+ *
+ * <ul>
+ *   <li>A parameter annotated {@link Self} receives the instance the probed method runs on, or
+ *       {@code null} when the probed method is static.
+ *   <li>A parameter annotated {@link ProbeClassName} receives the name of the class the probed
+ *       method belongs to.
+ *   <li>A parameter annotated {@link ProbeMethodName} receives the name of the probed method.
+ *   <li>These three values are available at every kind.
+ *   <li>A handler may leave out any value it does not need. Annotated parameters are matched by
+ *       their annotation. Unannotated parameters are matched by their order.
+ *   <li>{@link io.btrace.core.types.AnyType} can be used as the type of a parameter when the
+ *       handler does not want to name the actual type.
+ * </ul>
+ *
+ * <p>Some values are available only when the handler runs after the event, that is with {@code
+ * where = }{@link Where#AFTER}. This is noted where it applies.
+ *
+ * <p>At {@link #CATCH}, {@link #ERROR} and {@link #THROW} the exception can also be received by an
+ * unannotated parameter of type {@link java.lang.Throwable}: when no parameter is annotated {@link
+ * TargetInstance}, the last unannotated {@code Throwable} parameter receives the exception.
  */
 public enum Kind {
   /**
-   *
-   *
-   * <h2>Array element load</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@code type[]} - the array instance
-   *   <li>{@link int int} - array index
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method reads an element of an array.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
+   *   <li>Unannotated parameter: the index of the element ({@code int}).
+   *   <li>{@link TargetInstance}: the array.
+   *   <li>{@link Return}: the element read (only with {@link Where#AFTER}).
    * </ul>
    */
   ARRAY_GET,
 
   /**
-   *
-   *
-   * <h2>Array element store</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@code type[]} - the array instance
-   *   <li>{@link int int} - array index
-   *   <li>{@link java.lang.Object Object} - new value
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method writes an element of an array.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>Unannotated parameters, in this order: the index of the element ({@code int}), then the
+   *       value written.
+   *   <li>{@link TargetInstance}: the array.
    * </ul>
    */
   ARRAY_SET,
 
   /**
-   *
-   *
-   * <h2>Method call</h2>
-   *
-   * <p>The order and number of unannotated parameters (if provided) must fully match the called
-   * method signature. Instead of specific parameter types one can use {@linkplain AnyType} to match
-   * any type.
-   *
-   * <p>If the only unannotated parameter is of type {@link AnyType AnyType[]} it will contain the
-   * called method parameters in the order defined by its signature.
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method calls another method. The called methods are selected by {@code
+   * Location.clazz}, {@code Location.method} and {@code Location.type}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain TargetInstance} - the target instance of the method call or null if the
-   *       method is static
-   *   <li>{@linkplain TargetMethodOrField} - the name of the method which is called
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
-   *   <li>{@linkplain Duration} - the method call duration in nanoseconds (only for {@linkplain
-   *       Where#AFTER}
+   *   <li>Unannotated parameters: the arguments of the call, in order; or a single {@code
+   *       AnyType[]} parameter holding all of them.
+   *   <li>{@link TargetInstance}: the object the method is called on, or {@code null} when the
+   *       called method is static.
+   *   <li>{@link TargetMethodOrField}: the name of the called method.
+   *   <li>{@link Return}: the result of the call (only with {@link Where#AFTER}).
+   *   <li>{@link Duration}: the time the call took, in nanoseconds (only with {@link Where#AFTER}).
    * </ul>
    */
   CALL,
 
   /**
-   *
-   *
-   * <h2>Exception catch</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.Throwable Throwable} - caught throwable
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires at the start of an exception handler (a catch block) in the probed method.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>{@link TargetInstance}: the caught exception. An unannotated {@link Throwable} parameter
+   *       can be used instead, see the rules on {@link Kind}.
    * </ul>
    */
   CATCH,
 
   /**
-   *
-   *
-   * <h2>Checkcast</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.String String} - type to cast to
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method casts an object to a type.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain TargetInstance} - the casted instance ({@linkplain AnyType})
+   *   <li>Unannotated parameter: the name of the type cast to ({@code String}).
+   *   <li>{@link TargetInstance}: the object being cast.
    * </ul>
    */
   CHECKCAST,
 
   /**
-   *
-   *
-   * <h2>Method entry</h2>
-   *
-   * <p>The order and number of unannotated parameters (if provided) must fully match the probed
-   * method signature. Instead of specific parameter types one can use {@linkplain AnyType} to match
-   * any type.
-   *
-   * <p>If the only unannotated parameter is of type {@link AnyType AnyType[]} it will contain the
-   * probed method parameters in the order defined by its signature.
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires at the start of the probed method.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>Unannotated parameters: the arguments of the probed method, in order; or a single {@code
+   *       AnyType[]} parameter holding all of them.
    * </ul>
    */
   ENTRY,
 
   /**
-   *
-   *
-   * <h2>"return" because of no-catch</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.Throwable Throwable} - the thrown throwable
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method ends because an exception is thrown out of it.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain Duration} - the method call duration in nanoseconds (only for {@linkplain
-   *       Where#AFTER}
+   *   <li>{@link TargetInstance}: the exception. An unannotated {@link Throwable} parameter can be
+   *       used instead, see the rules on {@link Kind}.
+   *   <li>{@link Duration}: the time the probed method ran, in nanoseconds.
    * </ul>
    */
   ERROR,
 
   /**
-   *
-   *
-   * <h2>Getting a field value</h2>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method reads a field. The fields are selected by {@code Location.clazz}
+   * and {@code Location.field}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain TargetInstance} - the field owner instance or null if the field is static
-   *   <li>{@linkplain TargetMethodOrField} - the name of the method which is called
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
+   *   <li>{@link TargetInstance}: the object owning the field, or {@code null} for a static field.
+   *   <li>{@link TargetMethodOrField}: the name of the field.
+   *   <li>{@link Return}: the value read (only with {@link Where#AFTER}).
    * </ul>
    */
   FIELD_GET,
 
   /**
-   *
-   *
-   * <h2>Setting a field value</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.Object Object} - new field value
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method writes a field. The fields are selected by {@code Location.clazz}
+   * and {@code Location.field}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that field is
-   *       static
-   *   <li>{@linkplain TargetInstance} - the field owner instance or null if the field is static
-   *   <li>{@linkplain TargetMethodOrField} - the name of the method which is called
+   *   <li>Unannotated parameter: the value written.
+   *   <li>{@link TargetInstance}: the object owning the field, or {@code null} for a static field.
+   *   <li>{@link TargetMethodOrField}: the name of the field.
    * </ul>
    */
   FIELD_SET,
 
   /**
-   *
-   *
-   * <h2>instanceof check</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.String String} - type to check against
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method performs an {@code instanceof} test.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain TargetInstance} - the checked instance ({@linkplain AnyType})
+   *   <li>Unannotated parameter: the name of the type tested against ({@code String}).
+   *   <li>{@link TargetInstance}: the object being tested.
    * </ul>
    */
   INSTANCEOF,
 
   /**
-   *
-   *
-   * <h2>Source line number</h2>
-   *
-   * <p>Fires when the line given by {@link Location#line()} is reached, or at every line when it is
-   * {@code -1}, in the methods that {@link OnMethod#method()} and {@link OnMethod#type()} select;
-   * leave {@code method} empty to cover every method of the class. javac compiles some source lines
-   * into other methods: a lambda body into {@code lambda$<method>$<n>}, an instance field
-   * initializer into {@code <init>} and a static initializer into {@code <clinit>}. A probe on such
-   * a line must select that method too, for example {@code method =
-   * "/process|lambda\\$process\\$\\d+/"}, or leave {@code method} empty.
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link int int} - line number
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method reaches the source line given by {@code Location.line}, or at
+   * every line when that value is {@code -1}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>Unannotated parameter: the line number ({@code int}).
    * </ul>
+   *
+   * <p>Only the methods selected by {@link OnMethod} are probed. javac places the code of some
+   * lines in generated or special methods: the body of a lambda goes to a method named {@code
+   * lambda$<enclosing method>$<number>}, instance field initializers go to {@code <init>}, and
+   * static initializers go to {@code <clinit>}. To reach such lines, the {@code OnMethod} selection
+   * must include that method as well (for example a regular expression matching both the method and
+   * its lambdas), or the method must be left empty so that the whole class is covered.
    */
   LINE,
 
   /**
-   *
-   *
-   * <h2>New object created</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.String String} - object type name
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method creates an object of a class selected by {@code Location.clazz}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
+   *   <li>Unannotated parameter: the class name of the new object ({@code String}).
+   *   <li>{@link Return}: the new object (only with {@link Where#AFTER}).
    * </ul>
    */
   NEW,
 
   /**
-   *
-   *
-   * <h2>New array created</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.String String} - array type name
-   *   <li>{@link int int} - number of dimensions
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method creates an array whose element type is selected by {@code
+   * Location.clazz}.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
+   *   <li>Unannotated parameters, in this order: the name of the element type ({@code String}),
+   *       then the number of dimensions ({@code int}).
+   *   <li>{@link Return}: the new array (only with {@link Where#AFTER}).
    * </ul>
    */
   NEWARRAY,
 
   /**
-   *
-   *
-   * <h2>Return from method</h2>
-   *
-   * <p>The order and number of unannotated probe handler parameters (if provided) must fully match
-   * the probed method signature. Instead of specific parameter types one can use {@linkplain
-   * AnyType} to match any type.
-   *
-   * <p>If the only unannotated parameter is of type {@link AnyType AnyType[]} it will contain the
-   * probed method parameters in the order defined by its signature.
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires at each normal return from the probed method.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
-   *   <li>{@linkplain Return} - the return value of the method call (only for {@linkplain
-   *       Where#AFTER})
-   *   <li>{@linkplain Duration} - the method call duration in nanoseconds (only for {@linkplain
-   *       Where#AFTER}
+   *   <li>Unannotated parameters: the arguments of the probed method, in order; or a single {@code
+   *       AnyType[]} parameter holding all of them.
+   *   <li>{@link Return}: the returned value (not available for {@code void} methods).
+   *   <li>{@link Duration}: the time the probed method ran, in nanoseconds.
    * </ul>
    */
   RETURN,
 
   /**
-   *
-   *
-   * <h2>Entry into a synchronized block</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.Object Object} - lock object
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method enters a synchronized block, or when a synchronized method is
+   * entered.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>{@link TargetInstance}: the lock object.
    * </ul>
    */
   SYNC_ENTRY,
 
   /**
-   *
-   *
-   * <h2>Exit from a synchronized block</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@link java.lang.Object Object} - lock object
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires when the probed method leaves a synchronized block, or when a synchronized method is
+   * left.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>{@link TargetInstance}: the lock object.
    * </ul>
    */
   SYNC_EXIT,
 
   /**
-   *
-   *
-   * <h2>Throwing an exception</h2>
-   *
-   * <h3>Unannotated probe handler parameters:</h3>
-   *
-   * <ol>
-   *   <li>{@linkplain java.lang.Throwable Throwable} - thrown exception
-   * </ol>
-   *
-   * <h3>Allowed probe handler parameter annotations:</h3>
+   * Fires at a {@code throw} statement in the probed method.
    *
    * <ul>
-   *   <li>{@linkplain ProbeClassName} - the name of the enclosing class
-   *   <li>{@linkplain ProbeMethodName} - the name of the enclosing method
-   *   <li>{@linkplain Self} - the instance enclosing the declaring method or null if that method is
-   *       static
+   *   <li>{@link TargetInstance}: the exception about to be thrown. An unannotated {@link
+   *       Throwable} parameter can be used instead, see the rules on {@link Kind}.
    * </ul>
    */
   THROW

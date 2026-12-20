@@ -1,0 +1,10 @@
+started:        2026-12-20T10:52:17Z
+finished:       2026-12-20T10:52:34Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.nEfGy7193y (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/core-annotations/Location.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/core-annotations/Location.prompt.md sha256=4ec5c2cff43a1ad463534430d61da4e84112d766f86f21c6bc0438dd8248dc8e
+reply:          internal/cleanroom/core-annotations/Location.output.md sha256=83788c143101b510b694ac8c3e18a7876948f4e1709a57590cda2ee18c948fa9

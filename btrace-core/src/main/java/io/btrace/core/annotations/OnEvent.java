@@ -1,26 +1,18 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package io.btrace.core.annotations;
 
@@ -30,15 +22,49 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * BTrace methods annotated by this annotation are called when BTrace client sends "event" command.
- * Client may send an event based on some form of user request to send (like pressing Ctrl-C or a
- * GUI menu). String value may used as the name of the event.
+ * Marks a handler method of a {@link BTrace} script that runs when the BTrace client sends an event
+ * to the script.
  *
- * @author A. Sundararajan
+ * <p>An event is sent, for example, when the user presses Ctrl-C in the command-line client and
+ * chooses to send an event, or when the user types an event name.
+ *
+ * <p>The handler must take no parameters.
+ *
+ * <p>Each handler answers to a single event name, given by {@link #value()}. A handler with the
+ * default empty name answers events that are sent without a name. Only one handler is called per
+ * event: if several handlers declare the same name, only one of them is called, and which one is
+ * not specified.
+ *
+ * <p>Example:
+ *
+ * <pre>
+ * &#64;BTrace
+ * public class Events {
+ *   &#64;OnEvent
+ *   public static void onUnnamed() {
+ *     // runs for events sent without a name
+ *   }
+ *
+ *   &#64;OnEvent("dump")
+ *   public static void onDump() {
+ *     // runs for events named "dump"
+ *   }
+ * }
+ * </pre>
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface OnEvent {
-  /** The event name. */
+  /**
+   * The name of the event this handler answers to.
+   *
+   * <p>The empty default means the handler answers events sent without a name.
+   *
+   * <p>The name may refer to script arguments in the form {@code ${argName}}. Each such reference
+   * is replaced by the value of the named argument before the name is compared with the name of the
+   * sent event.
+   *
+   * @return the event name, or an empty string for events sent without a name
+   */
   String value() default "";
 }

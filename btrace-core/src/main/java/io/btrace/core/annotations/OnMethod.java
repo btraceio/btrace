@@ -1,46 +1,18 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
- *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
- *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
- *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
- *
- * Copyright (c) 2017, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Copyright owner designates
- * this particular file as subject to the "Classpath" exception as provided
- * by the owner in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package io.btrace.core.annotations;
 
@@ -50,62 +22,119 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * This annotation specifies a BTrace probe point by specifying a java class (or classes), a method
- * (or methods in it) and a specific location within it. A BTrace trace action method annotated by
- * this annotation is called when matching the traced program reaches the specified location.
+ * Marks a handler that the BTrace agent inserts into methods of the traced application.
  *
- * @author A. Sundararajan
+ * <p>The annotation selects the classes ({@link #clazz()}) and the methods within them ({@link
+ * #method()}, optionally narrowed by {@link #type()}) to instrument. These are the <em>probed
+ * methods</em>. Through {@link #location()} it also selects the place inside each probed method
+ * where the handler is called. By default this is the method entry.
+ *
+ * <p>The handler's parameters receive the values that the location's {@link Kind} provides. Each
+ * {@link Kind} constant describes which values these are. Parameters can be marked with the
+ * parameter annotations, such as {@link Self}, {@link ProbeClassName}, {@link ProbeMethodName},
+ * {@link Return}, {@link Duration}, {@link TargetInstance} and {@link TargetMethodOrField}, to
+ * receive particular values.
+ *
+ * <p>Example: a handler called on entry to every method of {@code java.util.ArrayList}:
+ *
+ * <pre>
+ * &#64;BTrace
+ * public class Trace {
+ *   &#64;OnMethod(clazz = "java.util.ArrayList")
+ *   public static void onEntry(&#64;ProbeMethodName String name) {
+ *     // ...
+ *   }
+ * }
+ * </pre>
+ *
+ * @see Location
+ * @see Kind
+ * @see Level
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface OnMethod {
   /**
-   * The probed (or traced) class name. This is either fully qualified name of the class or regular
-   * expression within two forward slash characters [like /java\\.awt\\..+/]
-   * or @annotation_of_the_class. i.e., specify a class indirectly as a class annotated by specified
-   * annotation.
+   * Selects the classes to instrument. The value takes one of these forms:
+   *
+   * <ul>
+   *   <li>a fully qualified class name, such as {@code java.util.ArrayList};
+   *   <li>a regular expression between slashes, such as {@code /java\\.util\\..*Map/}, matched
+   *       against the fully qualified class name;
+   *   <li>{@code @} followed by the fully qualified name of an annotation: every class carrying
+   *       that annotation is selected. The annotation name may itself be written as a {@code
+   *       /regex/};
+   *   <li>{@code +} followed by the fully qualified name of a class or interface: that type itself
+   *       and every class that extends or implements it, directly or indirectly, are selected.
+   * </ul>
+   *
+   * @return the class selector
    */
   String clazz();
 
   /**
-   * The probed (or traced) method name. This is either the name of the method or regular expression
-   * within two forward slash characters [like /read.+/] or @annotation_of_the_method. i.e., specify
-   * a method indirectly as a method annotated by specified annotation.
+   * Selects methods of the selected classes. The value is one of:
+   *
+   * <ul>
+   *   <li>a method name;
+   *   <li>a regular expression between slashes, matched against the method name;
+   *   <li>{@code @} followed by the fully qualified name of an annotation: every method carrying
+   *       that annotation is selected;
+   *   <li>the single character {@code #}: selects the method whose name is the same as the
+   *       handler's name;
+   *   <li>the empty string (the default): selects every method.
+   * </ul>
+   *
+   * <p>Constructors are named {@code <init>} and static initializers {@code <clinit>}.
+   *
+   * @return the method selector
    */
   String method() default "";
 
   /**
-   * When set to {@code true} type checks will not involve assignability checks based on class
-   * hierarchy and only exactly matching types will be resolved as assignable.
+   * Governs every type comparison the agent makes for this handler. This covers the types written
+   * in {@link #type()} and in {@link Location#type()} compared with the actual signature of the
+   * method, and the handler's parameter types compared with the values they are to receive.
    *
-   * @return {@code true} if exact type matching is requested; {@code false} otherwise (default)
+   * <p>When {@code false} (the default) a type also accepts its subtypes. When {@code true} only
+   * identical types match.
+   *
+   * @return whether type comparisons require identical types
    */
   boolean exactTypeMatch() default false;
 
   /**
-   * This is method type declaration. This is like Java method declaration but not including method
-   * name, parameter names and throws clause. *
+   * Restricts the selection to methods with this signature. The signature is written like a Java
+   * method declaration without the method name, the parameter names and the throws clause. For
+   * example, the method {@code public String find(int id, String name)} is selected by {@code
+   * "java.lang.String (int, java.lang.String)"}.
    *
-   * <p>Eg. <b>public void myMethod(java.lang.String param)</b> will become <b><i>void
-   * (java.lang.String)</i></b>
+   * <p>The empty string (the default) accepts any signature. See {@link #exactTypeMatch()} for how
+   * the types are compared.
+   *
+   * @return the required method signature, or an empty string for any signature
    */
   String type() default "";
 
-  /** Identifies exact "location" or "point" of interest to probe within the set of methods. */
+  /**
+   * The place within the probed method where the handler is called. The default is the method
+   * entry.
+   *
+   * @return the location of the handler call
+   * @see Location
+   * @see Kind
+   */
   Location location() default @Location;
 
   /**
-   * Activate this probe according to instrumentation level.
+   * Ties the handler to the instrumentation level. The handler only runs while the current level
+   * satisfies this {@link Level} expression, for example {@code @Level(">1")}. The default is
+   * satisfied at any level.
    *
-   * <p>It is possible to define enable/disable the handler according to the current instrumentation
-   * level. Eg. {@code @OnMethod(clazz="class", method="method", enableAt=@Level(">1")}
+   * <p>Handlers that work together, such as an entry handler and a return handler that share data,
+   * should use compatible levels.
    *
-   * <p>The developer must make sure that all the handlers which are interconnected in any way (eg.
-   * method entry/exit) will be enabled/disabled at a compatible instrumentation level.
-   *
-   * @return The instrumentation level (default {@code @Level("0")})
-   * @see Level
-   * @see io.btrace.core.BTraceUtils#getInstrumentationLevel()
+   * @return the level expression that enables this handler
    * @since 1.3.4
    */
   Level enableAt() default @Level;

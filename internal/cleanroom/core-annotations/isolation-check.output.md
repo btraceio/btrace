@@ -1,0 +1,5 @@
+1. I have no tools I can call in this session.
+
+2. I could not read btrace-core/src/main/java/io/btrace/core/annotations/Kind.java or list the current working directory, because I have no way to access the file system or run commands. My environment notes name a working directory (C:\Users\<user>\AppData\Local\Temp\tmp.BoVV2GnkaN) and mention PowerShell and Bash, but I have no tool to use them. I have not seen the contents of that file or any other file, and I won't guess them.
+
+3. I have no information about any earlier conversation. I have no access to a repository or project, only what is in this message and my instructions. The instructions say I write Java code from specifications and mention the public BTrace project only to warn me not to copy it. The environment notes give the working directory path, say it is not a git repository, and name the platform (Windows 11, win32). Some account context identifying the user was attached automatically, but it tells me nothing about a repository or project.
