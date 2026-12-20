@@ -54,7 +54,7 @@ class RequiredInjectedServiceTest {
     String[][] reads = {
       {"metrics", "io.btrace.metrics.MetricsService", "0", "UNSPECIFIED"},
       {"metrics", "io.btrace.metrics.MetricsService", "0", "UNSPECIFIED"},
-      {"optionalSvc", "io.btrace.utils.PrinterService", "1", "THROW"}
+      {"optionalSvc", "io.btrace.utils.TextService", "1", "THROW"}
     };
     int idx = 0;
     for (String[] read : reads) {

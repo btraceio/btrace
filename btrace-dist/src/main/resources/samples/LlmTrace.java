@@ -26,7 +26,7 @@ import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.llm.LlmTraceService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Sample BTrace script that traces LLM API calls using the btrace-llm-trace extension.
@@ -61,7 +61,7 @@ public class LlmTrace {
     // Model name extracted from the class; token counts need return value parsing
     // For a production script, parse the Response<AiMessage> return value
     llm.recordCall(className, duration);
-    println(strcat(strcat("LLM call: ", className), strcat(" ", strcat(str(duration / 1000000L), "ms"))));
+    println(concat(concat("LLM call: ", className), concat(" ", concat(str(duration / 1000000L), "ms"))));
   }
 
   /**
@@ -88,7 +88,7 @@ public class LlmTrace {
       @ProbeClassName String className,
       @Duration long duration) {
     llm.recordError(className, "exception", duration);
-    println(strcat("LLM ERROR in: ", className));
+    println(concat("LLM ERROR in: ", className));
   }
 
   /**

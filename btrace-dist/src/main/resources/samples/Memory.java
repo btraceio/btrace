@@ -16,23 +16,32 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
+import io.btrace.memory.MemoryService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.println;
 
 /**
  * This sample prints the memory usage of the traced JVM every 4 seconds.
  * Each report contains a heading and the current heap usage, followed by
  * a heading and the current non-heap usage.
  * <p>
- * The script needs no arguments; attach it to any running JVM.
+ * The script needs no arguments; attach it to any running JVM. The numbers
+ * come from the {@code btrace-memory} extension, which needs the standard
+ * {@code MEMORY_INFO} permission: it is granted unless the permission policy
+ * denies it.
  * <p>
  * You can extend this sample to do more. For example, you could check the
- * used heap against a limit and call {@code Sys.Memory.dumpHeap(fileName)}
- * to write a heap dump once usage goes past that limit.
+ * used heap against a limit and call {@code DumpService.dumpHeap(fileName)} of
+ * the {@code btrace-dump} extension to write a heap dump once usage goes past
+ * that limit.
  */
 @BTrace
 public class Memory {
+    // Filled in by BTrace. Reads the memory usage of the traced JVM.
+    @Injected
+    private static MemoryService memory;
 
     /**
      * Runs every 4 seconds (4000 ms) and prints the heap and non-heap
@@ -41,8 +50,8 @@ public class Memory {
     @OnTimer(4000)
     public static void printMem() {
         println("Heap:");
-        println(Sys.Memory.heapUsage());
+        println(memory.heapUsage());
         println("Non-Heap:");
-        println(Sys.Memory.nonHeapUsage());
+        println(memory.nonHeapUsage());
     }
 }

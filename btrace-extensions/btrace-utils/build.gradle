@@ -19,7 +19,6 @@ btraceExtension {
         'io.btrace.utils.ClassInfoService',
         'io.btrace.utils.CollectionsService',
         'io.btrace.utils.NumbersService',
-        'io.btrace.utils.PrinterService',
         'io.btrace.utils.RuntimeInfoService',
         'io.btrace.utils.SpeculationService',
         'io.btrace.utils.StackService',

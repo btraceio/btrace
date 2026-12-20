@@ -30,20 +30,21 @@ import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.InjectionMode;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
-import io.btrace.utils.PrinterService;
+import io.btrace.utils.TextService;
 import io.btrace.statsd.Statsd;
+import static io.btrace.BTrace.println;
 
 @BTrace
 public class ServicesTest {
   @Injected
-  private static PrinterService printer;
+  private static TextService text;
 
   @Injected
   private static Statsd statsd;
 
   @OnMethod(clazz = "resources.OnMethodTest", method = "noargs$static")
   public static void testFieldInjection(@ProbeClassName String pcn) {
-    printer.println("svc-injection ok: " + pcn);
+    println("svc-injection ok: " + pcn + " (" + text.toHexString(255) + ")");
     statsd.increment("btrace.services.test", "source:onmethod");
   }
 }

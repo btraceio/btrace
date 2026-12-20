@@ -19,7 +19,7 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Shows how a single probe can cover many classes and many methods at once

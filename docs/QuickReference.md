@@ -128,9 +128,10 @@ Define a handler for periodic JFR events (OpenJDK 8 or Java 11+).
     fields = @Event.Field(type = Event.FieldType.LONG, name = "count")
 )
 public static void emitStats(JfrEvent event) {
-    if (Jfr.shouldCommit(event)) {
-        Jfr.setEventField(event, "count", getCount());
-        Jfr.commit(event);
+    // jfr: @Injected io.btrace.jfr.JfrService
+    if (jfr.shouldCommit(event)) {
+        jfr.setEventField(event, "count", getCount());
+        jfr.commit(event);
     }
 }
 ```
@@ -256,7 +257,7 @@ Control handler activation by instrumentation level.
 ```
 The starting level is `0` unless the script is given a `level=N` argument (`btrace <pid> MyTrace.java level=2`,
 or `level=2` among the agent arguments for a startup script). Afterwards only a handler can change
-it, via `BTraceUtils.setInstrumentationLevel(n)` (typically from `@OnEvent`). Gating is a per-call
+it, via `setInstrumentationLevel(n)` from the DSL (typically from `@OnEvent`). Gating is a per-call
 `MethodHandle` guard in front of the handler; no classes are retransformed when the level changes.
 
 ### @Export
@@ -300,33 +301,35 @@ private static long threadStartTime;
 
 @OnMethod(clazz = "com.example.Service", method = "process")
 public static void onEntry() {
-    startTime = timeNanos();
+    startTime = monotonic();
 }
 
 @OnMethod(clazz = "com.example.Service", method = "process", location = @Location(Kind.RETURN))
 public static void onReturn() {
-    long duration = timeNanos() - startTime;
+    long duration = monotonic() - startTime;
     println("Duration: " + str(duration / 1000000) + " ms");
 }
 ```
 
 ### Pattern 2: Method Call Counting
 ```java
-private static Map<String, AtomicInteger> counts = Collections.newHashMap();
+@Injected private static CollectionsService collections;  // io.btrace.utils.CollectionsService
+
+private static Map<String, AtomicInteger> counts = collections.newHashMap();
 
 @OnMethod(clazz = "com.example.Service", method = "/.*/")
 public static void onMethod(@ProbeMethodName String method) {
-    AtomicInteger counter = Collections.get(counts, method);
+    AtomicInteger counter = collections.get(counts, method);
     if (counter == null) {
-        counter = Atomic.newAtomicInteger(0);
-        Collections.put(counts, method, counter);
+        counter = collections.newAtomicInteger(0);
+        collections.put(counts, method, counter);
     }
-    Atomic.incrementAndGet(counter);
+    collections.incrementAndGet(counter);
 }
 
 @OnTimer(5000)
 public static void printStats() {
-    printMap(counts);
+    collections.printMap(counts);
 }
 ```
 
@@ -337,7 +340,7 @@ public static void onError(@ProbeClassName String clazz,
                           @ProbeMethodName String method,
                           Throwable t) {
     println("Exception in " + clazz + "." + method + ": " + str(t));
-    jstack();
+    printStack();
 }
 ```
 
@@ -386,10 +389,13 @@ public static void printCount() {
 ### Pattern 8: JFR Event Recording
 ```java
 import io.btrace.core.jfr.JfrEvent;
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.jfr.JfrService;
 
 @BTrace
 public class JfrMethodTrace {
+    @Injected
+    private static JfrService jfr;
+
     @Event(
         name = "MethodExecution",
         label = "Method Execution Event",
@@ -407,19 +413,19 @@ public class JfrMethodTrace {
 
     @OnMethod(clazz = "com.example.Service", method = "/.*/")
     public static void onEntry() {
-        startTime = timeNanos();
+        startTime = monotonic();
     }
 
     @OnMethod(clazz = "com.example.Service", method = "/.*/",
              location = @Location(Kind.RETURN))
     public static void onReturn(@ProbeClassName String clazz,
                                @ProbeMethodName String method) {
-        JfrEvent event = Jfr.prepareEvent(execEventFactory);
-        if (Jfr.shouldCommit(event)) {
-            Jfr.setEventField(event, "className", clazz);
-            Jfr.setEventField(event, "methodName", method);
-            Jfr.setEventField(event, "duration", timeNanos() - startTime);
-            Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(execEventFactory);
+        if (jfr.shouldCommit(event)) {
+            jfr.setEventField(event, "className", clazz);
+            jfr.setEventField(event, "methodName", method);
+            jfr.setEventField(event, "duration", monotonic() - startTime);
+            jfr.commit(event);
         }
     }
 }
@@ -669,95 +675,110 @@ Client and agent communicate over a pluggable wire protocol: V1 (Java serializat
 ## Built-in Functions
 
 The BTrace compiler auto-imports `import static io.btrace.BTrace.*` into every script.
-That auto-import covers the core helper categories: output (`print`, `println`, `printf`),
-string manipulation, basic math, thread info, and basic stack printing.
+That auto-import covers the core helper categories: output (`print`, `println`, `printf`,
+`printArray`), string manipulation, basic math, time, thread info, stack printing, object
+identity, probe location, script arguments, `exit` and the instrumentation level.
 
-Many functions in the sections below are **not** in `io.btrace.BTrace` and require
-`import static io.btrace.core.BTraceUtils.*;` — for example `printArray`, `classOf`,
-aggregation helpers, `timeNanos`, `jstack`, collection utilities, and `Jfr.*`.
-Adding that import suppresses the `io.btrace.BTrace.*` auto-import. `BTraceUtils` has its own
-`print`, `println`, `str` and `exit`; do not add both wildcard imports (the shared names such as
-`str` become ambiguous). Import a helper that only `io.btrace.BTrace` has by name instead, e.g.
-`import static io.btrace.BTrace.threadName;`.
+Everything else comes from extension services, injected into a static field:
+
+```java
+import io.btrace.utils.CollectionsService;
+
+@Injected private static CollectionsService collections;
+```
+
+In the sections below `collections`, `classInfo`, `stack`, `text`, `threads`, `sysprops`, `env`,
+`memory`, `reflection` and `jfr` stand for such fields. The `btrace-utils` services
+(`CollectionsService`, `ClassInfoService`, `StackService`, `TextService` and others) need no
+permission. `btrace-jfr`, `btrace-threads`, `btrace-memory` and `btrace-sysprops` are granted
+unless denied. `btrace-reflection` and `btrace-env` are privileged: the permission policy must
+allow them, e.g. `btracex policy set --allowExtensions btrace-reflection,btrace-env`.
+
+`io.btrace.core.BTraceUtils` is deprecated since 3.1.0. Probes already compiled against it keep
+working: the agent rewrites their calls to the DSL and to these services when it loads them.
 
 ### Output Functions
 ```java
 println(String)           // Print line
 print(String)            // Print without newline
 printArray(Object[])     // Print array
-printMap(Map)            // Print map
+collections.printMap(Map) // Print map (io.btrace.utils.CollectionsService)
 printf(String, ...)      // Formatted print (io.btrace.BTrace; the varargs array is rejected by the verifier, so trusted scripts only)
 ```
 
 ### Reflection Functions
 ```java
 str(Object)              // Object to string
-name(Class)              // Class name
+className(Object)        // Name of the object's class
 probeClass()             // Get current probe class
-classOf(Object)          // Get object's class
-field(Class, String)     // Look up a field (java.lang.reflect.Field)
+classInfo.classOf(Object)    // Get object's class (io.btrace.utils.ClassInfoService)
+classInfo.name(Class)        // Class name
+reflection.field(Class, String)  // Look up a field, as io.btrace.reflection.FieldRef (ReflectionService)
+reflection.get(String, Object)   // Read a named field of an object
 ```
 
 ### Time Functions
 ```java
-timeMillis()             // Current time in milliseconds
-timeNanos()              // Current time in nanoseconds
-timestamp()              // Formatted timestamp
+timestamp()              // Current time in milliseconds
+monotonic()              // Monotonic time in nanoseconds
+text.formatTimestamp()   // Formatted timestamp (io.btrace.utils.TextService)
 ```
 
 ### Thread Functions
 ```java
-jstack()                 // Print stack trace
-jstack(int)              // Print N frames
-jstackAll()              // Print all thread stacks
+printStack()             // Print stack trace
+stack.jstack(int)        // Print N frames (io.btrace.utils.StackService)
+threads.jstackAll()      // Print all thread stacks (io.btrace.threads.ThreadsService)
 threadId(currentThread())    // Current thread ID
-name(currentThread())        // Current thread name (io.btrace.BTrace: threadName(Thread))
+threadName(currentThread())  // Current thread name
 ```
 
 ### Collection Functions
 ```java
-Collections.newHashMap()      // Create HashMap
-Collections.newDeque()        // Create Deque
-Collections.put(Map, K, V)    // Put in map
-Collections.get(Map, K)       // Get from map
-Collections.size(Collection)  // Get size
+collections.newHashMap()      // Create HashMap
+collections.newDeque()        // Create Deque
+collections.put(Map, K, V)    // Put in map
+collections.get(Map, K)       // Get from map
+collections.size(Collection)  // Get size
 ```
 
 ### Atomic Functions
 ```java
-Atomic.newAtomicInteger(int)        // Create AtomicInteger
-Atomic.incrementAndGet(AtomicInteger)  // Increment and get
-Atomic.get(AtomicInteger)            // Get value
+collections.newAtomicInteger(int)          // Create AtomicInteger
+collections.incrementAndGet(AtomicInteger) // Increment and get
+collections.get(AtomicInteger)             // Get value
 ```
 
 ### System Functions
 ```java
 exit(int)                // Exit BTrace
-property(String)         // System property
-getenv(String)           // Environment variable
+sysprops.property(String)  // System property (io.btrace.sysprops.SystemPropertiesService)
+env.getenv(String)         // Environment variable (io.btrace.env.EnvironmentService)
 getInstrumentationLevel()  // Current level
 ```
 
 ### Memory Functions
 ```java
-sizeof(Object)           // Object size
-heapUsage()              // Heap memory usage
-nonHeapUsage()           // Non-heap memory usage
+size(Object)             // Object size
+memory.heapUsage()       // Heap memory usage (io.btrace.memory.MemoryService)
+memory.nonHeapUsage()    // Non-heap memory usage
 ```
 
 ### JFR Event Operations
 ```java
-// Create event from factory
-Jfr.prepareEvent(JfrEvent.Factory)    // Create new JFR event instance
+// jfr: @Injected io.btrace.jfr.JfrService
 
-// Set event field values (overloaded for all types)
-Jfr.setEventField(JfrEvent, String, byte|boolean|char|short|int|float|long|double|String)
+// Create event from factory
+jfr.prepareEvent(JfrEvent.Factory)    // Create new JFR event instance
+
+// Set event field values by name (overloaded for all types)
+jfr.setEventField(JfrEvent, String, byte|boolean|char|short|int|float|long|double|String)
 
 // Event lifecycle
-Jfr.shouldCommit(JfrEvent)             // Check if event should be recorded
-Jfr.commit(JfrEvent)                   // Commit event to JFR
-Jfr.begin(JfrEvent)                    // Start timing for timespan events
-Jfr.end(JfrEvent)                      // End timing for timespan events
+jfr.shouldCommit(JfrEvent)             // Check if event should be recorded
+jfr.commit(JfrEvent)                   // Commit event to JFR
+jfr.begin(JfrEvent)                    // Start timing for timespan events
+jfr.end(JfrEvent)                      // End timing for timespan events
 ```
 
 **Note:** JFR functions require OpenJDK 8 (with backported JFR) or Java 11+. Not available in Java 9-10 (graceful degradation).
@@ -774,7 +795,7 @@ BTrace scripts have safety restrictions:
   `@PeriodicEvent`): the called handler would return without running, so the compiler
   rejects the call. Put shared code in a plain `private static` method and call it from both.
   `@OnExit` and `@OnLowMemory` handlers may call other handlers.
-- No file I/O (except via BTraceUtils)
+- No file I/O (heap dumps and serialization go through the privileged `btrace-dump` extension)
 - No System.exit
 
 To bypass them, annotate the script `@BTrace(trusted = true)` and deploy it with `-u` (trusted mode); `-u`

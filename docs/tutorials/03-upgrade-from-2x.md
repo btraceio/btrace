@@ -23,6 +23,7 @@ BTrace 3.0 renamed its package from `org.openjdk.btrace` to `io.btrace`. Here's 
 representative 2.x-style probe ([demo/legacy/SlowChargeProbe.java](demo/legacy/SlowChargeProbe.java))
 — the kind of thing you might have sitting in a `scripts/` directory:
 
+<!-- btraceutils: the 2.x probe being upgraded -->
 ```java
 /*
  * Example 2.x-style BTrace probe used by "Upgrade from 2.x in 10 Minutes"
@@ -69,6 +70,7 @@ scripts/migrate-btrace-script.sh --dry-run docs/tutorials/demo/legacy/SlowCharge
 
 **You should see:**
 
+<!-- btraceutils: quoted output of the migration script -->
 ```
 would migrate: docs/tutorials/demo/legacy/SlowChargeProbe.java
     4: * the pre-3.0 org.openjdk.btrace package so the tutorial has something real
@@ -93,6 +95,7 @@ scripts/migrate-btrace-script.sh docs/tutorials/demo/legacy/SlowChargeProbe.java
 
 **You should see:**
 
+<!-- btraceutils: quoted output of the migration script -->
 ```
 migrated: docs/tutorials/demo/legacy/SlowChargeProbe.java (backup: docs/tutorials/demo/legacy/SlowChargeProbe.java.bak)
     4: * the pre-3.0 io.btrace package so the tutorial has something real
@@ -108,8 +111,9 @@ Done: 1 file(s) migrated (of 1 examined).
 
 Your original file is preserved as `SlowChargeProbe.java.bak` next to it; the script itself now imports
 `io.btrace.*` and deploys against BTrace 3.0 exactly as before — `@BTrace`, `@OnMethod`,
-`@Duration`, `@Location`/`Kind`, and `BTraceUtils.println`/`str` all exist with the same
-names and signatures in 3.0. Deploy it against the demo app from
+`@Duration`, `@Location`/`Kind`, and `BTraceUtils.println`/`str` all exist with the same <!-- btraceutils: names the 2.x API -->
+names and signatures in 3.0. (`BTraceUtils` is deprecated since 3.1; the script still compiles and
+runs, and **Going further** below shows the current form.) Deploy it against the demo app from
 [Tutorial 1](01-first-trace-in-2-minutes.md) (`btrace <PID> docs/tutorials/demo/legacy/SlowChargeProbe.java`)
 and it prints one line for every `chargeCard` call slower than 200 ms:
 
@@ -125,9 +129,25 @@ slow chargeCard: 329 ms
 
 > **Going further:** since the 3.0 compiler auto-injects `import static io.btrace.BTrace.*;` and
 > `import io.btrace.core.annotations.*;` into any script that doesn't already import the DSL or
-> the annotations package, you can now *delete* most of those seven import lines entirely and keep
-> only the logic. Migrating gets you back to 3.0's zero-import style for free — see
-> [From Oneliner to Script](02-oneliner-to-script.md) for that DSL.
+> the annotations package, you can now *delete* all seven import lines and keep only the logic.
+> `println` and `str` come from the flat DSL, `io.btrace.BTrace`, which replaces `BTraceUtils`:
+>
+> ```java
+> @BTrace
+> public class SlowChargeProbe {
+>   @OnMethod(clazz = "OrderService", method = "chargeCard", location = @Location(Kind.RETURN))
+>   public static void onCharge(@Duration long duration) {
+>     if (duration > 200_000_000L) {
+>       println("slow chargeCard: " + str(duration / 1_000_000) + " ms");
+>     }
+>   }
+> }
+> ```
+>
+> Helpers that are not in the flat DSL (reflection, counters, JFR events, and so on) moved to
+> extension services that you inject with `@Injected`; the
+> [Migration guide](../Migration-2.x-to-3.0.md) lists where each one went. See
+> [From Oneliner to Script](02-oneliner-to-script.md) for the flat DSL itself.
 
 ## Step 4 — What about probes you already deployed?
 
@@ -139,6 +159,15 @@ descriptor, and annotation reference to `io/btrace/` **in memory**, before the p
 `.class` file with no legacy references is loaded unchanged — there's no overhead for probes that
 are already on the new namespace. This also covers probes compiled against the even older
 pre-2.0 `com/sun/btrace` namespace.
+
+Since 3.1 the agent also rewrites the probe's `BTraceUtils` calls at load time: each one becomes a
+call to the flat DSL or to the extension service that took the method over. For `println` and
+`str`, as in `SlowChargeProbe`, that needs nothing from you. Some of those extensions are
+privileged, though (`btrace-reflection`, `btrace-classloader`, `btrace-env`, `btrace-jvmcontrol`,
+`btrace-dump`). An old probe that reads private fields, loads classes by name, reads environment
+variables, triggers GC or dumps the heap needs the extension allowed in the permission policy, for
+example `btracex policy set --allowExtensions btrace-reflection`, or the `compat=btrace2` switch.
+See [BTrace 2 compatibility](../PermissionPolicy.md#btrace-2-compatibility).
 
 There is nothing to run for this step — it's automatic, every time the agent loads a probe. See
 [Migrating from 2.x to 3.0](../Migration-2.x-to-3.0.md) for the full picture (Maven/Gradle

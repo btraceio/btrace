@@ -149,6 +149,10 @@
       "btrace-extensions:btrace-metrics"
     ],
     [
+      "btrace-compiler",
+      "btrace-extensions:btrace-utils"
+    ],
+    [
       "btrace-dist",
       "btrace-agent"
     ],

@@ -16,9 +16,9 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
-
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.threads.ThreadsService;
 
 /**
  * Shows the BTrace deadlock detector.
@@ -28,9 +28,17 @@ import static io.btrace.core.BTraceUtils.*;
  * If no threads are deadlocked, nothing is printed for that check.
  * <p>
  * No arguments are needed: attach the script to any running JVM.
+ * <p>
+ * The detector is in the {@code btrace-threads} extension. It reads the
+ * state of other threads, which needs the standard {@code THREAD_INFO}
+ * permission: it is granted unless the permission policy denies it.
  */
 @BTrace
 public class Deadlock {
+
+    // Filled in by BTrace. Reads the threads of the traced JVM.
+    @Injected
+    private static ThreadsService threads;
 
     /**
      * Runs every 4000 milliseconds and prints the threads that are
@@ -38,6 +46,6 @@ public class Deadlock {
      */
     @OnTimer(4000)
     public static void checkDeadlocks() {
-        Threads.deadlocks();
+        threads.deadlocks();
     }
 }

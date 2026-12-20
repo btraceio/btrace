@@ -39,9 +39,10 @@ OpenJDK 64-Bit Server VM warning: Option AllowRedefinitionToAddDeleteMethods was
 package io.btrace.generated;
 
 import java.util.concurrent.atomic.AtomicInteger;
-import io.btrace.core.BTraceUtils;
 import io.btrace.core.annotations.*;
 import io.btrace.core.types.AnyType;
+
+import static io.btrace.BTrace.*;
 
 @BTrace
 public class BTraceOneliner_1752219841233 {
@@ -49,8 +50,8 @@ public class BTraceOneliner_1752219841233 {
   @OnMethod(clazz="OrderService", method="processOrder",
       location=@Location(Kind.RETURN))
   public static void probe(@ProbeMethodName String method, @Duration long duration) {
-    BTraceUtils.println(method);
-    BTraceUtils.println("execution time: " + (duration / 1000000) + " ms");
+    println(method);
+    println("execution time: " + (duration / 1000000) + " ms");
   }
 }
 
@@ -70,10 +71,9 @@ generated class doing the work.)
 
 > **What just happened?** The oneliner compiler (`OnelinerCodeGenerator`) turned your probe
 > spec into a small, throwaway `@BTrace` class: one `@OnMethod` hook at `Kind.RETURN`, one
-> `println` per action. Notice it writes classic `BTraceUtils.println(...)` calls with an
-> explicit `import io.btrace.core.BTraceUtils;` — the generator predates, and doesn't need, the
-> flat DSL. But *your own* scripts get the flat DSL automatically, which is what the rest of this
-> tutorial is about.
+> `println` per action. The generated class spells out `import static io.btrace.BTrace.*;`, the
+> flat DSL that provides `println`. *Your own* scripts get that import automatically, so they can
+> skip it, which is what the rest of this tutorial is about.
 
 Press `Ctrl+C`, then choose `1. exit` before moving on.
 

@@ -16,14 +16,20 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Self;
+import io.btrace.jvmcontrol.JvmControlService;
+import io.btrace.reflection.ReflectionService;
 
 import java.io.FileInputStream;
-import java.lang.reflect.Field;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.concat;
+import static io.btrace.BTrace.currentThread;
+import static io.btrace.BTrace.printStack;
+import static io.btrace.BTrace.println;
+import static io.btrace.BTrace.str;
 
 /**
  * Helps find {@code java.io.FileInputStream} objects that are never closed
@@ -46,16 +52,26 @@ import static io.btrace.core.BTraceUtils.*;
  *   <li>From JDK 9 on, reading the private {@code fd} field fails unless the traced
  *       JVM was started with {@code --add-opens java.base/java.io=ALL-UNNAMED}.</li>
  * </ul>
+ *
+ * <p>The script reads private fields through the {@code btrace-reflection} extension
+ * ({@code REFLECTION}) and runs finalizers through {@code btrace-jvmcontrol}
+ * ({@code JVM_CONTROL}). Both permissions are privileged, so the permission policy of the
+ * traced JVM must allow the two extensions first:
+ *
+ * <pre>
+ * btracex policy set --allowExtensions btrace-reflection,btrace-jvmcontrol
+ * </pre>
  */
 @BTrace
 public class FinalizeTracker {
 
-    // The private "fd" field of FileInputStream, looked up once when the script loads.
-    private static Field fdField;
+    // Filled in by BTrace. Reads fields, private ones included.
+    @Injected
+    private static ReflectionService reflection;
 
-    static {
-        fdField = field("java.io.FileInputStream", "fd");
-    }
+    // Filled in by BTrace. Runs pending finalizers.
+    @Injected
+    private static JvmControlService jvm;
 
     /**
      * Every 4 seconds, ask the JVM to run pending finalizers so that
@@ -63,7 +79,7 @@ public class FinalizeTracker {
      */
     @OnTimer(4000)
     public static void runFinalizers() {
-        runFinalization();
+        jvm.runFinalization();
     }
 
     /**
@@ -84,15 +100,15 @@ public class FinalizeTracker {
     @OnMethod(clazz = "java.io.FileInputStream", method = "close")
     public static void onClose(@Self FileInputStream me) {
         println(concat("closing ", str(me)));
-        println(concat("thread: ", str(Threads.currentThread())));
+        println(concat("thread: ", str(currentThread())));
         printStreamFields(me);
-        Threads.jstack();
+        printStack();
         println("==========================");
     }
 
     // Prints the fields of the stream and the fields of its "fd" value.
     private static void printStreamFields(FileInputStream stream) {
-        printFields(stream);
-        printFields(get(fdField, stream));
+        reflection.printFields(stream);
+        reflection.printFields(reflection.get("fd", stream));
     }
 }

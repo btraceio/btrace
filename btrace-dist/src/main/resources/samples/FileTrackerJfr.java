@@ -17,15 +17,17 @@
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Event;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.TLS;
 import io.btrace.core.jfr.JfrEvent;
+import io.btrace.jfr.JfrService;
 
 import java.io.File;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.str;
 
 /**
  * Tracks files opened for reading or writing and records each one as a
@@ -48,9 +50,16 @@ import static io.btrace.core.BTraceUtils.*;
  * <p>The script prints nothing. To see the events, start a flight recording in the traced JVM
  * (for example with {@code jcmd <pid> JFR.start}), dump it, and look for events named
  * {@code fileEvent} in the {@code btrace / samples} category, for example in JDK Mission Control.
+ *
+ * <p>Events are created and committed through the {@code btrace-jfr} extension, which needs only
+ * the default {@code JFR_EVENTS} permission.
  */
 @BTrace
 public class FileTrackerJfr {
+
+    // Filled in by BTrace. Creates and commits JFR events.
+    @Injected
+    private static JfrService jfr;
 
     /**
      * Declares the JFR event type. BTrace fills this field with the factory
@@ -118,9 +127,9 @@ public class FileTrackerJfr {
      * Creates, fills and commits one {@code fileEvent}.
      */
     private static void recordEvent(String fileName, String operation) {
-        JfrEvent event = Jfr.prepareEvent(fileEventFactory);
-        Jfr.setEventField(event, "fileName", fileName);
-        Jfr.setEventField(event, "operation", operation);
-        Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(fileEventFactory);
+        jfr.setEventField(event, "fileName", fileName);
+        jfr.setEventField(event, "operation", operation);
+        jfr.commit(event);
     }
 }

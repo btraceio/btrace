@@ -1,4 +1,4 @@
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.BTrace.println;
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;

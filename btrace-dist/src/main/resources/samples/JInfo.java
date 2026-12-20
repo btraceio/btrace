@@ -16,8 +16,12 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
+import io.btrace.env.EnvironmentService;
+import io.btrace.sysprops.SystemPropertiesService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.exit;
+import static io.btrace.BTrace.println;
 
 /**
  * A BTrace sample that works like the JDK's {@code jinfo} tool.
@@ -34,21 +38,39 @@ import static io.btrace.core.BTraceUtils.*;
  *
  * <p>To run it, attach it to the target JVM by its process id, for example
  * {@code btrace <pid> JInfo.java}.
+ *
+ * <p>Properties and flags come from the {@code btrace-sysprops} extension
+ * ({@code SYSTEM_PROPS}, granted unless denied). Environment variables come from
+ * {@code btrace-env}: they often hold credentials, so its {@code ENVIRONMENT}
+ * permission is privileged and the permission policy of the traced JVM must
+ * allow it first:
+ *
+ * <pre>
+ * btracex policy set --allowExtensions btrace-env
+ * </pre>
  */
 @BTrace
 public class JInfo {
+    // Filled in by BTrace. System properties and JVM arguments.
+    @Injected
+    private static SystemPropertiesService sysprops;
+
+    // Filled in by BTrace. Environment variables.
+    @Injected
+    private static EnvironmentService env;
+
     // Runs once when the script is loaded into the traced JVM.
     static {
         println("System Properties:");
-        printProperties();
+        sysprops.printProperties();
 
         println("VM Flags:");
-        printVmArguments();
+        sysprops.printVmArguments();
 
         println("OS Environment:");
-        printEnv();
+        env.printEnv();
 
         // End the script (not the traced application) with status 0.
-        Sys.exit(0);
+        exit(0);
     }
 }

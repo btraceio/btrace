@@ -21,7 +21,7 @@ import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.core.annotations.ProbeMethodName;
 import io.btrace.core.types.AnyType;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Shows two BTrace features at once: choosing classes and methods with

@@ -81,7 +81,7 @@ jbang btrace@btraceio <PID> <script.java>
 ```
 
 **Extensions:** The published artifact bundles the default extensions, so a script that injects a
-service such as `MetricsService` or `PrinterService` works under jbang without a separate
+service such as `MetricsService` or `TextService` works under jbang without a separate
 BTrace installation. A distribution install resolves extensions from `$BTRACE_HOME/extensions/`
 instead; those take precedence over the embedded copies when both are present.
 
@@ -619,7 +619,8 @@ public class MethodDuration {
 
 > **Tip:** `println`, `str`, and other common methods are part of BTrace's built-in flat DSL and are
 > auto-imported by the compiler — no explicit import needed. For advanced operations (reflection,
-> profiling), add `import static io.btrace.core.BTraceUtils.*;` explicitly. jvmstat perf counters
+> collections, JFR), inject an extension service, e.g. `@Injected private static
+> io.btrace.utils.CollectionsService collections;`. jvmstat perf counters
 > and JMX MBeans come from the `btrace-jvmstat` and `btrace-jmx` extensions; see
 > [FAQ: Monitoring Integration](FAQ.md#can-i-integrate-btrace-with-monitoring-systems).
 
@@ -634,10 +635,14 @@ BTrace integrates with Java Flight Recorder (JFR) to create high-performance eve
 ```java
 import io.btrace.core.annotations.*;
 import io.btrace.core.jfr.JfrEvent;
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.jfr.JfrService;
 
 @BTrace
 public class MyJfrTrace {
+    // Creates and commits JFR events (btrace-jfr extension)
+    @Injected
+    private static JfrService jfr;
+
     // Define JFR event factory
     @Event(
         name = "MethodCall",
@@ -655,18 +660,18 @@ public class MyJfrTrace {
 
     @OnMethod(clazz = "com.example.MyClass", method = "process")
     public static void onEntry() {
-        startTime = timeNanos();
+        startTime = monotonic();
     }
 
     @OnMethod(clazz = "com.example.MyClass", method = "process",
              location = @Location(Kind.RETURN))
     public static void onReturn(@ProbeMethodName String method) {
         // Create and commit JFR event
-        JfrEvent event = Jfr.prepareEvent(callEventFactory);
-        if (Jfr.shouldCommit(event)) {
-            Jfr.setEventField(event, "method", method);
-            Jfr.setEventField(event, "duration", timeNanos() - startTime);
-            Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(callEventFactory);
+        if (jfr.shouldCommit(event)) {
+            jfr.setEventField(event, "method", method);
+            jfr.setEventField(event, "duration", monotonic() - startTime);
+            jfr.commit(event);
         }
     }
 }
@@ -958,7 +963,7 @@ The unpublished Maven fat-agent module was removed for 3.0.0 because its pre-3.0
 cannot safely load published 3.0 extensions. Use the
 [`io.btrace.fat-agent` Gradle plugin](../btrace-gradle-plugin/README.md), or deploy the published
 `io.btrace:btrace` artifact directly. Note that the Maven artifact is itself a fat agent: it embeds
-the eight bundled extensions, because a Maven or JBang user has no `$BTRACE_HOME/extensions/`
+the bundled extensions, because a Maven or JBang user has no `$BTRACE_HOME/extensions/`
 directory for the agent to discover. The distribution's `libs/btrace.jar` is the lean jar and
 relies on the `extensions/` directory next to it; the two behave the same once extensions are
 resolved.
@@ -986,7 +991,7 @@ resolved.
 - Calling non-BTrace methods
 - Using synchronization primitives
 
-**Solution:** Use only BTrace-safe operations from `BTraceUtils` class.
+**Solution:** Use only BTrace-safe operations: the BTrace DSL (`io.btrace.BTrace`, auto-imported), injected extension services and objects returned from them.
 
 ### 3. No Output from Script
 

@@ -198,7 +198,7 @@ The syntax is straightforward - `./btracep <binary trace file>`. The tool will p
 
 This is the main purpose of BTrace - inject a custom code to custom locations to give the insights about the internal state and dynamics of the application.
 
-> **Import convention:** Code examples in this lesson use `import ...;` as a shorthand. For most of them you need **no explicit imports at all**: the compiler auto-injects both `import static io.btrace.BTrace.*;` (utility methods like `println`, `str`, `monotonic`) and `import io.btrace.core.annotations.*;` (all BTrace annotations). Examples that go beyond the flat DSL still need the matching import: `import static io.btrace.core.BTraceUtils.*;` for `printArray`, `classOf`, `field`, `getInt` and the nested `Reflective` helpers (examples 6, 12 and 16), and `import io.btrace.core.types.AnyType;` for `AnyType` (example 6). See [Lesson 7](#lesson-7---flat-dsl) for details.
+> **Import convention:** Code examples in this lesson use `import ...;` as a shorthand. For most of them you need **no explicit imports at all**: the compiler auto-injects both `import static io.btrace.BTrace.*;` (utility methods like `println`, `str`, `monotonic`) and `import io.btrace.core.annotations.*;` (all BTrace annotations). Examples that go beyond the flat DSL still need the matching import: the extension services they inject, such as `import io.btrace.reflection.ReflectionService;` (example 12, listed in the example), and `import io.btrace.core.types.AnyType;` for `AnyType` (example 6). See [Lesson 7](#lesson-7---flat-dsl) for details.
 
 1. Getting just the information that any method is being executed
 ```java
@@ -377,39 +377,52 @@ public class HelloWorldTrace {
 
 ```java
 package helloworld;
+import io.btrace.reflection.ReflectionService;
 import ...;
 
 @BTrace
 public class HelloWorldTrace {
+    @Injected
+    private static ReflectionService reflection;
+
     @OnMethod(clazz="extra.HelloWorld", method="/call.*/", location=@Location(Kind.RETURN))
     public static void onMethod(@ProbeMethodName(fqn = true) String pmn, @Self Object thiz) {
         println("Hello from method " + pmn);
-        println("field = " + str(Reflective.getInt("field", thiz)));
+        println("field = " + str(reflection.getInt("field", thiz)));
     }
 }
 ```
 
-Or retrieve the `java.lang.Field` instance first and perform a check before trying to retrieve the field value.
+Or look the field up first as a `FieldRef` and check it before trying to retrieve the field value.
 
 ```java
 package helloworld;
-import java.lang.Class;
-import java.lang.reflect.Field;
+import io.btrace.reflection.FieldRef;
+import io.btrace.reflection.ReflectionService;
+import io.btrace.utils.ClassInfoService;
 import ...;
 
 @BTrace
 public class HelloWorldTrace {
+    @Injected
+    private static ReflectionService reflection;
+
+    @Injected
+    private static ClassInfoService classInfo;
+
     @OnMethod(clazz="extra.HelloWorld", method="/call.*/", location=@Location(Kind.RETURN))
     public static void onMethod(@ProbeMethodName(fqn = true) String pmn, @Self Object thiz) {
-        Class myClz = classOf(thiz);
-        Field fld = field(myClz, "field", false);
+        FieldRef fld = reflection.field(classInfo.classOf(thiz), "field", false);
         println("Hello from method " + pmn);
         if (fld != null) {
-           println("field = " + str(getInt(fld, thiz)));
+           println("field = " + str(reflection.getInt(fld, thiz)));
         }
     }
 }
 ```
+
+Both examples read fields through the `btrace-reflection` extension. It is privileged, so the
+permission policy must allow it: `btracex policy set --allowExtensions btrace-reflection`.
 
 13. Get the method execution duration
 
@@ -502,7 +515,7 @@ public class HelloWorldTrace {
                                 @Self Object thiz, @TargetInstance Object tgt, String a, int b) {
         println("Hello from method " + pmn);
         println("Going to invoke method " + tpmn);
-        println("context = " + str(classOf(thiz)) + ", target = " + str(classOf(tgt)));
+        println("context = " + className(thiz) + ", target = " + className(tgt));
         println("a = " + a + ", b = " + str(b));
     }
 }
@@ -681,7 +694,7 @@ The fields can only be of a supported type (Java primitives + String, Class and 
 
 ###### Using the event
 
-`BTraceUtils.Jfr` provides the following methods to support working with JFR events:
+The `JfrService` of the `btrace-jfr` extension (`@Injected io.btrace.jfr.JfrService`) provides the following methods to support working with JFR events:
 * **prepareEvent(eventFactory)** - prepares a new event using the given factory
 * **begin(event)** - calls `begin()` event method to start measuring the event time span
 * **end(event)** - calls `end()` event method to stop measuring the event time span
@@ -690,10 +703,13 @@ The fields can only be of a supported type (Java primitives + String, Class and 
 
 ###### Example
 ```java
-import static io.btrace.core.BTraceUtils.*;
 import io.btrace.core.jfr.JfrEvent;
+import io.btrace.jfr.JfrService;
 
 @BTrace public class JfrEventsProbe {
+    @Injected
+    private static JfrService jfr;
+
     @Event(
         name = "CustomEvent",
         label = "Custom Event",
@@ -706,10 +722,10 @@ import io.btrace.core.jfr.JfrEvent;
 
     @OnMethod(clazz = "/.*/", method = "/.*/")
     public static void onMethod() {
-        JfrEvent event = Jfr.prepareEvent(customEventFactory);
-        Jfr.setEventField(event, "a", 10);
-        Jfr.setEventField(event, "b", "hello");
-        Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(customEventFactory);
+        jfr.setEventField(event, "a", 10);
+        jfr.setEventField(event, "b", "hello");
+        jfr.commit(event);
     }
 }
 ```
@@ -725,21 +741,24 @@ Similarly to the regular events the annotation defines the event metadata and th
 In addition to that the annotation defines the period which can be a time unit like `10 s` or `100 ms` or it can be one of
 `everyChunk`, `beginChunk` or `endChunk`.
 
-The handler method takes one parameter of `JfrEvent` type. The value of this parameter can be used in the `BTraceUtils.Jfr`
+The handler method takes one parameter of `JfrEvent` type. The value of this parameter can be passed to the `JfrService`
 methods.
 
 
 ###### Example
 ```java
-import static io.btrace.core.BTraceUtils.*;
 import io.btrace.core.jfr.JfrEvent;
+import io.btrace.jfr.JfrService;
 
 @BTrace public class JfrEventsProbe {
+    @Injected
+    private static JfrService jfr;
+
     @PeriodicEvent(name = "PeriodicEvent", fields = @Event.Field(type = Event.FieldType.INT, name = "ts", kind = @Event.Field.Kind(name = Event.FieldKind.TIMESTAMP)), period = "1 s")
     public static void onPeriod(JfrEvent event) {
-        if (Jfr.shouldCommit(event)) {
-            Jfr.setEventField(event, "ts", 1);
-            Jfr.commit(event);
+        if (jfr.shouldCommit(event)) {
+            jfr.setEventField(event, "ts", 1);
+            jfr.commit(event);
         }
     }
 }
@@ -794,7 +813,7 @@ Permissions are defined by extension/service descriptors; the Gradle plugin writ
 ##### Do Not Instantiate Types in Probes
 
 - Probes do not construct arbitrary objects (`new` is not allowed). Instead, obtain builders or factories from injected services and pass built configuration handles back to the service.
-- This keeps hot paths allocation-free and within verifier constraints (only BTraceUtils, injected services, or objects returned from services can be used).
+- This keeps hot paths allocation-free and within verifier constraints (only the BTrace DSL (`io.btrace.BTrace`), injected extension services and objects returned from them may be called).
 
 Example:
 ```
@@ -1294,20 +1313,24 @@ This means a minimal BTrace script requires **zero import statements** — just 
 
 | Category | Methods |
 |----------|---------|
-| Output | `print(s)`, `println(s)`, `println()`, `printf(fmt, args...)` |
+| Output | `print(s)`, `println(s)`, `println()`, `printf(fmt, args...)`, `printArray(a)` |
 | Strings | `str(o)`, `concat(a,b)`, `substr(s,start,end)`, `matches(s,regex)`, `startsWith(s,prefix)`, `endsWith(s,suffix)`, `length(s)` |
 | Numbers | `abs(l/d)`, `min(a,b)`, `max(a,b)` |
 | Time | `timestamp()` (wall clock ms), `monotonic()` (nanos) |
 | Thread | `currentThread()`, `threadName(t)`, `threadId(t)` |
 | Stack | `stackTrace()`, `printStack()`, `stackDepth()` |
-| Object | `className(o)`, `identity(o)`, `size(o)` |
-| Control | `exit(code)` |
+| Object | `className(o)`, `identity(o)`, `identityStr(o)`, `size(o)`, `instanceOf(o, className)`, `compare(a,b)` |
+| Probe | `probeClass()`, `probeMethod()`, `probeLine()` |
+| Script arguments | `$(n)`, `$(key)`, `$length()` |
+| Control | `exit(code)`, `getInstrumentationLevel()`, `setInstrumentationLevel(level)` |
 
-For everything else (reflection, profiling, JFR, data structures, thread operations) use `BTraceUtils` or an injected extension service.
+For everything else (reflection, JFR, data structures, thread and memory information) inject an extension service. The `btrace-utils` extension covers text, numbers, collections, atomic counters, class metadata and stacks; `btrace-reflection`, `btrace-jfr`, `btrace-threads`, `btrace-memory` and the other bundled extensions cover the rest. `io.btrace.core.BTraceUtils` is deprecated since 3.1.0.
 
 ##### Writing scripts without explicit imports
 
-Before (classic style):
+Before (`BTraceUtils`, deprecated since 3.1.0):
+
+<!-- btraceutils: the old style, shown for comparison -->
 
 ```java
 import io.btrace.core.BTraceUtils;
@@ -1344,26 +1367,35 @@ import io.btrace.core.annotations.*;
 public class HelloWorldTrace { ... }
 ```
 
-##### Mixing flat DSL with BTraceUtils
+##### Mixing flat DSL with extension services
 
-The flat DSL covers the most frequent operations. When you need something it does not offer, import `BTraceUtils` directly alongside it:
+The flat DSL covers the most frequent operations. When you need something it does not offer, inject the extension service that provides it alongside the DSL:
 
 ```java
-import io.btrace.core.BTraceUtils;
-import io.btrace.core.annotations.*;
+import io.btrace.reflection.ReflectionService;
 
 @BTrace
 public class HelloWorldTrace {
+    @Injected
+    private static ReflectionService reflection;
+
     @OnMethod(clazz="extra.HelloWorld", method="/call.*/", location=@Location(Kind.RETURN))
     public static void onMethod(@ProbeMethodName(fqn = true) String pmn,
                                 @Self Object thiz) {
         // println/str come from the flat DSL (auto-injected)
         println("Hello from method " + pmn);
-        // getInt comes from BTraceUtils.Reflective (explicit import)
-        println("field = " + str(BTraceUtils.Reflective.getInt("field", thiz)));
+        // getInt comes from the injected btrace-reflection service
+        println("field = " + str(reflection.getInt("field", thiz)));
     }
 }
 ```
+
+`btrace-reflection` is privileged, so the permission policy must allow it:
+`btracex policy set --allowExtensions btrace-reflection`.
+
+Since 3.1.0 `BTraceUtils` is deprecated. Probes already compiled against it keep working: the agent
+rewrites their `BTraceUtils` calls to the DSL and to extension services when it loads them. Write
+new scripts against the DSL and the services.
 
 ##### How it works under the hood
 
@@ -1413,7 +1445,6 @@ Tracing everything at once can be overwhelming and expensive. The `@Level` annot
 ##### Defining level-aware handlers
 
 ```java
-import io.btrace.core.BTraceUtils;
 import io.btrace.core.annotations.*;
 
 @BTrace
@@ -1441,14 +1472,14 @@ public class HelloWorldTrace {
     /** Raise to level 1 by sending a named event. */
     @OnEvent("verbose")
     public static void setVerbose() {
-        BTraceUtils.setInstrumentationLevel(1);
+        setInstrumentationLevel(1);
         println("Switched to verbose tracing (level 1)");
     }
 
     /** Drop back to level 0. */
     @OnEvent("quiet")
     public static void setQuiet() {
-        BTraceUtils.setInstrumentationLevel(0);
+        setInstrumentationLevel(0);
         println("Switched back to quiet tracing (level 0)");
     }
 }
@@ -1582,7 +1613,6 @@ long getTotalViolations()
 ```java
 import io.btrace.contracts.ContractService;
 import io.btrace.core.annotations.*;
-import static io.btrace.core.BTraceUtils.*;
 
 @BTrace
 public class ContractCheck {
@@ -1613,7 +1643,7 @@ public class ContractCheck {
     public static void report() {
         println(contracts.getSummary());
         if (contracts.hasViolations()) {
-            println(strcat("Total violations: ", str(contracts.getTotalViolations())));
+            println(concat("Total violations: ", str(contracts.getTotalViolations())));
         }
     }
 
@@ -1683,14 +1713,21 @@ The following script instruments the `ChatLanguageModel.generate()` method from 
 ```java
 import io.btrace.llm.LlmTraceService;
 import io.btrace.llm.CallRecord;
+import io.btrace.reflection.ReflectionService;
+import io.btrace.utils.NumbersService;
 import io.btrace.core.annotations.*;
-import static io.btrace.core.BTraceUtils.*;
 
 @BTrace
 public class LlmTrace {
 
     @Injected
     private static LlmTraceService llm;
+
+    @Injected
+    private static ReflectionService reflection;
+
+    @Injected
+    private static NumbersService numbers;
 
     // @Duration is available at Kind.RETURN and Kind.ERROR — no manual timestamps needed.
     // @ProbeClassName identifies the concrete implementation class at the probe site.
@@ -1703,20 +1740,16 @@ public class LlmTrace {
     public static void onChatReturn(@ProbeClassName String cls,
                                     @Return Object response,
                                     @Duration long durationNanos) {
-        // Extract token counts via BTrace field-access helpers.
+        // Extract token counts through the btrace-reflection service.
         // TokenUsage is nested inside Response<AiMessage>.
-        Object tokenUsage = get(
-            field("dev.langchain4j.model.output.Response", "tokenUsage"),
-            response);
+        Object tokenUsage = reflection.get("tokenUsage", response);
         int inputTokens  = 0;
         int outputTokens = 0;
         if (tokenUsage != null) {
-            inputTokens  = (Integer) get(
-                field("dev.langchain4j.model.output.TokenUsage", "inputTokenCount"),
-                tokenUsage);
-            outputTokens = (Integer) get(
-                field("dev.langchain4j.model.output.TokenUsage", "outputTokenCount"),
-                tokenUsage);
+            inputTokens  = numbers.unbox(
+                (Integer) reflection.get("inputTokenCount", tokenUsage));
+            outputTokens = numbers.unbox(
+                (Integer) reflection.get("outputTokenCount", tokenUsage));
         }
 
         llm.call(cls)
@@ -1734,7 +1767,7 @@ public class LlmTrace {
     public static void onChatError(@ProbeClassName String cls,
                                    Throwable t,
                                    @Duration long durationNanos) {
-        llm.recordError(cls, str(classOf(t)), durationNanos);
+        llm.recordError(cls, className(t), durationNanos);
     }
 
     // Print a summary on demand (Ctrl-C in the client, then "send an event") or every 60 seconds.
@@ -1742,7 +1775,7 @@ public class LlmTrace {
     @OnEvent
     public static void printSummary() {
         println(llm.getSummary());
-        println(strcat("Estimated cost: $",
+        println(concat("Estimated cost: $",
                        str(llm.getEstimatedCostUsd())));
     }
 
@@ -1753,9 +1786,10 @@ public class LlmTrace {
 }
 ```
 
-`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install <zip>`). It needs no privileged permission, so run:
+`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install <zip>`). It needs no privileged permission. The script also reads the response fields through `btrace-reflection`, which is privileged, so the permission policy must allow that extension first:
 
 ```bash
+btracex policy set --allowExtensions btrace-reflection
 btrace <PID> LlmTrace.java
 ```
 
@@ -1802,14 +1836,15 @@ This script instruments the retrieval call to a Pinecone-backed `EmbeddingStore`
 import io.btrace.rag.RagQualityService;
 import io.btrace.rag.QueryRecord;
 import io.btrace.llm.LlmTraceService;
+import io.btrace.utils.CollectionsService;
 import io.btrace.core.annotations.*;
-import static io.btrace.core.BTraceUtils.*;
 
 @BTrace
 public class RagPipeline {
 
-    @Injected private static RagQualityService rag;
-    @Injected private static LlmTraceService   llm;
+    @Injected private static RagQualityService  rag;
+    @Injected private static LlmTraceService    llm;
+    @Injected private static CollectionsService collections;
 
     // Carries the retrieval duration from the retrieval handler into the pipeline
     // handler, which runs after retrieval completes on the same thread.
@@ -1825,7 +1860,7 @@ public class RagPipeline {
     public static void onRetrievalReturn(@Return Object results,
                                          @ProbeClassName String store,
                                          @Duration long dur) {
-        int count = (results != null) ? size((java.util.Collection<?>) results) : 0;
+        int count = (results != null) ? collections.size((java.util.Collection<?>) results) : 0;
 
         if (count == 0) {
             rag.recordEmptyRetrieval(store);
@@ -1865,7 +1900,7 @@ public class RagPipeline {
     public static void printSummary() {
         println("=== RAG Summary ===");
         println(rag.getSummary());
-        println(strcat("Average top similarity score: ",
+        println(concat("Average top similarity score: ",
                        str(rag.getAverageTopScore())));
         println("=== LLM Summary ===");
         println(llm.getSummary());
@@ -1915,13 +1950,14 @@ long getPeakGpuMemoryBytes()
 ```java
 import io.btrace.gpu.GpuBridgeService;
 import io.btrace.gpu.InferenceRecord;
+import io.btrace.reflection.ReflectionService;
 import io.btrace.core.annotations.*;
-import static io.btrace.core.BTraceUtils.*;
 
 @BTrace
 public class OnnxTrace {
 
-    @Injected private static GpuBridgeService gpu;
+    @Injected private static GpuBridgeService  gpu;
+    @Injected private static ReflectionService reflection;
 
     // @Self is available at Kind.RETURN, so no TLS is needed to carry the session reference.
     // @Duration provides the call duration without manual timestamp diffing.
@@ -1932,8 +1968,7 @@ public class OnnxTrace {
         location = @Location(Kind.RETURN)
     )
     public static void onRunReturn(@Self Object session, @Duration long dur) {
-        String modelPath = str(get(
-            field("ai.onnxruntime.OrtSession", "modelPath"), session));
+        String modelPath = str(reflection.get("modelPath", session));
         gpu.inference("onnxruntime", modelPath)
            .duration(dur)
            .record();
@@ -1955,17 +1990,16 @@ public class OnnxTrace {
         location = @Location(Kind.RETURN)
     )
     public static void onLoadReturn(@Return Object sess, @Duration long dur) {
-        String mp = str(get(
-            field("ai.onnxruntime.OrtSession", "modelPath"), sess));
+        String mp = str(reflection.get("modelPath", sess));
         gpu.recordModelLoad("onnxruntime", mp, dur);
     }
 
     @OnEvent
     public static void printSummary() {
         println(gpu.getSummary());
-        println(strcat("Current GPU memory: ",
+        println(concat("Current GPU memory: ",
                        str(gpu.getCurrentGpuMemoryBytes() / (1024 * 1024)) + " MB"));
-        println(strcat("Peak GPU memory:    ",
+        println(concat("Peak GPU memory:    ",
                        str(gpu.getPeakGpuMemoryBytes()    / (1024 * 1024)) + " MB"));
     }
 
@@ -1976,9 +2010,10 @@ public class OnnxTrace {
 }
 ```
 
-`btrace-gpu-bridge` is bundled under `$BTRACE_HOME/extensions/` and needs no privileged permission; run:
+`btrace-gpu-bridge` is bundled under `$BTRACE_HOME/extensions/` and needs no privileged permission. The script reads `modelPath` through `btrace-reflection`, which is privileged, so the permission policy must allow that extension; run:
 
 ```bash
+btracex policy set --allowExtensions btrace-reflection
 btrace <PID> OnnxTrace.java
 ```
 
@@ -1986,7 +2021,7 @@ btrace <PID> OnnxTrace.java
 
 #### Using multiple AI extensions together
 
-All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install <zip>` for a third-party one). None of the four needs a privileged permission, so no policy change is needed:
+All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install <zip>` for a third-party one). None of the four needs a privileged permission, so no policy change is needed, unless the script also reads fields through `btrace-reflection` as the examples above do; then allow that extension with `btracex policy set --allowExtensions btrace-reflection`:
 
 ```bash
 btracex list

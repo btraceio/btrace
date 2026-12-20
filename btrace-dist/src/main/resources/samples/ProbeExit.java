@@ -19,13 +19,13 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnExit;
 import io.btrace.core.annotations.OnTimer;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Demonstrates the {@code @OnExit} probe.
  *
  * <p>A timer fires once a second and prints a greeting together with a running
- * count. On the fifth tick the script calls {@code Sys.exit(0)} to end itself.
+ * count. On the fifth tick the script calls {@code exit(0)} to end itself.
  * That triggers the {@code @OnExit} handler, which prints a final message.
  *
  * <p>Exiting here ends only the BTrace script. The traced application keeps
@@ -50,7 +50,7 @@ public class ProbeExit {
         println("hello world: " + count);
         if (count == 5) {
             // This ends the BTrace script, not the traced application.
-            Sys.exit(0);
+            exit(0);
         }
     }
 

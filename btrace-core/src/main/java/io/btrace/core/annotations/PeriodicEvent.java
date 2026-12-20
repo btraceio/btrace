@@ -33,8 +33,9 @@ import jdk.jfr.Period;
  *     <code>
  * \@PeriodicEvent(name="periodicEvent", fields="boolean hit", period="eachChunk")
  * public static void periodicEventHandler(JfrEvent periodic) {
- *     BTraceUtils.Jfr.setEventField(periodic, "hit", true);
- *     BTraceUtils.Jfr.commit(periodic);
+ *     // jfr is an injected JfrService of the btrace-jfr extension
+ *     jfr.setEventField(periodic, "hit", true);
+ *     jfr.commit(periodic);
  * }
  *     </code>
  * </pre>

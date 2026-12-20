@@ -25,7 +25,7 @@ import io.btrace.core.annotations.TLS;
 import java.net.Proxy;
 import java.net.URL;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Prints every URL that the traced application successfully opens a

@@ -8,7 +8,7 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.gpu.GpuBridgeService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Traces GPU model inference via ONNX Runtime and DJL (Deep Java Library).

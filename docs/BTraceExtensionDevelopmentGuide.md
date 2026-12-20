@@ -541,7 +541,7 @@ Consumers resolve the artifacts listed above from that base coordinate.
 
 ## Bundled Extensions
 
-The distribution ships these eight extensions, already exploded under `$BTRACE_HOME/extensions/<id>/`
+The distribution ships these extensions, already exploded under `$BTRACE_HOME/extensions/<id>/`
 (the published `io.btrace:btrace` Maven artifact embeds the same set). Nothing needs to be copied;
 privileged ones only need to be allowed (`allowExtensions=<id>` or the policy file).
 
@@ -554,7 +554,23 @@ privileged ones only need to be allowed (`allowExtensions=<id>` or the policy fi
 | `btrace-llm-trace` | BTrace LLM Tracing | `io.btrace.llm.LlmTraceService` | no |
 | `btrace-rag-quality` | BTrace RAG Quality | `io.btrace.rag.RagQualityService` | no |
 | `btrace-gpu-bridge` | BTrace GPU Bridge | `io.btrace.gpu.GpuBridgeService` | no |
-| `btrace-utils` | BTrace Utilities | `io.btrace.utils.PrinterService` | no |
+| `btrace-utils` | BTrace Utilities | `io.btrace.utils.TextService`, `NumbersService`, `CollectionsService`, `StackService`, `ClassInfoService`, `RuntimeInfoService`, `SpeculationService` | no |
+| `btrace-jfr` | BTrace JFR | `io.btrace.jfr.JfrService` | no |
+| `btrace-threads` | BTrace Threads | `io.btrace.threads.ThreadsService` | no |
+| `btrace-memory` | BTrace Memory | `io.btrace.memory.MemoryService` | no |
+| `btrace-sysprops` | BTrace System Properties | `io.btrace.sysprops.SystemPropertiesService` | no |
+| `btrace-env` | BTrace Environment | `io.btrace.env.EnvironmentService` | yes (`ENVIRONMENT`) |
+| `btrace-jvmcontrol` | BTrace JVM Control | `io.btrace.jvmcontrol.JvmControlService` | yes (`JVM_CONTROL`) |
+| `btrace-reflection` | BTrace Reflection | `io.btrace.reflection.ReflectionService` | yes (`REFLECTION`) |
+| `btrace-classloader` | BTrace Class Loader | `io.btrace.classloader.ClassLoaderService` | yes (`CLASSLOADER`, `THREADS`) |
+| `btrace-dump` | BTrace Dump | `io.btrace.dump.DumpService` | yes (`FILE_WRITE`) |
+| `btrace-jvmstat` | BTrace jvmstat | `io.btrace.jvmstat.PerfCounters` | yes (`REFLECTION`, `CLASSLOADER`) |
+| `btrace-jmx` | BTrace JMX | `io.btrace.jmx.PropertyMBeans` | yes (`REFLECTION`, `CLASSLOADER`) |
+
+The ten extensions from `btrace-utils` to `btrace-dump` replace the deprecated `BTraceUtils` class:
+each takes the part of it that needs one set of permissions. Old probes that call `BTraceUtils` are
+rewritten to them when the agent loads them; see
+[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones.
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;
 `btracex inspect <id|zip|dir>` prints the version, required permissions and services, also for a

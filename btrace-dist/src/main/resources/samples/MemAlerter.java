@@ -19,7 +19,7 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnLowMemory;
 import java.lang.management.MemoryUsage;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Shows low-memory alerts. When the memory pool "G1 Old Gen" crosses
@@ -36,7 +36,8 @@ import static io.btrace.core.BTraceUtils.*;
  * the memory pools that are available.
  * <p>
  * The handler does not have to just print; it could, for example,
- * dump the heap with {@code Sys.Memory.dumpHeap(String)}.
+ * dump the heap with {@code DumpService.dumpHeap(String)} of the
+ * {@code btrace-dump} extension.
  */
 @BTrace
 public class MemAlerter {

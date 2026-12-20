@@ -55,9 +55,18 @@ import jdk.jfr.Event;
 /**
  * This class is an all-in-one wrapper for BTrace DSL methods
  *
+ * <p>Deprecated since 3.1.0. New probes use the core DSL in {@code io.btrace.BTrace} and the
+ * services of the extensions that replaced the rest ({@code btrace-utils}, {@code btrace-jfr},
+ * {@code btrace-threads}, {@code btrace-memory}, {@code btrace-sysprops}, {@code btrace-env},
+ * {@code btrace-jvmcontrol}, {@code btrace-reflection}, {@code btrace-classloader}, {@code
+ * btrace-dump}). Probes already compiled against this class keep working: the agent rewrites their
+ * calls to the DSL and to those extensions when it loads them; see {@code compat=btrace2} in the
+ * permission policy documentation for the ones that need privileged extensions.
+ *
  * @author A. Sundararajan
  * @author Jaroslav Bachorik
  */
+@Deprecated
 public class BTraceUtils {
   // standard stack depth decrement for figuring out the caller class calls
   private static final int STACK_DEC = 2;

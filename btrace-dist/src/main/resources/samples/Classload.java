@@ -16,12 +16,15 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Return;
+import io.btrace.utils.ClassInfoService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.printStack;
+import static io.btrace.BTrace.println;
 
 /**
  * Reports every class that a class loader defines.
@@ -36,9 +39,16 @@ import static io.btrace.core.BTraceUtils.*;
  * <p>No arguments are needed. Attach the script to a running JVM with the
  * BTrace client. Expect a lot of output if the application is still loading
  * classes.
+ *
+ * <p>Class names come from the {@code btrace-utils} extension, which needs no
+ * permission.
  */
 @BTrace
 public class Classload {
+
+    // Filled in by BTrace. Reads public metadata of Class objects.
+    @Injected
+    private static ClassInfoService classInfo;
 
     /**
      * Runs just before any {@code defineClass} overload of
@@ -53,9 +63,9 @@ public class Classload {
     )
     public static void defineClass(@Return Class<?> cl) {
         // Name of the newly defined class
-        println("Class defined: " + Reflective.name(cl));
+        println("Class defined: " + classInfo.name(cl));
         // Where it was defined: the stack of the thread that defined it
-        Threads.jstack();
+        printStack();
         println("==========================");
     }
 }

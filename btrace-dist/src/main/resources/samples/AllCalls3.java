@@ -24,7 +24,7 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeMethodName;
 import io.btrace.core.annotations.Self;
 
-import static io.btrace.core.BTraceUtils.printArray;
+import static io.btrace.BTrace.printArray;
 
 /**
  * This script demonstrates the possibility to intercept

@@ -19,7 +19,7 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Prints a line every time a thread is started in the traced application.
@@ -41,6 +41,6 @@ public class ThreadStart {
      */
     @OnMethod(clazz = "java.lang.Thread", method = "start")
     public static void onThreadStart(@Self Thread t) {
-        println("starting thread: " + Threads.name(t));
+        println("starting thread: " + threadName(t));
     }
 }

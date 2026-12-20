@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Export;

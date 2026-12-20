@@ -16,8 +16,11 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
+import io.btrace.threads.ThreadsService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.exit;
+import static io.btrace.BTrace.println;
 
 /**
  * A BTrace version of the JDK's {@code jstack} tool.
@@ -28,22 +31,29 @@ import static io.btrace.core.BTraceUtils.*;
  * traces of all threads, and finally ends the script with exit status 0.
  *
  * <p>To run it, attach the BTrace client to the target JVM with this script; no extra
- * arguments or extensions are needed. Only the script ends; the traced application keeps
- * running.
+ * arguments are needed. Only the script ends; the traced application keeps running.
+ *
+ * <p>The thread dump comes from the {@code btrace-threads} extension, which needs the
+ * standard {@code THREAD_INFO} permission: it is granted unless the permission policy denies
+ * it.
  */
 @BTrace
 public class JStack {
+    // Filled in by BTrace. Reads the threads of the traced JVM.
+    @Injected
+    private static ThreadsService threads;
+
     static {
         // Report deadlocked threads first, if any; 'false' leaves out their stack traces,
         // because every thread's stack is printed in full just below.
         println("Deadlocked threads:");
-        Threads.deadlocks(false);
+        threads.deadlocks(false);
 
         // Print the stack traces of all live threads, like 'jstack <pid>'.
         println("All threads:");
-        Threads.jstackAll();
+        threads.jstackAll();
 
         // Nothing more to do: end the script (not the traced application).
-        Sys.exit(0);
+        exit(0);
     }
 }

@@ -61,5 +61,5 @@ empty retrievals: 3
 
 ## Against a real stack
 
-The probe shape does not change; only the matchers do. Point `clazz`/`method` at your vector store client (for example `io.pinecone.PineconeClient` / `query`) and read its result with the same `get(field(...))` helpers, or at `ai.onnxruntime.OrtSession` / `run` for ONNX Runtime. See `btrace-dist/src/main/resources/samples/GpuBridge.java` (ONNX Runtime, DJL, TensorFlow) and `RagQuality.java` for ready-made matchers.
+The probe shape does not change; only the matchers do. Point `clazz`/`method` at your vector store client (for example `io.pinecone.PineconeClient` / `query`) and read its result with the same `reflection.get(...)` calls, or at `ai.onnxruntime.OrtSession` / `run` for ONNX Runtime. See `btrace-dist/src/main/resources/samples/GpuBridge.java` (ONNX Runtime, DJL, TensorFlow) and `RagQuality.java` for ready-made matchers.
 

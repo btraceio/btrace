@@ -24,7 +24,7 @@ import io.btrace.core.annotations.TLS;
 
 import java.io.File;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Prints the files a Java application opens for reading and writing.
@@ -102,6 +102,6 @@ public class FileTracker {
 
     // Prints one line: the message followed by the file.
     private static void report(String message, File f) {
-        println(Strings.strcat(message, str(f)));
+        println(concat(message, str(f)));
     }
 }

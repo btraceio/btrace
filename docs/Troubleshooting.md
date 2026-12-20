@@ -128,10 +128,13 @@ error: cannot find symbol
 
    BTrace 3.0 injects `import static io.btrace.BTrace.*` and `import io.btrace.core.annotations.*`
    into every script, so bare `println(...)`, `@OnMethod` and the other flat-DSL helpers compile
-   without any import. If your script still carries `import static io.btrace.core.BTraceUtils.*`
+   without any import. If your script still carries `import static io.btrace.core.BTraceUtils.*` <!-- btraceutils: the cause being explained -->
    (the 2.x style), the compiler treats that as "the script manages its own DSL import" and does
    not inject `io.btrace.BTrace.*`; anything that exists only in the flat DSL then fails with
-   `cannot find symbol`.
+   `cannot find symbol`. `BTraceUtils` is deprecated since 3.1.0: drop the import and use the DSL
+   and injected extension services instead. Probes already compiled against `BTraceUtils` keep
+   working, because the agent rewrites their calls when it loads them.
+   <!-- btraceutils: the failing example -->
    ```java
    // Fails for flat-DSL helpers: the BTraceUtils import disables the auto-import
    import static io.btrace.core.BTraceUtils.*;
@@ -223,14 +226,16 @@ public static void handler() {
 
 **Right:**
 ```java
-import static io.btrace.core.BTraceUtils.Atomic.*;
+import io.btrace.utils.CollectionsService;
 import java.util.concurrent.atomic.AtomicInteger;
 
-private static AtomicInteger counter = newAtomicInteger(0);
+@Injected private static CollectionsService collections;
+
+private static AtomicInteger counter = collections.newAtomicInteger(0);
 
 @OnMethod(...)
 public static void handler() {
-    incrementAndGet(counter);  // Thread-safe without synchronization
+    collections.incrementAndGet(counter);  // Thread-safe without synchronization
 }
 ```
 
@@ -252,7 +257,7 @@ public static void handler() {
 ```java
 @OnMethod(...)
 public static void handler() {
-    // Use BTraceUtils methods instead
+    // Use the BTrace DSL and extension service methods instead
     // For iteration, use trusted mode (@BTrace(trusted = true) plus the -u flag) if absolutely necessary
 }
 ```
@@ -273,7 +278,7 @@ public static void handler() {
 ```java
 @OnMethod(...)
 public static void handler() {
-    println("Output");  // Use BTraceUtils output functions
+    println("Output");  // Use the BTrace DSL output functions
 }
 
 // Or run in trusted mode: declare the script @BTrace(trusted = true) and deploy it with
@@ -300,7 +305,7 @@ public class MyTrace {
         // Call helper methods within same BTrace class - OK
         myCustomMethod();
 
-        // Use BTraceUtils methods
+        // Use the BTrace DSL (io.btrace.BTrace)
         println(str(timestamp()));
     }
 
@@ -311,7 +316,7 @@ public class MyTrace {
 }
 ```
 
-**Note:** You CAN call private static methods within the same BTrace class. You CANNOT call methods from external classes (except BTraceUtils).
+**Note:** You CAN call private static methods within the same BTrace class. You CANNOT call methods from external classes: only the BTrace DSL (`io.btrace.BTrace`), injected extension services and objects returned from them may be called.
 
 ### 6. Catching exceptions
 
@@ -488,7 +493,7 @@ public static void onError(Throwable t) {
    }
 
    // Start at a given level with a script argument: btrace <PID> MyTrace.java level=0
-   // Change it later from a handler, e.g. @OnEvent("quiet") -> BTraceUtils.setInstrumentationLevel(0),
+   // Change it later from a handler, e.g. @OnEvent("quiet") -> setInstrumentationLevel(0),
    // triggered from the client console (Ctrl-C, "send event"). There is no console "level" command.
    ```
 
@@ -519,19 +524,20 @@ public static void onError(Throwable t) {
    }
 
    // Better - periodic summary
-   // (needs `import static io.btrace.core.BTraceUtils.*;` and
+   // (needs `import io.btrace.utils.CollectionsService;` and
    // `import java.util.concurrent.atomic.AtomicInteger;`)
-   private static AtomicInteger count = newAtomicInteger(0);
+   @Injected private static CollectionsService collections;
+   private static AtomicInteger count = collections.newAtomicInteger(0);
 
    @OnMethod(...)
    public static void handler() {
-       incrementAndGet(count);
+       collections.incrementAndGet(count);
    }
 
    @OnTimer(5000)
    public static void report() {
-       println("Calls in last 5s: " + str(get(count)));
-       set(count, 0);
+       println("Calls in last 5s: " + str(collections.get(count)));
+       collections.set(count, 0);
    }
    ```
 
@@ -698,6 +704,7 @@ Scripts written for older BTrace versions fail to compile
 
 **Solution:**
 Update imports to the current package namespace:
+<!-- btraceutils: the historic import names -->
 ```java
 // BTrace 1.x
 import com.sun.btrace.annotations.*;
@@ -707,12 +714,21 @@ import static com.sun.btrace.BTraceUtils.*;
 import org.openjdk.btrace.core.annotations.*;
 import static org.openjdk.btrace.core.BTraceUtils.*;
 
-// BTrace 3.0+
+// BTrace 3.0 (BTraceUtils is deprecated since 3.1.0)
 import io.btrace.core.annotations.*;
 import static io.btrace.core.BTraceUtils.*;
+
+// BTrace 3.1.0+: no imports needed for the DSL; import the extension services you inject
+import io.btrace.utils.CollectionsService;
 ```
 
 Note that in BTrace 3.0 most imports are unnecessary: the compiler auto-imports the annotations and the flat DSL (`import static io.btrace.BTrace.*`) into every script. Also, compiled 2.x probe `.class` files that reference `org.openjdk.btrace` are automatically migrated to the `io.btrace` namespace by the agent at load time — no recompilation needed.
+
+`BTraceUtils` is deprecated since 3.1.0. Old compiled probes that call it keep working: the agent
+rewrites those calls to the DSL and to extension services when it loads the probe. Some of those
+services come from privileged extensions; see
+[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for `compat=btrace2`. Write
+new scripts against the DSL (`io.btrace.BTrace`) and `@Injected` extension services.
 
 ## Debugging BTrace Scripts
 
@@ -972,7 +988,6 @@ metadata:
 data:
   TraceMethod.java: |
     import io.btrace.core.annotations.*;
-    import static io.btrace.core.BTraceUtils.*;
 
     @BTrace
     // Classname 'TraceMethod' must correspond to the file name 'TraceMethod.java'

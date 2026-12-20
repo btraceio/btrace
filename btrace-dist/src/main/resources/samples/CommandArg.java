@@ -15,7 +15,11 @@
  * limitations under the License.
  */
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.$;
+import static io.btrace.BTrace.compare;
+import static io.btrace.BTrace.currentThread;
+import static io.btrace.BTrace.println;
+import static io.btrace.BTrace.threadName;
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
@@ -33,7 +37,7 @@ import io.btrace.core.annotations.OnMethod;
  *     btrace &lt;pid&gt; CommandArg.java thread=main
  * </pre>
  *
- * <p>Inside the script, the value of an argument is read with {@code Sys.$("key")}, which returns
+ * <p>Inside the script, the value of an argument is read with {@code $("key")}, which returns
  * {@code null} if the user did not give that argument.
  */
 @BTrace
@@ -46,13 +50,13 @@ public class CommandArg {
     @OnMethod(clazz = "java.lang.Thread", method = "run")
     public static void onThreadRun() {
         // The value given as thread=<name> on the BTrace command line, or null if none.
-        String wanted = Sys.$("thread");
+        String wanted = $("thread");
         if (wanted == null) {
             return;
         }
 
-        String current = Threads.name(Threads.currentThread());
-        if (Strings.strcmp(current, wanted) == 0) {
+        String current = threadName(currentThread());
+        if (compare(current, wanted)) {
             println("thread " + current + " has started");
         }
     }

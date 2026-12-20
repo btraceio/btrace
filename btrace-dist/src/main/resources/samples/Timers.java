@@ -16,9 +16,14 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
+import io.btrace.sysprops.SystemPropertiesService;
+import io.btrace.utils.RuntimeInfoService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.println;
+import static io.btrace.BTrace.str;
+import static io.btrace.BTrace.timestamp;
 
 /**
  * Shows how to run several timers with different periods in one script.
@@ -33,14 +38,24 @@ import static io.btrace.core.BTraceUtils.*;
  * of the two timers can be told apart.
  * <p>
  * No special arguments are needed: attach the script to any running JVM.
+ * The version comes from the {@code btrace-sysprops} extension (standard
+ * {@code SYSTEM_PROPS} permission, granted unless denied) and the times from
+ * {@code btrace-utils} (no permission).
  */
 @BTrace
 public class Timers {
+    // Filled in by BTrace. The JVM version is a system property.
+    @Injected
+    private static SystemPropertiesService sysprops;
+
+    // Filled in by BTrace. Start time and uptime of the JVM.
+    @Injected
+    private static RuntimeInfoService runtime;
 
     // Runs once, when the script is loaded into the traced JVM.
     static {
-        println("JVM version: " + Sys.VM.vmVersion());
-        println("JVM start time (ms): " + str(Sys.VM.vmStartTime()));
+        println("JVM version: " + sysprops.vmVersion());
+        println("JVM start time (ms): " + str(runtime.vmStartTime()));
     }
 
     /**
@@ -48,7 +63,7 @@ public class Timers {
      */
     @OnTimer(1000)
     public static void everySecond() {
-        println("[1 s timer] JVM uptime (ms): " + str(Sys.VM.vmUptime()));
+        println("[1 s timer] JVM uptime (ms): " + str(runtime.vmUptime()));
     }
 
     /**
@@ -56,6 +71,6 @@ public class Timers {
      */
     @OnTimer(3000)
     public static void everyThreeSeconds() {
-        println("[3 s timer] current time (ms): " + str(Time.millis()));
+        println("[3 s timer] current time (ms): " + str(timestamp()));
     }
 }

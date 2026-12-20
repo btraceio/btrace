@@ -16,13 +16,15 @@
  */
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
 import io.btrace.core.annotations.TLS;
+import io.btrace.utils.StackService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.println;
 
 /**
  * Prints the stack trace of every {@code java.lang.Throwable} at the moment it is created.
@@ -36,9 +38,16 @@ import static io.btrace.core.BTraceUtils.*;
  * therefore taken to be the stack at the throw site.
  * <p>
  * Applications that create many exceptions can produce a lot of output.
+ * <p>
+ * The stack of a throwable is printed by the {@code btrace-utils} extension, which
+ * needs no permission.
  */
 @BTrace
 public class OnThrow {
+    // Filled in by BTrace. Prints stack traces.
+    @Injected
+    private static StackService stack;
+
     // The throwable under construction. It is @TLS because several threads may create
     // exceptions at the same time, and each thread must see only its own.
     @TLS
@@ -77,7 +86,7 @@ public class OnThrow {
               location = @Location(Kind.RETURN))
     public static void onThrowReturn() {
         if (currentException != null) {
-            Threads.jstack(currentException);
+            stack.jstack(currentException);
             println("=====================");
             currentException = null;
         }

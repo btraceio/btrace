@@ -26,4 +26,6 @@ dependencies {
 
     testImplementation project(path: ':btrace-agent')
     testImplementation project(path: ':btrace-extensions:btrace-metrics')
+    // the oneliner generator emits btrace-utils services (counters, number parsing, stack depth)
+    testImplementation project(path: ':btrace-extensions:btrace-utils')
 }

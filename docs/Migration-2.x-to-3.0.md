@@ -8,6 +8,7 @@ Good news first: for most users, migrating to BTrace 3.0 requires **no action at
 |---|---|
 | Compiled/persisted probes (`.class`) | **Nothing** — the agent auto-migrates them at load time |
 | BTrace script sources (`.java`) | A mechanical rename of the `org.openjdk.btrace` imports — or delete them (see below) |
+| Scripts that call `BTraceUtils` | Usually **nothing** — deprecated since 3.1; privileged helpers (reflection, class loading, environment, GC, heap dumps) need a grant or `compat=btrace2`; new code uses the flat DSL and extension services ([details](#btraceutils-deprecated-in-31)) |
 | Mixed 2.x/3.0 client and agent (dynamic attach) | **Nothing** — the wire protocol auto-negotiates |
 | 2.x client against a 3.0 *prepared* agent (`-javaagent:...=port=`) | **Upgrade the client** — prepared mode is authenticated and rejects old clients |
 | Maven/Gradle dependencies | Update coordinates to `io.btrace:btrace` |
@@ -38,7 +39,7 @@ import static io.btrace.BTrace.*;
 import io.btrace.core.annotations.*;
 ```
 
-into every script that does not already import the BTrace DSL (`io.btrace.BTrace` or `io.btrace.core.BTraceUtils`) and the annotations package. So for most scripts you can simply **drop the BTrace imports entirely** — the annotations and the flat DSL (`println(...)`, `print(...)`, ...) are available out of the box.
+into every script that does not already import the BTrace DSL (`io.btrace.BTrace` or the deprecated `io.btrace.core.BTraceUtils`) and the annotations package. So for most scripts you can simply **drop the BTrace imports entirely** — the annotations and the flat DSL (`println(...)`, `print(...)`, ...) are available out of the box.
 
 For batch migration, a helper script is included:
 
@@ -52,6 +53,60 @@ scripts/migrate-btrace-script.sh --dry-run MyScript.java
 # Recurse into a directory of scripts
 scripts/migrate-btrace-script.sh -r scripts-dir/
 ```
+
+## `BTraceUtils`: Deprecated in 3.1
+
+Since 3.1 `io.btrace.core.BTraceUtils` is deprecated. A renamed 2.x script that calls it still
+compiles and runs, but new code uses the flat DSL `io.btrace.BTrace` (the import the compiler adds
+for you) plus extension services injected with `@Injected`. The helpers moved like this:
+
+| 2.x `BTraceUtils` helpers | Now | Permission |
+|---|---|---|
+| `println`, `print`, `str`, `strcat` (now `concat`), `strlen` (now `length`), `timestamp`, `exit`, `jstack()` (now `printStack()`), ... | flat DSL `io.btrace.BTrace` | none |
+| `Strings`, `Numbers`, maps, deques and atomic counters (`Collections`, `Atomic`), class info, stack inspection, runtime info | `btrace-utils`: `io.btrace.utils.TextService`, `NumbersService`, `CollectionsService`, `ClassInfoService`, `StackService`, `RuntimeInfoService`, `SpeculationService` | none |
+| `Jfr` | `btrace-jfr`: `io.btrace.jfr.JfrService` | standard |
+| `Sys.Memory` (heap usage, GC time, ...) | `btrace-memory`: `io.btrace.memory.MemoryService` | standard |
+| `Threads` (all-thread dumps, thread counts) | `btrace-threads`: `io.btrace.threads.ThreadsService` | standard |
+| `Sys.Env.property`, `Sys.VM` arguments and class paths | `btrace-sysprops`: `io.btrace.sysprops.SystemPropertiesService` | standard |
+| `Reflective` (`field`, `get`, `getInt`, ...) | `btrace-reflection`: `io.btrace.reflection.ReflectionService` (fields are `FieldRef`, not `java.lang.reflect.Field`) | privileged |
+| `classForName`, `contextClassLoader`, ... | `btrace-classloader`: `io.btrace.classloader.ClassLoaderService` | privileged |
+| `Sys.Env.getenv` | `btrace-env`: `io.btrace.env.EnvironmentService` | privileged |
+| `Sys.Memory.gc`, `runFinalization` | `btrace-jvmcontrol`: `io.btrace.jvmcontrol.JvmControlService` | privileged |
+| `Sys.Memory.dumpHeap`, `Export.serialize` | `btrace-dump`: `io.btrace.dump.DumpService` | privileged |
+
+Standard extensions link unless the policy denies them. A privileged one links only when the
+permission policy allows it, for example `btracex policy set --allowExtensions btrace-reflection`.
+
+A counter that a 2.x script kept with `newAtomicLong`/`incrementAndGet`/`get` now looks like this:
+
+```java
+import io.btrace.utils.CollectionsService;
+import java.util.concurrent.atomic.AtomicLong;
+
+@BTrace
+public class SlowCharges {
+  @Injected private static CollectionsService collections;
+
+  private static final AtomicLong slow = collections.newAtomicLong(0);
+
+  @OnMethod(clazz = "OrderService", method = "chargeCard", location = @Location(Kind.RETURN))
+  public static void onCharge(@Duration long duration) {
+    if (duration > 200_000_000L) {
+      collections.incrementAndGet(slow);
+    }
+  }
+
+  @OnTimer(5000)
+  public static void report() {
+    println(concat("slow charges: ", str(collections.get(slow))));
+  }
+}
+```
+
+Compiled probes need nothing: when the agent loads a probe it rewrites each `BTraceUtils` call to
+the flat DSL or to the service that took the method over. A probe whose calls land in a privileged
+extension needs that extension allowed, or the `compat=btrace2` switch; see
+[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility).
 
 ## Maven and Gradle Coordinates
 
@@ -113,7 +168,7 @@ Exception lets scripts and the rest of BTrace, which stays Apache 2.0, link to t
 terms.
 
 `@Export` and `@Property` keep their `io.btrace.core.annotations` names, so scripts that use them
-compile unchanged. A script that read counters through `BTraceUtils.Counters` gets the service
+compile unchanged. A script that read counters through `BTraceUtils.Counters` gets the service <!-- btraceutils: names the 2.x API -->
 instead:
 
 ```java
@@ -131,7 +186,8 @@ or not allowed. DTrace calls in compiled probes become no-ops that return 0, and
 `@DTrace`/`@DTraceRef` D-scripts are ignored; the agent logs one warning for each probe that uses
 them.
 
-`@OnLowMemory` and the built-in MXBean helpers (`Sys.Memory`, `Sys.VM`, ...) stay in the core.
+`@OnLowMemory` stays in the core. The built-in MXBean helpers (`Sys.Memory`, `Sys.VM`, ...) moved
+to extension services; see [`BTraceUtils`: Deprecated in 3.1](#btraceutils-deprecated-in-31).
 
 ## Aggregations API: Removed
 
@@ -140,7 +196,8 @@ The 2.x `Aggregations` API (`Aggregations.newAggregation(AggregationFunction.…
 fail to compile. For latency distributions and simple stats use the bundled `btrace-metrics`
 extension (HdrHistogram histograms and `StatsMetric`, see
 [Getting Started](GettingStarted.md#quick-start-histogram-metrics-extension)); for plain counts use
-`BTraceUtils` maps and counters.
+the maps and atomic counters of `CollectionsService` from `btrace-utils` (see
+[above](#btraceutils-deprecated-in-31)).
 
 ## License
 

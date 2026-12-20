@@ -17,43 +17,55 @@
 
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Self;
+import io.btrace.utils.ClassInfoService;
+import io.btrace.utils.CollectionsService;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static io.btrace.core.BTraceUtils.*;
 
 /**
  * This sample collects histogram of javax.swing.JComponets
  * created by traced app. The histogram is printed once
  * every 4 seconds.
+ *
+ * <p>The map, the counters and the class names come from the
+ * {@code btrace-utils} extension, which needs no permission.
  */
 @BTrace
 public class Histogram {
-    private static Map<String, AtomicInteger> histo = Collections.newHashMap();
+    // Filled in by BTrace. Maps, atomic counters and their printing.
+    @Injected
+    private static CollectionsService collections;
+
+    // Filled in by BTrace. Reads public metadata of Class objects.
+    @Injected
+    private static ClassInfoService classInfo;
+
+    private static Map<String, AtomicInteger> histo = collections.newHashMap();
 
     @OnMethod(
             clazz = "javax.swing.JComponent",
             method = "<init>"
     )
     public static void onnewObject(@Self Object obj) {
-        String cn = Reflective.name(classOf(obj));
-        AtomicInteger ai = Collections.get(histo, cn);
+        String cn = classInfo.name(classInfo.classOf(obj));
+        AtomicInteger ai = collections.get(histo, cn);
         if (ai == null) {
-            ai = Atomic.newAtomicInteger(1);
-            Collections.put(histo, cn, ai);
+            ai = collections.newAtomicInteger(1);
+            collections.put(histo, cn, ai);
         } else {
-            Atomic.incrementAndGet(ai);
+            collections.incrementAndGet(ai);
         }
     }
 
     @OnTimer(4000)
     public static void print() {
-        if (Collections.size(histo) != 0) {
-            printNumberMap("Component Histogram", histo);
+        if (collections.size(histo) != 0) {
+            collections.printNumberMap("Component Histogram", histo);
         }
     }
 }

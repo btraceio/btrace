@@ -126,17 +126,19 @@ public class BTraceOneliner_1752219841233 {
   @OnMethod(clazz="OrderService", method="processOrder",
       location=@Location(Kind.RETURN))
   public static void probe(@ProbeMethodName String method, @Duration long duration) {
-    BTraceUtils.println(method);
-    BTraceUtils.println("execution time: " + (duration / 1000000) + " ms");
+    println(method);
+    println("execution time: " + (duration / 1000000) + " ms");
   }
 }
 
 [main] INFO io.btrace.client.Client - Successfully started BTrace probe: BTraceOneliner_1752219841233.java
 ```
 
-Exit the session. Your own scripts need none of that boilerplate: the flat DSL drops the
-`BTraceUtils.` prefixes and the import block. Turning this probe into a script file and adding
-per-thread state with `@TLS` is [From Oneliner to Script](02-oneliner-to-script.md).
+Exit the session. The generated source calls `println` from the flat DSL, `io.btrace.BTrace`,
+which replaces the 2.x `BTraceUtils` class. Your own scripts need none of the import block: the
+compiler adds `import static io.btrace.BTrace.*;` and the annotations import for you. Turning
+this probe into a script file and adding per-thread state with `@TLS` is
+[From Oneliner to Script](02-oneliner-to-script.md).
 
 ## Step 4 - Your compiled 2.x probes just work
 
@@ -161,9 +163,12 @@ slow chargeCard: 313 ms
 ```
 
 > **What just happened?** The agent rewrote the `org/openjdk/btrace` references to `io/btrace`
-> in memory when it loaded the persisted probe class. The file on disk is unchanged and you did
-> not recompile anything. You may also see a JVM warning about
-> `AllowRedefinitionToAddDeleteMethods`; it comes from the JDK, not from BTrace.
+> in memory when it loaded the persisted probe class, and turned its `BTraceUtils.println` and <!-- btraceutils: describes the rewrite -->
+> `str` calls into calls to the flat DSL. The file on disk is unchanged and you did not recompile
+> anything. Old probes that call privileged helpers, such as reflection, also need the matching
+> extension allowed, or `compat=btrace2`; see
+> [BTrace 2 compatibility](../PermissionPolicy.md#btrace-2-compatibility). You may also see a
+> JVM warning about `AllowRedefinitionToAddDeleteMethods`; it comes from the JDK, not from BTrace.
 
 Exit the session.
 
@@ -180,6 +185,7 @@ mkdir -p /tmp/migrated && cp legacy/SlowChargeProbe.java /tmp/migrated/
 
 **You should see** the lines that would change, and nothing is modified yet:
 
+<!-- btraceutils: quoted output of the migration script -->
 ```
 would migrate: /tmp/migrated/SlowChargeProbe.java
     3: * org.openjdk.btrace package. demos/02-upgrade-from-2x uses it two ways: the SlowChargeProbe.class
@@ -208,8 +214,11 @@ Done: 1 file(s) migrated (of 1 examined).
 ```
 
 and then the same `slow chargeCard: ... ms` lines as in Step 4. The script leaves a `.bak` backup
-next to each file it changes. The longer version, including what else to check in a 2.x
-deployment, is [Upgrade from 2.x in 10 Minutes](03-upgrade-from-2x.md) and the
+next to each file it changes. The migrated file still imports `io.btrace.core.BTraceUtils`, which
+3.1 deprecates. It compiles, but new code should use the flat DSL: here that means deleting the
+`BTraceUtils` imports, because `println` and `str` are part of `io.btrace.BTrace`. The longer
+version, including what else to check in a 2.x deployment, is
+[Upgrade from 2.x in 10 Minutes](03-upgrade-from-2x.md) and the
 [Migration guide](../Migration-2.x-to-3.0.md).
 
 Exit the session.

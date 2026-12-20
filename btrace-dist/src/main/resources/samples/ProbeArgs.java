@@ -17,16 +17,17 @@
 
 import io.btrace.core.annotations.BTrace;
 
-import static io.btrace.core.BTraceUtils.Sys;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.BTrace.$;
+import static io.btrace.BTrace.$length;
+import static io.btrace.BTrace.println;
 
 @BTrace(trusted = true)
 public class ProbeArgs {
     static {
-        println("arg#=" + Sys.$length());
-        for (int i = 0; i < Sys.$length(); i++) {
-            println("#" + i + "=" + Sys.$(i));
+        println("arg#=" + $length());
+        for (int i = 0; i < $length(); i++) {
+            println("#" + i + "=" + $(i));
         }
-        println("switch=" + Sys.$("switch"));
+        println("switch=" + $("switch"));
     }
 }

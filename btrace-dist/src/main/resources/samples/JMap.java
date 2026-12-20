@@ -15,9 +15,13 @@
  * limitations under the License.
  */
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.$;
+import static io.btrace.BTrace.exit;
+import static io.btrace.BTrace.println;
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
+import io.btrace.dump.DumpService;
 
 /**
  * Dumps the heap of the traced JVM to a file, like the JDK's {@code jmap -dump}
@@ -41,21 +45,33 @@ import io.btrace.core.annotations.BTrace;
  *       puts it into a directory it creates under the traced JVM's working
  *       directory, so look for it there, not where you ran the client.</li>
  * </ul>
+ *
+ * <p>The dump is written by the {@code btrace-dump} extension. Writing files needs
+ * the privileged {@code FILE_WRITE} permission, so the permission policy of the
+ * traced JVM must allow the extension first:
+ *
+ * <pre>
+ * btracex policy set --allowExtensions btrace-dump
+ * </pre>
  */
 @BTrace
 public class JMap {
+    // Filled in by BTrace. Writes heap dumps.
+    @Injected
+    private static DumpService dump;
+
     static {
         // Take the file name from the "file=<name>" argument, if one was given.
-        String name = Sys.$("file");
+        String name = $("file");
         if (name == null) {
             name = "heap.hprof";
         }
 
         // Dump the heap of the traced JVM and report where it went.
-        Sys.Memory.dumpHeap(name);
+        dump.dumpHeap(name);
         println("Heap dumped to " + name);
 
         // Nothing else to do: end the script (the traced application keeps running).
-        Sys.exit(0);
+        exit(0);
     }
 }
