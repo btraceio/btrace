@@ -38,7 +38,7 @@ then from `-le`:
 
 ```
 Failed Extensions:
-  1. btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]
+  1. btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]; allow it with allowExtensions=btrace-metrics or grant=THREADS,REFLECTION,CLASSLOADER
 ```
 
 and finally, every 5 seconds:

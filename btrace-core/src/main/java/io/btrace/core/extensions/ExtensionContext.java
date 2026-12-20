@@ -55,17 +55,24 @@ public interface ExtensionContext {
   String getScriptClassName();
 
   /**
-   * Returns the permissions granted to the script.
+   * Returns the permissions declared by this extension. BTrace grants permissions per extension,
+   * not per script: an extension links only when the extension policy allows every permission it
+   * declares, so a linked extension always holds all of them.
    *
-   * @return permission set
+   * @return the extension's declared permissions
+   * @deprecated since 3.1.0, for removal; a linked extension already holds every permission it
+   *     declares, so there is nothing to check at run time.
    */
+  @Deprecated
   PermissionSet getPermissions();
 
   /**
-   * Checks if the script has the specified permission.
+   * Checks whether this extension declares the specified permission.
    *
    * @param permission the permission to check
-   * @return true if the permission is granted
+   * @return true if the extension declares the permission
+   * @deprecated since 3.1.0, for removal; see {@link #getPermissions()}.
    */
+  @Deprecated
   boolean hasPermission(Permission permission);
 }

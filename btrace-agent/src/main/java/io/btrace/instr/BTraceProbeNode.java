@@ -22,7 +22,6 @@ import io.btrace.core.DebugSupport;
 import io.btrace.core.Messages;
 import io.btrace.core.VerifierException;
 import io.btrace.core.comm.RetransformClassNotification;
-import io.btrace.core.extensions.Permission;
 import io.btrace.extension.ServiceDeclarationRegistry;
 import java.io.IOException;
 import java.io.InputStream;
@@ -360,15 +359,6 @@ public final class BTraceProbeNode extends ClassNode implements BTraceProbe {
 
   void addOnMethod(OnMethod om) {
     delegate.addOnMethod(om);
-  }
-
-  void addRequiredPermission(Permission permission) {
-    delegate.addRequiredPermission(permission);
-  }
-
-  @Override
-  public Set<Permission> getRequiredPermissions() {
-    return delegate.getRequiredPermissions();
   }
 
   void setTrusted() {

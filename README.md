@@ -168,17 +168,17 @@ See [Fat Agent Plugin Architecture](docs/architecture/fat-agent-plugin.md) and [
 ### Extensions and Permissions
 BTrace supports extensions (like the bundled StatsD extension) that provide additional functionality. Extensions require explicit permissions for security:
 
-* **Default permissions** (always granted): MESSAGING, AGGREGATION, JFR_EVENTS, PROFILING
-* **Standard permissions** (granted unless denied): FILE_READ, SYSTEM_PROPS, THREAD_INFO, MEMORY_INFO
-* **Privileged permissions** (require explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY
+* **Default permissions** (always granted): MESSAGING, JFR_EVENTS
+* **Standard permissions** (granted unless denied with `deny=`): FILE_READ, SYSTEM_PROPS, THREAD_INFO, MEMORY_INFO
+* **Privileged permissions** (require an explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY
 
-Permissions are declared in extension descriptors; whether an extension may link is decided by the target JVM's agent options and permission policy file.
+Permissions are declared by extensions and decided per extension by the target JVM's agent options and permission policy file; nothing is granted per probe.
 
-An extension that declares a privileged permission links only when the operator allows it via agent options (there is no client-side flag), e.g. when starting the target with the agent:
+An extension that declares a privileged permission links only when the operator allows it via agent options (there is no client-side flag): `grant=` lists every privileged permission it declares, `allowExtensions=` names it, or `allowPrivileged=true` (alias `grantAll=true`) allows them all. `deny=` and `denyExtensions=` block extensions and win over any allow. For example, when starting the target with the agent:
 ```sh
 java -javaagent:btrace.jar=allowExtensions=btrace-metrics ... MainClass
 ```
-or persistently via a policy file (see [PermissionPolicy](docs/PermissionPolicy.md)). The older `grant=`/`deny=`/`grantAll=` agent arguments are accepted but have no effect.
+or `grant=THREADS,REFLECTION,CLASSLOADER`, or persistently via a policy file (see [PermissionPolicy](docs/PermissionPolicy.md)).
 
 If extensions fail to load, use `-le` to troubleshoot:
 ```sh

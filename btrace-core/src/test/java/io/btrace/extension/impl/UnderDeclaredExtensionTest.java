@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.core.extensions.Permission;
+import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionRegistry;
 import io.btrace.extension.ImplementationPermissions;
@@ -73,10 +74,7 @@ class UnderDeclaredExtensionTest {
 
   @BeforeEach
   void resetPolicy() {
-    PermissionPolicy policy = PermissionPolicy.get();
-    policy.setAllowExtensionsCsv("");
-    policy.setDenyExtensionsCsv("");
-    policy.setAllowPrivileged(false);
+    PermissionPolicy.get().reset();
   }
 
   @AfterEach
@@ -155,6 +153,63 @@ class UnderDeclaredExtensionTest {
     String warning = ExtensionRegistry.getExtensionWarnings().get(id);
     assertNotNull(warning, "linking an under-declared extension must still warn the client");
     assertTrue(warning.contains("NETWORK") && warning.contains("THREADS"), warning);
+  }
+
+  @Test
+  void grantCoveringWhatTheCodeUsesLinksButTheMismatchIsReported() throws Exception {
+    String id = "underdeclared-granted";
+    PermissionPolicy.get()
+        .grantPermissions(PermissionSet.of(Permission.NETWORK, Permission.THREADS));
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", socketAndThreadImpl());
+
+    Class<?> linked = new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE);
+
+    assertNotNull(linked, "grant= lists every privileged permission the code uses");
+    String warning = ExtensionRegistry.getExtensionWarnings().get(id);
+    assertNotNull(warning);
+    assertTrue(warning.contains("NETWORK") && warning.contains("THREADS"), warning);
+  }
+
+  @Test
+  void grantMustCoverUndeclaredPermissionsToo() throws Exception {
+    String id = "underdeclared-partly-granted";
+    PermissionPolicy.get().grantPermissions(PermissionSet.of(Permission.NETWORK));
+    ExtensionLoaderImpl loader = filesystemLoader(id, "NETWORK", socketAndThreadImpl());
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.contains("grant=NETWORK,THREADS"), reason);
+    assertTrue(reason.contains("not declared"), reason);
+  }
+
+  @Test
+  void denyAppliesToUndeclaredPermissions() throws Exception {
+    String id = "underdeclared-denied";
+    PermissionPolicy policy = PermissionPolicy.get();
+    policy.setAllowExtensionsCsv(id);
+    policy.denyPermissions(PermissionSet.of(Permission.NETWORK));
+    ExtensionLoaderImpl loader = filesystemLoader(id, "", socketAndThreadImpl());
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.startsWith("Blocked by policy (deny=NETWORK)"), reason);
+  }
+
+  @Test
+  void grantCannotCoverAnUnreadableImplementation() throws Exception {
+    String id = "garbage-granted";
+    PermissionPolicy.get().grantPermissions(PermissionSet.all());
+    byte[] notAClass = "not a class file".getBytes(StandardCharsets.ISO_8859_1);
+    ExtensionLoaderImpl loader =
+        filesystemLoader(id, "", Collections.singletonMap(IMPL_INTERNAL, notAClass));
+
+    assertNull(new ExtensionBridgeImpl(loader).getExtensionClass(SERVICE));
+    String reason = ExtensionRegistry.getFailedExtensions().get(id);
+    assertNotNull(reason);
+    assertTrue(reason.contains("allowExtensions=" + id), reason);
+    assertTrue(reason.contains("could not be verified"), reason);
   }
 
   @Test

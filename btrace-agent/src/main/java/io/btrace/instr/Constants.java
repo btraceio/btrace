@@ -152,8 +152,6 @@ public abstract class Constants {
 
   public static final String INJECTED_DESC = Type.getDescriptor(Injected.class);
 
-  // RequestPermission annotations removed; permissions are managed via descriptors and manifest.
-
   public static final String RETURN_DESC = Type.getDescriptor(Return.class);
 
   public static final String SELF_DESC = Type.getDescriptor(Self.class);

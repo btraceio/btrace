@@ -16,6 +16,8 @@
  */
 package io.btrace.extension;
 
+import io.btrace.core.extensions.PermissionSet;
+
 /**
  * Bridge interface for accessing BTrace extensions from invokedynamic bootstrap methods.
  * Implemented by agent-side code to provide access to extension classes.
@@ -29,4 +31,15 @@ public interface ExtensionBridge {
    * @throws Exception if class loading fails
    */
   Class<?> getExtensionClass(String serviceClassName) throws Exception;
+
+  /**
+   * Returns the permissions declared by the extension that provides a service. Once the extension
+   * has linked, the policy has allowed all of them.
+   *
+   * @param serviceClassName fully qualified service class name
+   * @return the declared permissions, empty if the extension is unknown
+   */
+  default PermissionSet getExtensionPermissions(String serviceClassName) {
+    return PermissionSet.empty();
+  }
 }

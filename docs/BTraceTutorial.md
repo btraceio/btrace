@@ -139,7 +139,9 @@ The agent takes a list of comma separated arguments.
 * **allowExtensions** - comma-separated extension ids allowed to link their implementation (e.g. `allowExtensions=btrace-metrics`)
 * **denyExtensions** - comma-separated extension ids that must not link their implementation
 * **allowPrivileged** - allow every privileged extension to link (true/false) - use with caution
-* **grant** / **deny** / **grantAll** - accepted for compatibility; they have no effect in 3.0
+* **grant** - comma-separated permissions; a privileged extension links when all its privileged permissions are granted (e.g. `grant=NETWORK`)
+* **deny** - comma-separated permissions; an extension that declares one of them does not link (default permissions cannot be denied)
+* **grantAll** - alias of **allowPrivileged**
 * **script** - colon separated list of tracing scripts to be run at the agent startup
 
 The scripts to be run must have already been compiled to bytecode (a *.class* file) by __btracec__.
@@ -753,16 +755,17 @@ BTrace supports extensions that provide additional functionality beyond the core
 
 ##### Permission System
 
-BTrace uses a permission-based security model organized into three tiers:
+Extensions declare the permissions they need. The agent decides per extension whether it may link;
+nothing is granted per probe. Permissions are organized into three tiers:
 
 ###### Default Permissions (always granted)
-These permissions are safe and always available:
+These permissions are safe and always available; `deny=` cannot withdraw them:
 * **MESSAGING** - Send messages to BTrace client
-* **AGGREGATION** - Use aggregation functions
 * **JFR_EVENTS** - Create and use JFR events
-* **PROFILING** - Use profiling functions
 
-###### Standard Permissions (granted unless explicitly denied)
+(`AGGREGATION` and `PROFILING` still parse but are deprecated: nothing uses them.)
+
+###### Standard Permissions (granted unless denied with `deny=`)
 These permissions allow read-only access to system information:
 * **FILE_READ** - Read files from disk (limited paths)
 * **SYSTEM_PROPS** - Read system properties
@@ -770,7 +773,9 @@ These permissions allow read-only access to system information:
 * **MEMORY_INFO** - Read memory and GC information
 
 ###### Privileged Permissions (require explicit grant)
-These permissions have security implications and must be explicitly granted:
+These permissions have security implications. An extension that declares one links only when
+`grant=` lists all of its privileged permissions, `allowExtensions=` names it, or
+`allowPrivileged=true` (alias `grantAll=true`) is set:
 * **FILE_WRITE** - Write files to disk
 * **NETWORK** - Network I/O (sockets, HTTP)
 * **THREADS** - Create and manage threads
@@ -782,7 +787,7 @@ These permissions have security implications and must be explicitly granted:
 
 ##### Permission Model
 
-Permissions are defined by extension/service descriptors and enforced via agent grants. The Gradle plugin writes the effective permission set into the extension’s manifest.
+Permissions are defined by extension/service descriptors; the Gradle plugin writes the effective permission set into the extension’s manifest. The agent's extension policy decides, per extension, whether it may link: `denyExtensions=` and `deny=` block, `allowExtensions=`, `grant=` and `allowPrivileged=` allow privileged extensions, and a deny always wins over an allow.
 
 ##### Do Not Instantiate Types in Probes
 
@@ -831,8 +836,12 @@ java -javaagent:btrace.jar=script=MetricsProbe.class,allowExtensions=btrace-metr
 java -javaagent:btrace.jar=script=MetricsProbe.class,allowPrivileged=true ...
 ```
 
-The `grant=`, `deny=` and `grantAll=` agent arguments from earlier 3.0 builds are still accepted
-but have no effect; only the per-extension allow/deny lists and `allowPrivileged` decide linking.
+###### Grant permissions instead of naming extensions
+```bash
+java -javaagent:btrace.jar=script=MetricsProbe.class,grant=THREADS,REFLECTION,CLASSLOADER ...
+```
+Any privileged extension whose privileged permissions are all granted links. To keep every
+extension that declares a permission out, deny it: `deny=NETWORK`.
 
 ##### Per-Extension Allow/Deny (Simplified Policy)
 - Allow specific extensions to link implementations via agent args:
@@ -855,7 +864,7 @@ If a probe injects a service of an extension that has not been allowed, BTrace r
 
 ```
 Probe MetricsProbe was not deployed:
-  required @Injected service io.btrace.metrics.MetricsService (field 'metrics') is unavailable: btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]
+  required @Injected service io.btrace.metrics.MetricsService (field 'metrics') is unavailable: btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]; allow it with allowExtensions=btrace-metrics or grant=THREADS,REFLECTION,CLASSLOADER
 Allow the extension in the permission policy, or declare the field @Injected(optional = true) to run with a fallback.
 ```
 
@@ -2136,7 +2145,7 @@ The BTrace MCP server only attaches to JVMs on the local machine; it cannot conn
 
 Two packaging paths exist beyond a plain `$BTRACE_HOME` install, for when you need to ship BTrace as part of someone else's deployment rather than run it interactively yourself.
 
-**Fat agents** bundle BTrace plus one or more extensions into a single `-javaagent` JAR, with no separate extensions directory to copy alongside it. The supported 3.0 path is the `io.btrace.fat-agent` Gradle plugin, which embeds API classes as plain `.class` files and implementation classes as `.classdata` under `META-INF/btrace-extensions/<id>/`, matching the masked-classdata scheme used by the main distribution (see [Masked JAR Architecture](architecture/MaskedJarArchitecture.md)) and keeping each extension's implementation isolated from every other embedded extension's. The unpublished Maven `fat-agent` module was removed for 3.0.0 because it used an obsolete artifact layout. Embedding does **not** bypass the privileged-permission gate from Lesson 6: the plugin copies each extension's `BTrace-Extension-Permissions` manifest entry into the embedded descriptor, and a privileged extension is still refused at link time (`Blocked privileged extension. Required=[...]`) unless the agent runs with `allowExtensions=<id>` or `allowPrivileged=true`. [One JAR to Rule Them All](tutorials/08-fat-agent.md) shows the exact error and the argument that clears it.
+**Fat agents** bundle BTrace plus one or more extensions into a single `-javaagent` JAR, with no separate extensions directory to copy alongside it. The supported 3.0 path is the `io.btrace.fat-agent` Gradle plugin, which embeds API classes as plain `.class` files and implementation classes as `.classdata` under `META-INF/btrace-extensions/<id>/`, matching the masked-classdata scheme used by the main distribution (see [Masked JAR Architecture](architecture/MaskedJarArchitecture.md)) and keeping each extension's implementation isolated from every other embedded extension's. The unpublished Maven `fat-agent` module was removed for 3.0.0 because it used an obsolete artifact layout. Embedding does **not** bypass the privileged-permission gate from Lesson 6: the plugin copies each extension's `BTrace-Extension-Permissions` manifest entry into the embedded descriptor, and a privileged extension is still refused at link time (`Blocked privileged extension. Required=[...]`) unless the agent runs with `allowExtensions=<id>`, `grant=` covering its privileged permissions, or `allowPrivileged=true`. [One JAR to Rule Them All](tutorials/08-fat-agent.md) shows the exact error and the argument that clears it.
 
 **Containers** ship as three official image variants — a full toolchain image, a smaller Alpine-based image for sidecars, and a distroless image with just the runtime JARs (no shell, so no interactive attach — the probe has to be baked in via `-javaagent` at build time). The common patterns are copying the distribution out of the official image with a multi-stage `COPY --from` build, or running BTrace as a separate sidecar container sharing the target pod's process namespace (`shareProcessNamespace: true` plus the `SYS_PTRACE` capability). See [docker/README.md](../docker/README.md) for the full pattern catalog and [GettingStarted.md](GettingStarted.md#btrace-in-containers-and-kubernetes) for the conceptual overview.
 

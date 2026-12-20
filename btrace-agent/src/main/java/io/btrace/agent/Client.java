@@ -31,7 +31,6 @@ import io.btrace.core.comm.MessageCommand;
 import io.btrace.core.comm.RenameCommand;
 import io.btrace.core.comm.RetransformationStartNotification;
 import io.btrace.core.comm.StatusCommand;
-import io.btrace.core.extensions.Permission;
 import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
@@ -65,7 +64,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.UUID;
@@ -73,7 +71,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.slf4j.Logger;
@@ -444,17 +441,10 @@ abstract class Client implements CommandListener {
         probe.checkVerified();
       }
 
-      // Check probe's required permissions against effective permissions
-      Set<Permission> required = probe.getRequiredPermissions();
-      if (!required.isEmpty()) {
-        PermissionSet effective = settings.getEffectivePermissions();
-        Set<Permission> missing =
-            required.stream().filter(p -> !effective.has(p)).collect(Collectors.toSet());
-        if (!missing.isEmpty()) {
-          throw new SecurityException(formatPermissionError(missing));
-        }
-      }
-
+      // Extension policy (allowExtensions, denyExtensions, allowPrivileged, the policy file) is
+      // the only permission gate: validateRequiredServices applies it to every extension the
+      // probe links. A probe pack may still carry permission names recorded by earlier builds;
+      // they are not enforced.
       // Validate that all injected service types are declared by available extensions
       validateDeclaredServices(probe);
       // Refuse the probe when a required injected service cannot be linked
@@ -961,23 +951,5 @@ abstract class Client implements CommandListener {
   @Override
   public String toString() {
     return "BTrace Client: " + id + "[" + probe.getClassName() + "]";
-  }
-
-  private static String formatPermissionError(Set<Permission> missing) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("Probe requires permissions that are not granted:\n\n");
-    for (Permission p : missing) {
-      sb.append("  - ").append(p.name()).append("\n");
-      sb.append("    ").append(p.getRiskDescription()).append("\n");
-    }
-    String names = missing.stream().map(Permission::name).collect(Collectors.joining(","));
-    sb.append("\nTo allow the extension that declares these permissions (")
-        .append(names)
-        .append("), allow it on the agent side, e.g.\n");
-    sb.append("  -javaagent:btrace.jar=allowExtensions=<extension-id>\n");
-    sb.append("  or btracex policy set --allowExtensions <extension-id>\n");
-    sb.append(
-        "\nUse allowPrivileged=true to allow every privileged extension (not recommended).\n");
-    return sb.toString();
   }
 }

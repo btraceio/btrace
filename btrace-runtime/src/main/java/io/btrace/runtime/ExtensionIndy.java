@@ -22,6 +22,7 @@ import io.btrace.core.SharedSettings;
 import io.btrace.core.annotations.InjectionMode;
 import io.btrace.core.extensions.Extension;
 import io.btrace.core.extensions.ExtensionContext;
+import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionBridge;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
@@ -334,7 +335,12 @@ public final class ExtensionIndy {
     }
     if (instance instanceof Extension) {
       Extension ext = (Extension) instance;
-      ExtensionContext ctx = BTraceRuntimeAccess.currentContext();
+      // the extension sees its own declared permissions, which the policy allowed
+      ExtensionContext ctx =
+          BTraceRuntimeAccess.currentContext(
+              bridge != null
+                  ? bridge.getExtensionPermissions(serviceClassName)
+                  : PermissionSet.empty());
       if (ctx == null) {
         throw new IllegalStateException("Extension context not available for " + serviceClassName);
       }

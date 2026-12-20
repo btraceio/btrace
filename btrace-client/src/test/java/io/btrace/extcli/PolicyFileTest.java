@@ -136,4 +136,32 @@ class PolicyFileTest {
     Path expected = tempDir.resolve("META-INF/btrace/permissions.properties");
     assertEquals(expected, pf.getTarget());
   }
+
+  @Test
+  void grantAndDenyReplaceEachOtherAndAreNormalised() throws IOException {
+    Path policy = tempDir.resolve("permissions.properties");
+    PolicyFile pf = PolicyFile.fromArgs(new String[] {"--policy-file", policy.toString()});
+    pf.updateFromArgs(new String[] {"--grant", "network,threads"});
+    pf.updateFromArgs(new String[] {"--deny", "NETWORK,system_props"});
+    pf.save();
+
+    PolicyFile reloaded = PolicyFile.fromArgs(new String[] {"--policy-file", policy.toString()});
+    String json = reloaded.describe(true);
+    assertTrue(json.contains("\"grant\":\"THREADS\""), json);
+    assertTrue(json.contains("\"deny\":\"NETWORK,SYSTEM_PROPS\""), json);
+  }
+
+  @Test
+  void grantRejectsUnknownPermissionsAndConflicts() throws IOException {
+    Path policy = tempDir.resolve("permissions.properties");
+    PolicyFile pf = PolicyFile.fromArgs(new String[] {"--policy-file", policy.toString()});
+    IllegalArgumentException unknown =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> pf.updateFromArgs(new String[] {"--grant", "NETWROK"}));
+    assertEquals("Unknown permission 'NETWROK'", unknown.getMessage());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> pf.updateFromArgs(new String[] {"--grant", "NETWORK", "--deny", "network"}));
+  }
 }

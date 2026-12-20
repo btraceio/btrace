@@ -67,6 +67,14 @@ class ExtensionBridgeImplPolicyTest {
       loaded = true;
       return true;
     }
+
+    /** What the implementation was read to need; {@code null} for the unreadable default. */
+    ImplementationPermissions implementation;
+
+    @Override
+    public ImplementationPermissions implementationPermissions(ExtensionDescriptorDTO descriptor) {
+      return implementation != null ? implementation : super.implementationPermissions(descriptor);
+    }
   }
 
   private ExtensionDescriptorDTO.Builder baseBuilder(String serviceFqcn, String extId) {
@@ -85,9 +93,7 @@ class ExtensionBridgeImplPolicyTest {
   @BeforeEach
   void resetPolicy() {
     PermissionPolicy p = PermissionPolicy.get();
-    p.setAllowExtensionsCsv("");
-    p.setDenyExtensionsCsv("");
-    p.setAllowPrivileged(false);
+    p.reset();
   }
 
   @Test
@@ -182,5 +188,24 @@ class ExtensionBridgeImplPolicyTest {
         "test.ext.SpiImpl",
         impl.getName(),
         "SPI provider class name mismatch: " + (impl != null ? impl.getName() : "null"));
+  }
+
+  @Test
+  void grantedPermissionsLinkAPrivilegedExtension() throws Exception {
+    String extId = EXT_ID_BASE + "-granted";
+    PermissionSet perms = PermissionSet.of(Permission.THREADS);
+    ExtensionDescriptorDTO dto =
+        baseBuilder(SERVICE_IFACE2, extId).requiredPermissions(perms).build();
+    dto.setClassLoader(this.getClass().getClassLoader());
+    DummyLoader dl = new DummyLoader(dto);
+    // A grant covers only code that was read and found to need nothing more than the grant.
+    dl.implementation = ImplementationPermissions.verified(perms, perms);
+    ExtensionBridgeImpl bridge = new ExtensionBridgeImpl(dl);
+    PermissionPolicy.get().grantPermissions(perms);
+
+    Class<?> impl = bridge.getExtensionClass(SERVICE_IFACE2);
+    assertNotNull(impl, "grant=THREADS should let the THREADS extension link; extId=" + extId);
+    assertEquals("test.ext2.Service2Impl", impl.getName());
+    assertEquals(perms, bridge.getExtensionPermissions(SERVICE_IFACE2));
   }
 }

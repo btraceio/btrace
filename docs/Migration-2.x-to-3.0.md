@@ -89,10 +89,11 @@ cannot connect to it (see [Getting Started](GettingStarted.md#startup-modes-and-
 ## Permissions Live in Extensions, Not in Scripts
 
 2.x scripts carried no permission declarations and still need none. In 3.0 permissions are declared
-by extensions and granted on the agent side — the `allowExtensions=` and `allowPrivileged=` agent
-arguments or the [permission policy file](PermissionPolicy.md); the `btrace` client has no
-`--grant` flag, and the `grant=`, `deny=` and `grantAll=` agent arguments are accepted but have no
-effect on whether an extension links. (If you tried a 3.0 pre-release build: the probe-level `@RequestPermission(s)` /
+by extensions and granted on the agent side, per extension — the `allowExtensions=`,
+`allowPrivileged=`, `grant=` and `deny=` agent arguments or the
+[permission policy file](PermissionPolicy.md); the `btrace` client has no `--grant` flag. (In 3.0.x
+`grant=`, `deny=` and `grantAll=` were accepted but had no effect; since 3.1.0 they are rules of the
+extension policy.) (If you tried a 3.0 pre-release build: the probe-level `@RequestPermission(s)` /
 `@RequiresPermission(s)` annotations it had were removed before 3.0.0 and never existed in 2.x.)
 
 ## Perf Counters, @Property and DTrace

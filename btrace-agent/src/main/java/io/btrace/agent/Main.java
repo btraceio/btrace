@@ -61,6 +61,7 @@ import io.btrace.core.extensions.ExtensionConfigurator;
 import io.btrace.core.extensions.ProbeConfiguration;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.impl.ExtensionBridgeImpl;
 import io.btrace.instr.BTraceProbeFactory;
 import io.btrace.instr.BTraceTransformer;
@@ -328,7 +329,7 @@ public final class Main {
 
       // Load defaults from file-based permission policy first
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Loading permission policy");
-      io.btrace.extension.PermissionPolicy.get().loadFromDefaults();
+      PermissionPolicy.get().loadFromDefaults();
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Permission policy loaded");
       // Then parse and apply agent args (which override file policy)
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Parsing arguments");
@@ -1205,31 +1206,24 @@ public final class Main {
         case GRANT:
           {
             if (!p.isEmpty()) {
-              settings.setGrantedPermissions(SharedSettings.parsePermissions(p));
-              AgentOptionWarnings.ineffectivePermission(GRANT, log);
+              PermissionPolicy.get()
+                  .grantPermissions(PermissionPolicy.parsePermissionList(GRANT, p));
+              log.debug("grant: {}", p);
             }
             break;
           }
         case DENY:
           {
             if (!p.isEmpty()) {
-              settings.setDeniedPermissions(SharedSettings.parsePermissions(p));
-              AgentOptionWarnings.ineffectivePermission(DENY, log);
-            }
-            break;
-          }
-        case GRANT_ALL:
-          {
-            if (!p.isEmpty()) {
-              settings.setGrantAll(Boolean.parseBoolean(p));
-              AgentOptionWarnings.ineffectivePermission(GRANT_ALL, log);
+              PermissionPolicy.get().denyPermissions(PermissionPolicy.parsePermissionList(DENY, p));
+              log.debug("deny: {}", p);
             }
             break;
           }
         case ALLOW_EXTENSIONS:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get().setAllowExtensionsCsv(p);
+              PermissionPolicy.get().setAllowExtensionsCsv(p);
               log.debug("allowExtensions: {}", p);
             }
             break;
@@ -1237,17 +1231,17 @@ public final class Main {
         case DENY_EXTENSIONS:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get().setDenyExtensionsCsv(p);
+              PermissionPolicy.get().setDenyExtensionsCsv(p);
               log.debug("denyExtensions: {}", p);
             }
             break;
           }
+        case GRANT_ALL: // alias of allowPrivileged
         case ALLOW_PRIVILEGED:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get()
-                  .setAllowPrivileged(Boolean.parseBoolean(p));
-              log.debug("allowPrivileged: {}", p);
+              PermissionPolicy.get().setAllowPrivileged(Boolean.parseBoolean(p));
+              log.debug("{}: {}", key, p);
             }
             break;
           }
@@ -1727,9 +1721,9 @@ public final class Main {
    * <p>Every client - local and remote alike - must get its own copy. A client's {@code SET_PARAMS}
    * command is applied by mutating its {@link ClientContext}'s settings in place, so handing out
    * the shared {@link SharedSettings#GLOBAL} instance lets one client's {@code debug}, {@code
-   * dumpDir}, {@code outputFile}, granted permissions and - most importantly - {@code trusted} flag
-   * leak into every other client and into the global transformer. {@code trusted} is deliberately
-   * non-downgrading, so such a leak is permanent for the lifetime of the agent.
+   * dumpDir}, {@code outputFile} and - most importantly - {@code trusted} flag leak into every
+   * other client and into the global transformer. {@code trusted} is deliberately non-downgrading,
+   * so such a leak is permanent for the lifetime of the agent.
    *
    * @param baseline the agent-wide settings to seed from
    * @return a new settings instance, independent of {@code baseline}

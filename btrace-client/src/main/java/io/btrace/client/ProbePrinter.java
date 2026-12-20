@@ -17,7 +17,6 @@
 package io.btrace.client;
 
 import io.btrace.core.SharedSettings;
-import io.btrace.core.extensions.Permission;
 import io.btrace.instr.BTraceProbe;
 import io.btrace.instr.BTraceProbeFactory;
 import io.btrace.instr.OnMethod;
@@ -27,7 +26,6 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Set;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.util.TraceClassVisitor;
 
@@ -48,11 +46,6 @@ public final class ProbePrinter {
       System.out.println("Name: " + probe.getClassName(false));
       System.out.println("Verified: " + probe.isVerified());
       System.out.println("Transforming: " + probe.isTransforming());
-
-      Set<Permission> requiredPermissions = probe.getRequiredPermissions();
-      if (!requiredPermissions.isEmpty()) {
-        System.out.println("Required permissions: " + requiredPermissions);
-      }
 
       System.out.println("=== Probe handlers");
       for (OnMethod om : probe.onmethods()) {

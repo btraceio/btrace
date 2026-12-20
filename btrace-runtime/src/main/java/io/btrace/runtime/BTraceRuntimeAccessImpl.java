@@ -19,9 +19,9 @@ package io.btrace.runtime;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeAccess;
 import io.btrace.core.BTraceRuntimeBridge;
-import io.btrace.core.SharedSettings;
 import io.btrace.core.comm.Command;
 import io.btrace.core.extensions.ExtensionContext;
+import io.btrace.core.extensions.PermissionSet;
 import io.btrace.core.handlers.ErrorHandler;
 import io.btrace.core.handlers.EventHandler;
 import io.btrace.core.handlers.ExitHandler;
@@ -340,11 +340,10 @@ public final class BTraceRuntimeAccessImpl implements BTraceRuntimeAccess.Delega
   }
 
   @Override
-  public ExtensionContext currentContext() {
+  public ExtensionContext currentContext(PermissionSet extensionPermissions) {
     RTWrapper wrapper = rt.get();
     BTraceRuntimeImplBase current = wrapper != null ? (BTraceRuntimeImplBase) wrapper.rt : null;
     if (current == null) return null;
-    return new ExtensionContextImpl(
-        current, current.getClassName(), SharedSettings.GLOBAL.getEffectivePermissions());
+    return new ExtensionContextImpl(current, current.getClassName(), extensionPermissions);
   }
 }

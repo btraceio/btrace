@@ -40,7 +40,7 @@ public final class ExtensionContextImpl implements ExtensionContext {
    *
    * @param runtime the BTrace runtime instance
    * @param scriptClassName the script class name
-   * @param permissions the granted permissions
+   * @param permissions the permissions declared by the extension this context is for
    */
   public ExtensionContextImpl(
       BTraceRuntimeImplBase runtime, String scriptClassName, PermissionSet permissions) {
@@ -75,11 +75,13 @@ public final class ExtensionContextImpl implements ExtensionContext {
   }
 
   @Override
+  @Deprecated
   public PermissionSet getPermissions() {
     return permissions;
   }
 
   @Override
+  @Deprecated
   public boolean hasPermission(Permission permission) {
     return permissions.has(permission);
   }

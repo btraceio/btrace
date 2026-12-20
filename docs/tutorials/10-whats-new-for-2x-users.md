@@ -243,7 +243,7 @@ btrace -le <PID>
 
 ```
 Failed Extensions:
-  1. btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]
+  1. btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]; allow it with allowExtensions=btrace-metrics or grant=THREADS,REFLECTION,CLASSLOADER
 ```
 
 The block is explained, not silent. Allow the extension with a policy file whose only content is

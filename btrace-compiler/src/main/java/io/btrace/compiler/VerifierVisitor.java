@@ -55,13 +55,11 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.PeriodicEvent;
 import io.btrace.core.annotations.Sampled;
-import io.btrace.core.extensions.Permission;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -113,11 +111,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   private final Set<String> eventFieldNames = new HashSet<>();
   private final Set<String> servicePackages = new HashSet<>();
   private final Set<String> injectedServiceTypes = new HashSet<>();
-
-  /** Permissions required by extensions used in this probe */
-  private final EnumSet<Permission> requiredPermissions = EnumSet.noneOf(Permission.class);
-
-  // Probe-declared permissions removed; permissions enforced via manifest/runtime grants.
 
   private final TreeScanner<Void, Void> jfrFieldNameCollector =
       new TreeScanner<Void, Void>() {
@@ -347,7 +340,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         if (name.equals(btrace) || name.equals("BTrace")) {
           isBTrace = true;
         }
-        // RequestPermission annotations removed; nothing to collect here.
       }
       if (isBTrace) {
         String oldClassName = className;
@@ -361,7 +353,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
           if (hasHandlerReachableCycle()) {
             reportError("execution.loop.danger", node);
           }
-          // Permissions are enforced against agent grants at runtime.
           return result;
         } finally {
           className = oldClassName;
@@ -621,10 +612,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         }
         if (vt.getInitializer() != null) {
           reportError("injected.no.initializer", vt.getInitializer());
-        }
-        // Best effort: if the field type is itself an Extension subtype, collect permissions
-        if (extensionTm != null && verifier.getTypeUtils().isSubtype(ve.asType(), extensionTm)) {
-          collectExtensionPermissions(ve.asType());
         }
       } else {
         // JFR field name collection still applies for non-injected fields
@@ -910,55 +897,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
     return verifier.getTreeUtils().getTypeMirror(tp);
   }
 
-  // Collect extension permissions from manifest (canonical). Legacy annotations removed.
-  private void collectExtensionPermissions(TypeMirror extensionType) {
-    Element extensionElement = verifier.getTypeUtils().asElement(extensionType);
-    if (extensionElement == null) {
-      return;
-    }
-
-    // Also try to read permissions from the extension API JAR manifest
-    // Attribute: BTrace-Extension-Permissions: CSV of Permission names
-    try {
-      String className = extensionType.toString();
-      String resourceName = className.replace('.', '/') + ".class";
-      ClassLoader cl = Thread.currentThread().getContextClassLoader();
-      if (cl == null) {
-        cl = getClass().getClassLoader();
-      }
-      URL res = cl != null ? cl.getResource(resourceName) : null;
-      if (res != null && "jar".equals(res.getProtocol())) {
-        String spec = res.getFile();
-        int idx = spec.indexOf('!');
-        if (idx > 0) {
-          String jarUrl = spec.substring(0, idx);
-          if (jarUrl.startsWith("file:")) {
-            jarUrl = jarUrl.substring(5);
-          }
-          String jarPath = URLDecoder.decode(jarUrl, StandardCharsets.UTF_8.name());
-          try (JarFile jf = new JarFile(jarPath)) {
-            Manifest mf = jf.getManifest();
-            if (mf != null) {
-              Attributes attrs = mf.getMainAttributes();
-              String perms = attrs.getValue("BTrace-Extension-Permissions");
-              if (perms != null && !perms.trim().isEmpty()) {
-                String[] parts = perms.split("[,\\s]+");
-                for (String p : parts) {
-                  try {
-                    requiredPermissions.add(Permission.valueOf(p.trim()));
-                  } catch (IllegalArgumentException ignored) {
-                    // ignore unknown entries
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch (Exception ignored) {
-      // Best-effort only; ignore any IO errors
-    }
-  }
-
-  // No compile-time check for probe-declared permissions; runtime grants enforce permissions.
+  // Permissions are not checked at compile time: the agent links an extension only when its
+  // permission policy allows the extension.
 }

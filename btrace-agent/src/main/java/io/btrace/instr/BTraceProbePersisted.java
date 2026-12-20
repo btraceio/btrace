@@ -28,7 +28,6 @@ import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
 import io.btrace.core.annotations.Where;
 import io.btrace.core.comm.RetransformClassNotification;
-import io.btrace.core.extensions.Permission;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -204,7 +203,7 @@ public class BTraceProbePersisted implements BTraceProbe {
     readOnMethods(dis);
     readOnProbes(dis);
     readCallees(dis);
-    readPermissions(dis);
+    skipPermissions(dis);
     readDataHolderClass(dis);
     readFullData(dis);
   }
@@ -320,15 +319,14 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
-  private void readPermissions(DataInputStream dis) throws IOException {
+  /**
+   * Skips the permission block. Packs from 3.0 builds may list permission names; nothing enforces
+   * them, because only the extension policy decides what a probe can link.
+   */
+  private static void skipPermissions(DataInputStream dis) throws IOException {
     int cnt = dis.readInt();
     for (int i = 0; i < cnt; i++) {
-      String permName = dis.readUTF();
-      try {
-        delegate.addRequiredPermission(Permission.valueOf(permName));
-      } catch (IllegalArgumentException e) {
-        log.warn("Unknown permission in probe: {}", permName);
-      }
+      dis.readUTF();
     }
   }
 
@@ -424,12 +422,9 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
-  private void writePermissions(DataOutputStream dos) throws IOException {
-    Set<Permission> perms = delegate.getRequiredPermissions();
-    dos.writeInt(perms.size());
-    for (Permission perm : perms) {
-      dos.writeUTF(perm.name());
-    }
+  /** Writes an empty permission block, kept so the pack format stays the same. */
+  private static void writePermissions(DataOutputStream dos) throws IOException {
+    dos.writeInt(0);
   }
 
   @Override
@@ -640,11 +635,6 @@ public class BTraceProbePersisted implements BTraceProbe {
   @Override
   public String getActionPrefix() {
     return delegate.getActionPrefix();
-  }
-
-  @Override
-  public Set<Permission> getRequiredPermissions() {
-    return delegate.getRequiredPermissions();
   }
 
   /**

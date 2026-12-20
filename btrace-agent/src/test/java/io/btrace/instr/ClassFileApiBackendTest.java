@@ -23,7 +23,6 @@ import io.btrace.core.BTraceRuntime;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
 import io.btrace.core.annotations.Where;
-import io.btrace.core.extensions.Permission;
 import java.lang.reflect.Method;
 import java.util.AbstractList;
 import java.util.ArrayList;
@@ -31,7 +30,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -3114,11 +3112,6 @@ class ClassFileApiBackendTest {
       @Override
       public BTraceRuntime.Impl getRuntime() {
         return null;
-      }
-
-      @Override
-      public Set<Permission> getRequiredPermissions() {
-        return Collections.emptySet();
       }
     };
   }

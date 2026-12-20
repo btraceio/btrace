@@ -19,23 +19,42 @@ package io.btrace.core.extensions;
 /**
  * Permissions that can be requested by BTrace extensions.
  *
- * <p>Permissions are organized into three tiers:
+ * <p>An extension declares the permissions it needs; the agent's extension policy ({@code
+ * io.btrace.extension.PermissionPolicy}) decides per extension whether it may link. Permissions are
+ * organized into three tiers:
  *
  * <ul>
- *   <li><b>Default</b> - Always granted, core BTrace functionality
- *   <li><b>Standard</b> - Granted unless explicitly restricted
- *   <li><b>Privileged</b> - Require explicit user consent
+ *   <li><b>Default</b> - always granted; {@code deny=} cannot withdraw them
+ *   <li><b>Standard</b> - granted unless {@code deny=} lists them
+ *   <li><b>Privileged</b> - an extension declaring one links only when {@code grant=} lists all its
+ *       privileged permissions, {@code allowExtensions=} names it, or {@code allowPrivileged=true}
+ *       (alias {@code grantAll=true}) is set
  * </ul>
+ *
+ * <p>{@code denyExtensions=} blocks an extension by ID whatever it declares, and any deny wins over
+ * any allow.
  */
 public enum Permission {
   // Default permissions - always granted
   /** Permission to send messages to the BTrace client */
   MESSAGING,
-  /** Permission to use aggregation functions */
+  /**
+   * Permission to use aggregation functions.
+   *
+   * @deprecated since 3.1.0; the Aggregations API it covered was removed in 3.0.0 and nothing
+   *     checks this permission. Kept so manifests that list it still parse.
+   */
+  @Deprecated
   AGGREGATION,
   /** Permission to create and use JFR events */
   JFR_EVENTS,
-  /** Permission to use profiling functions */
+  /**
+   * Permission to use profiling functions.
+   *
+   * @deprecated since 3.1.0; the method profiler is removed and nothing checks this permission.
+   *     Kept so manifests that list it still parse.
+   */
+  @Deprecated
   PROFILING,
 
   // Standard permissions - granted unless restricted

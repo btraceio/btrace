@@ -18,12 +18,10 @@ package io.btrace.instr;
 
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
-import io.btrace.core.extensions.Permission;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Set;
 import org.objectweb.asm.ClassVisitor;
 
 public interface BTraceProbe {
@@ -98,13 +96,6 @@ public interface BTraceProbe {
   void applyArgs(ArgsMap argsMap);
 
   BTraceRuntime.Impl getRuntime();
-
-  /**
-   * Returns the set of permissions required by this probe.
-   *
-   * @return unmodifiable set of required permissions
-   */
-  Set<Permission> getRequiredPermissions();
 
   /**
    * Look up a previously cached {@link MethodHandle} for a handler on this probe.

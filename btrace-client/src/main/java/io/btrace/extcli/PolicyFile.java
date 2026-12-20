@@ -16,6 +16,7 @@
  */
 package io.btrace.extcli;
 
+import io.btrace.core.extensions.Permission;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.util.Locale;
 
 final class PolicyFile {
   private Path target;
@@ -70,12 +72,14 @@ final class PolicyFile {
   /**
    * Applies {@code policy set} options. {@code --allowExtensions}/{@code --denyExtensions} replace
    * that list, and every id they name is also removed from the opposite list, so the newest
-   * decision for an id wins instead of being shadowed by an older entry. Options not given keep
-   * their current values.
+   * decision for an id wins instead of being shadowed by an older entry. {@code --grant}/{@code
+   * --deny} replace the permission lists the same way. Options not given keep their current values.
    */
   void updateFromArgs(String[] args) {
     List<String> allow = null;
     List<String> deny = null;
+    List<String> grant = null;
+    List<String> denyPerms = null;
     for (int i = 0; i < args.length; i++) {
       switch (args[i]) {
         case "--allowExtensions":
@@ -87,7 +91,34 @@ final class PolicyFile {
         case "--allowPrivileged":
           props.setProperty("allowPrivileged", optionValue(args, ++i));
           break;
+        case "--grant":
+          grant = permissionList(optionValue(args, ++i));
+          break;
+        case "--deny":
+          denyPerms = permissionList(optionValue(args, ++i));
+          break;
       }
+    }
+    if (grant != null && denyPerms != null) {
+      for (String p : grant) {
+        if (denyPerms.contains(p)) {
+          throw new IllegalArgumentException(
+              "Permission '" + p + "' cannot be both granted and denied");
+        }
+      }
+    }
+    if (grant != null) {
+      List<String> remainingDeny =
+          denyPerms != null ? denyPerms : new ArrayList<>(splitCsv(props.getProperty("deny", "")));
+      remainingDeny.removeAll(grant);
+      props.setProperty("grant", String.join(",", grant));
+      props.setProperty("deny", String.join(",", remainingDeny));
+    }
+    if (denyPerms != null) {
+      List<String> remainingGrant = new ArrayList<>(splitCsv(props.getProperty("grant", "")));
+      remainingGrant.removeAll(denyPerms);
+      props.setProperty("deny", String.join(",", denyPerms));
+      props.setProperty("grant", String.join(",", remainingGrant));
     }
     if (allow != null && deny != null) {
       for (String id : allow) {
@@ -117,11 +148,19 @@ final class PolicyFile {
     fields.put("allowExtensions", props.getProperty("allowExtensions", ""));
     fields.put("denyExtensions", props.getProperty("denyExtensions", ""));
     fields.put("allowPrivileged", props.getProperty("allowPrivileged", "false"));
+    fields.put("grant", props.getProperty("grant", ""));
+    fields.put("deny", props.getProperty("deny", ""));
     Map<String, Object> m = Collections.unmodifiableMap(fields);
     if (json) return toJson(m);
     return String.format(
-        "Policy: %s\n  allowExtensions=%s\n  denyExtensions=%s\n  allowPrivileged=%s",
-        target, m.get("allowExtensions"), m.get("denyExtensions"), m.get("allowPrivileged"));
+        "Policy: %s\n  allowExtensions=%s\n  denyExtensions=%s\n  allowPrivileged=%s\n  grant=%s\n"
+            + "  deny=%s",
+        target,
+        m.get("allowExtensions"),
+        m.get("denyExtensions"),
+        m.get("allowPrivileged"),
+        m.get("grant"),
+        m.get("deny"));
   }
 
   void save() throws IOException {
@@ -194,11 +233,31 @@ final class PolicyFile {
   String headerSummary() {
     String allowPriv = props.getProperty("allowPrivileged", "false");
     return String.format(
-        "Policy: %s | allowExtensions=%s | denyExtensions=%s | allowPrivileged=%s",
+        "Policy: %s | allowExtensions=%s | denyExtensions=%s | allowPrivileged=%s | grant=%s"
+            + " | deny=%s",
         String.valueOf(target),
         props.getProperty("allowExtensions", ""),
         props.getProperty("denyExtensions", ""),
-        allowPriv);
+        allowPriv,
+        props.getProperty("grant", ""),
+        props.getProperty("deny", ""));
+  }
+
+  /** Parses a {@code --grant}/{@code --deny} value; unknown permission names are rejected. */
+  private static List<String> permissionList(String csv) {
+    List<String> out = new ArrayList<>();
+    for (String name : splitCsv(csv)) {
+      String up = name.toUpperCase(Locale.ROOT);
+      try {
+        Permission.valueOf(up);
+      } catch (IllegalArgumentException e) {
+        throw new IllegalArgumentException("Unknown permission '" + name + "'");
+      }
+      if (!out.contains(up)) {
+        out.add(up);
+      }
+    }
+    return out;
   }
 
   private static String optionValue(String[] args, int i) {

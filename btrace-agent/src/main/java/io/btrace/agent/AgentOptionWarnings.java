@@ -37,19 +37,6 @@ final class AgentOptionWarnings {
   private AgentOptionWarnings() {}
 
   /**
-   * {@code grant=}, {@code deny=} and {@code grantAll=} are parsed for compatibility with earlier
-   * 3.0 builds, but nothing consults them: extension linking is decided by {@code
-   * allowExtensions=}, {@code denyExtensions=}, {@code allowPrivileged=} and the permission policy
-   * file. Say so instead of letting the option silently do nothing.
-   */
-  static void ineffectivePermission(String option, Logger log) {
-    log.warn(
-        "{}= has no effect in BTrace 3.0; use allowExtensions=, denyExtensions= or"
-            + " allowPrivileged= (or the permission policy file) to control extension linking",
-        option);
-  }
-
-  /**
    * Logs one warning for each argument that looks like a misspelled agent option. Agent arguments
    * the agent does not know are legal: every script receives them as script arguments and every
    * extension configurator receives them too, so a name is reported only when it is almost

@@ -165,7 +165,7 @@ public final class Main {
             + "  btracex inspect [<path|dir|zip|id>] [--json]  # no args opens repo browser\n"
             + "  btracex list [--json]\n"
             + "  btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]\n"
-            + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--policy-file <path>|--home|--classpath <outDir>]\n"
+            + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--policy-file <path>|--home|--classpath <outDir>]\n"
             + "  btracex install <groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>]"
             + " [--dry-run]\n");
   }

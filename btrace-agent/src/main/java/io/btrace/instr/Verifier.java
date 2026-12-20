@@ -126,7 +126,6 @@ public class Verifier extends ClassVisitor {
         }
       };
     }
-    // RequestPermission annotations removed; ignore.
     return delegate;
   }
 

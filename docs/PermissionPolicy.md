@@ -1,6 +1,7 @@
-# BTrace Permission Policy (Simplified)
+# BTrace Permission Policy
 
-Minimal, per-extension policy that decides whether an extension may link its implementation. API
+The per-extension policy that decides whether an extension may link its implementation. It is the
+only permission gate: permissions are declared by extensions, and nothing is granted per probe. API
 types remain available on the bootstrap classpath, so a probe that declares the service as
 `@Injected(optional = true)` still deploys when the implementation is blocked: it gets a throwing
 stub by default, or a no-op SHIM with `mode = SHIM` / `-Dbtrace.extension.shimMode=shim`. A plain
@@ -15,29 +16,45 @@ stub by default, or a no-op SHIM with `mode = SHIM` / `-Dbtrace.extension.shimMo
 - `allowExtensions=<id1,id2>`: allow specific extension IDs to link implementations.
 - `denyExtensions=<id1,id2>`: block specific extension IDs (optional injections fall back, non-optional ones fail).
 - `allowPrivileged=true|false`: allow all privileged extensions to link implementations.
-- The `grant=`, `deny=` and `grantAll=` agent arguments are accepted for compatibility but have no
-  effect: only the three options above and the policy file decide whether an extension links.
+- `grant=<perm1,perm2>`: a privileged extension links when every privileged permission it declares
+  is granted. Names are case-insensitive; unknown names are logged and skipped.
+- `deny=<perm1,perm2>`: an extension that declares any of these permissions does not link. Default
+  permissions (`MESSAGING`, `JFR_EVENTS`) are always granted and cannot be denied.
+- `grantAll=true|false`: alias of `allowPrivileged`.
 
 ## File Format (properties)
 - `allowExtensions=id1,id2`
 - `denyExtensions=id3,id4`
 - `allowPrivileged=false`
+- `grant=perm1,perm2`
+- `deny=perm3`
 
 Example:
 ```
 allowExtensions=btrace-statsd,my-metrics
 denyExtensions=legacy-foo
 allowPrivileged=false
+grant=NETWORK
+deny=EXEC
 ```
 
+`btracex policy set --grant <perms> --deny <perms>` edits the two permission lists.
+
 ## Behavior
-- If an extension ID is denied, the implementation is not linked; APIs remain available so optional
-  injections can fall back to a throwing stub or SHIM.
-- If an extension is privileged (declares any privileged required permissions) and is neither
-  explicitly allowed nor covered by `allowPrivileged=true`, its implementation is blocked (optional
-  injections fall back to a throwing stub or SHIM; non-optional ones fail the deployment).
-- “Required permissions” remain visible in logs and listings to inform the operator’s decision; no
-  fine-grained per-permission policy evaluation is performed.
+Rules are checked in this order; the first that applies decides:
+
+1. `denyExtensions` names the extension: blocked.
+2. The extension declares a permission listed in `deny`: blocked.
+3. The extension declares no privileged permission: links.
+4. `allowPrivileged`/`grantAll` is true, `allowExtensions` names the extension, or `grant` lists
+   every privileged permission it declares: links.
+5. Otherwise: blocked, with a message naming the `allowExtensions=` and `grant=` values that would
+   allow it.
+
+A blocked implementation is not linked; APIs remain available, so optional injections fall back to
+a throwing stub or SHIM and non-optional ones fail the deployment. Agent arguments add to the lists
+read from the policy file. Extensions can still read their own declared permissions through the
+deprecated `ExtensionContext.getPermissions()` and `hasPermission()`.
 
 ## The declaration is checked against the code
 
@@ -48,23 +65,26 @@ implementation it reads the implementation's bytecode and works out which permis
 needs, with the same rules the Gradle plugin uses to write the declaration at build time (see
 [what the rules cover](#what-the-check-reads-and-what-it-cannot-see)).
 
-- **Code uses a privileged permission the extension does not declare.** The extension is treated as
-  privileged whatever its manifest says: it is blocked unless `allowExtensions` names it or
-  `allowPrivileged=true`. The refusal names the permissions:
+- **Code uses a privileged permission the extension does not declare.** The rules above are applied
+  again to the declared permissions together with the ones the code uses: the extension is blocked
+  if `deny` lists one of them, and otherwise unless `allowPrivileged=true`, `allowExtensions` names
+  it, or `grant` lists every privileged permission among them. The refusal names the permissions:
 
   ```
   [BTRACE WARN] 1 extension(s) failed to load:
-    - my-ext: Blocked privileged extension. Required=[]. Implementation code uses privileged permissions not declared by the extension: [NETWORK, THREADS]
+    - my-ext: Blocked privileged extension. Required=[NETWORK, THREADS]; allow it with allowExtensions=my-ext or grant=NETWORK,THREADS. Implementation code uses privileged permissions not declared by the extension: [NETWORK, THREADS]
   ```
 
 - **The implementation cannot be read in full** (an entry that is not a readable class file, a
   class file version newer than the agent understands, an implementation JAR with a `Class-Path`
   manifest attribute that points at further JARs). The agent cannot tell what the code needs, so
-  the extension is blocked in the same way, with
+  no `grant` can be known to cover it: the extension is blocked unless `allowExtensions` names it
+  or `allowPrivileged=true`, with
   `Implementation code could not be verified against the declared permissions (...)`.
 
 - **The policy allows the extension anyway.** `allowExtensions=<id>` and `allowPrivileged=true` are
-  decisions about the extension as a whole, so it links. The mismatch is still reported, in the
+  decisions about the extension as a whole, and a `grant` that covers what the code uses allows it
+  too, so it links. The mismatch is still reported, in the
   agent log at warn and to every client that deploys a probe:
 
   ```

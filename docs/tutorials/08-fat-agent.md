@@ -246,7 +246,7 @@ processOrder  p50=58ms  p95=346ms  p99=402ms  (n=41)
 > argument off and you get Tutorial 4's `! ERROR` block
 > (`BTrace optional service unavailable: io.btrace.metrics.MetricsService`) on every probed call,
 > and `btrace -le <PID>` reports
-> `btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]`. The
+> `btrace-metrics: Blocked privileged extension. Required=[THREADS, REFLECTION, CLASSLOADER]; allow it with allowExtensions=btrace-metrics or grant=THREADS,REFLECTION,CLASSLOADER`. The
 > fix is the argument above — or `allowPrivileged=true`, which allows *every* privileged extension
 > in the jar and is broader than you usually want.
 

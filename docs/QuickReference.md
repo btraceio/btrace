@@ -595,8 +595,10 @@ endpoint on port 2020. The command server starts unless `noServer=true` is given
 - `telemetry=true|false` - Explicitly enable or disable the default-off `agent_start` telemetry
   event
 - `allowExtensions=<id,...>` / `denyExtensions=<id,...>` / `allowPrivileged=true|false` - Which
-  extensions may link their implementation (see [Permission Policy](PermissionPolicy.md)).
-  `grant=`, `deny=` and `grantAll=` are accepted but have no effect
+  extensions may link their implementation (see [Permission Policy](PermissionPolicy.md))
+- `grant=<perm,...>` / `deny=<perm,...>` / `grantAll=true|false` - The same decision by permission:
+  a privileged extension links when all its privileged permissions are granted; an extension
+  declaring a denied permission does not link; `grantAll` is an alias of `allowPrivileged`
 - `trusted=true` - Trusted mode (no script verification); also required by the
   `-Dbtrace.system.appendJar` escape hatch. The `-Dbtrace.trusted` system property does not enable
   it: the agent logs a warning that names this argument
