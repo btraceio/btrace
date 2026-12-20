@@ -51,8 +51,8 @@ final class ProbeAnchor {
    * subsequent {@code privateLookupIn(anchor, ...).defineClass(probeBytes)} places the probe into
    * that isolated loader.
    *
-   * @param parent the parent ClassLoader. Allows probe to resolve classes (e.g., BTraceUtils) from
-   *     the agent's ClassLoader.
+   * @param parent the parent ClassLoader. Allows probe to resolve classes (e.g., io.btrace.BTrace)
+   *     from the agent's ClassLoader.
    */
   static Class<?> defineAnchor(ClassLoader parent) {
     long seq = ANCHOR_SEQ.incrementAndGet();

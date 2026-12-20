@@ -17,7 +17,7 @@ each ships its LICENSE and NOTICE.
 
 Files containing original Sun Microsystems code:
 
-  btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
+  btrace-legacy-api/src/main/java/io/btrace/core/BTraceUtils.java
   integration-tests/src/test/btrace/ThreadStart.java
 
 Test scripts that keep their original header (not part of any release artifact):

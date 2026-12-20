@@ -309,12 +309,31 @@ task prepareSharedClassdata(type: Copy) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// Task to prepare the compile section: the BTraceUtils stub (btrace-legacy-api), read only by the
+// script compiler. No class loader loads this section.
+task prepareCompileClassdata(type: Copy) {
+    group 'Build'
+    description 'Prepare the compile-only BTraceUtils stub with .classdata extension'
+    dependsOn project(':btrace-legacy-api').tasks.jar
+
+    into "${maskedJarTmpDir}/compile"
+
+    from(provider { zipTree(project(':btrace-legacy-api').tasks.jar.archiveFile) }) {
+        include 'io/btrace/core/BTraceUtils*.class'
+        rename { name -> name.replace('.class', '.classdata') }
+    }
+}
+
 def bootIncludes = {
     if (it.directory) {
         return true
     }
     if (it.path.endsWith('.jar')) {
         return true
+    }
+    // the BTraceUtils stub is compile-only (prepareCompileClassdata), never a root class
+    if (it.path.startsWith('io/btrace/core/BTraceUtils')) {
+        return false
     }
     if (it.path.startsWith('io/btrace/core/')) {
         if (it.path == 'io/btrace/core/Messages.class'
@@ -408,7 +427,7 @@ task btraceJar(type: Jar) {
     archiveClassifier.set('')
     destinationDirectory = libsDir
 
-    dependsOn prepareAgentClassdata, prepareClientClassdata, prepareSharedClassdata
+    dependsOn prepareAgentClassdata, prepareClientClassdata, prepareSharedClassdata, prepareCompileClassdata
     dependsOn project(':btrace-boot').tasks.jar
     dependsOn bootstrapJar
 
@@ -460,7 +479,14 @@ task btraceJar(type: Jar) {
         }
     }
 
-    // 6. Include extensions in root (needed by bootstrap)
+    // 6. The compile section: the BTraceUtils stub, read only by the script compiler
+    into('META-INF/btrace/compile') {
+        from("${maskedJarTmpDir}/compile") {
+            include '**/*.classdata'
+        }
+    }
+
+    // 7. Include extensions in root (needed by bootstrap)
     // Note: Messages class is NOT included in bootstrap - it uses ResourceBundle.getBundle()
     // with Messages.class.getClassLoader() which returns null for bootstrap classes,
     // causing NPE. Messages is only in agent/client sections where classloader is non-null.
@@ -821,12 +847,12 @@ tasks.register('verifyBtracePublication') {
         }
         // A jar that exists but is empty passes Central and helps nobody: require the script API
         def sources = find('-sources.jar')
-        if (sources != null && !entriesOf(sources).contains('io/btrace/core/BTraceUtils.java')) {
-            failures << "${sources.name} does not contain io/btrace/core/BTraceUtils.java"
+        if (sources != null && !entriesOf(sources).contains('io/btrace/BTrace.java')) {
+            failures << "${sources.name} does not contain io/btrace/BTrace.java"
         }
         def javadoc = find('-javadoc.jar')
-        if (javadoc != null && !entriesOf(javadoc).contains('io/btrace/core/BTraceUtils.html')) {
-            failures << "${javadoc.name} does not contain io/btrace/core/BTraceUtils.html"
+        if (javadoc != null && !entriesOf(javadoc).contains('io/btrace/BTrace.html')) {
+            failures << "${javadoc.name} does not contain io/btrace/BTrace.html"
         }
         // Every published jar carries the license texts and the NOTICE that names the GPL files
         ['.jar', '-sources.jar', '-javadoc.jar'].each { suffix ->
@@ -1098,9 +1124,11 @@ sdkman {
 // The companions Maven Central requires for io.btrace:btrace. Sources: the modules whose classes
 // the published jar carries (the embedded extensions publish their own sources as
 // io.btrace:<id>). Javadoc: btrace-core, the API that scripts and extensions compile against
-// (io.btrace.BTrace, BTraceUtils, the annotations and the extension SPI).
+// (io.btrace.BTrace, the annotations and the extension SPI). The sources include the BTraceUtils
+// stub of btrace-legacy-api.
 def publishedSourceProjects = [
-    ':btrace-boot', ':btrace-core', ':btrace-runtime', ':btrace-compiler', ':btrace-agent', ':btrace-client'
+    ':btrace-boot', ':btrace-core', ':btrace-runtime', ':btrace-compiler', ':btrace-agent', ':btrace-client',
+    ':btrace-legacy-api'
 ]
 // Their source sets and javadoc task are read below, so they must be evaluated first
 publishedSourceProjects.each { evaluationDependsOn(it) }

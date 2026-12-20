@@ -8,7 +8,7 @@ Good news first: for most users, migrating to BTrace 3.0 requires **no action at
 |---|---|
 | Compiled/persisted probes (`.class`) | **Nothing** — the agent auto-migrates them at load time |
 | BTrace script sources (`.java`) | A mechanical rename of the `org.openjdk.btrace` imports — or delete them (see below) |
-| Scripts that call `BTraceUtils` | Usually **nothing** — deprecated since 3.1; privileged helpers (reflection, class loading, environment, GC, heap dumps) need a grant or `compat=btrace2`; new code uses the flat DSL and extension services ([details](#btraceutils-deprecated-in-31)) |
+| Scripts that call `BTraceUtils` | Usually **nothing** — removed from the runtime in 3.1, but scripts still compile against a stub and the agent rewrites the calls; privileged helpers (reflection, class loading, environment, GC, heap dumps) need a grant or `compat=btrace2`; new code uses the flat DSL and extension services ([details](#btraceutils-removed-in-31)) |
 | Mixed 2.x/3.0 client and agent (dynamic attach) | **Nothing** — the wire protocol auto-negotiates |
 | 2.x client against a 3.0 *prepared* agent (`-javaagent:...=port=`) | **Upgrade the client** — prepared mode is authenticated and rejects old clients |
 | Maven/Gradle dependencies | Update coordinates to `io.btrace:btrace` |
@@ -54,11 +54,13 @@ scripts/migrate-btrace-script.sh --dry-run MyScript.java
 scripts/migrate-btrace-script.sh -r scripts-dir/
 ```
 
-## `BTraceUtils`: Deprecated in 3.1
+## `BTraceUtils`: Removed in 3.1
 
-Since 3.1 `io.btrace.core.BTraceUtils` is deprecated. A renamed 2.x script that calls it still
-compiles and runs, but new code uses the flat DSL `io.btrace.BTrace` (the import the compiler adds
-for you) plus extension services injected with `@Injected`. The helpers moved like this:
+Since 3.1 `io.btrace.core.BTraceUtils` is no longer part of the runtime. A renamed 2.x script that
+calls it still compiles, against a stub that only the compiler reads, and runs: the agent rewrites
+its calls when it loads the probe. The compiler warns which extensions the probe needs. New code
+uses the flat DSL `io.btrace.BTrace` (the import the compiler adds for you) plus extension services
+injected with `@Injected`. The helpers moved like this:
 
 | 2.x `BTraceUtils` helpers | Now | Permission |
 |---|---|---|
@@ -104,8 +106,10 @@ public class SlowCharges {
 ```
 
 Compiled probes need nothing: when the agent loads a probe it rewrites each `BTraceUtils` call to
-the flat DSL or to the service that took the method over. A probe whose calls land in a privileged
-extension needs that extension allowed, or the `compat=btrace2` switch; see
+the flat DSL or to the service that took the method over. The extension must be installed (the
+ten that replace `BTraceUtils` ship in `$BTRACE_HOME/extensions`); without it the agent refuses the
+probe and names the extensions it needs. A probe whose calls land in a privileged extension needs
+that extension allowed, or the `compat=btrace2` switch; see
 [BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility).
 
 ## Maven and Gradle Coordinates
@@ -187,7 +191,7 @@ or not allowed. DTrace calls in compiled probes become no-ops that return 0, and
 them.
 
 `@OnLowMemory` stays in the core. The built-in MXBean helpers (`Sys.Memory`, `Sys.VM`, ...) moved
-to extension services; see [`BTraceUtils`: Deprecated in 3.1](#btraceutils-deprecated-in-31).
+to extension services; see [`BTraceUtils`: Removed in 3.1](#btraceutils-removed-in-31).
 
 ## Aggregations API: Removed
 
@@ -197,7 +201,7 @@ fail to compile. For latency distributions and simple stats use the bundled `btr
 extension (HdrHistogram histograms and `StatsMetric`, see
 [Getting Started](GettingStarted.md#quick-start-histogram-metrics-extension)); for plain counts use
 the maps and atomic counters of `CollectionsService` from `btrace-utils` (see
-[above](#btraceutils-deprecated-in-31)).
+[above](#btraceutils-removed-in-31)).
 
 ## License
 

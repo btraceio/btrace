@@ -132,7 +132,7 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
       // Always define the probe in a fresh, isolated ClassLoader parented to the app CL.
       // This makes the probe class unloadable once the probe's MethodHandles and its
       // BTraceProbe.probeClass reference are cleared on unregister, while allowing the
-      // probe to access BTraceUtils and other agent classes.
+      // probe to access the DSL and other agent classes.
       ClassLoader parent = BTraceRuntimeImpl_8.class.getClassLoader();
       if (parent == null) {
         parent = Thread.currentThread().getContextClassLoader();
@@ -147,20 +147,6 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
 
   static IllegalStateException definitionFailureForTest(Throwable failure) {
     return DefineClassSupport.failure("Java 8 runtime", failure);
-  }
-
-  @CallerSensitive
-  @Override
-  public ClassLoader getCallerClassLoader(int stackDec) {
-    Class<?> c = Reflection.getCallerClass(stackDec + 1);
-    // Probe handlers run in the bootstrap CL as
-    // io.btrace.runtime.auxiliary.* classes (INDY dispatch).
-    // Skip that frame to find the real application caller, mirroring
-    // BTraceRuntimeImpl_9's StackWalker skip of auxiliary.* frames.
-    if (c != null && c.getName().startsWith("io.btrace.runtime.auxiliary.")) {
-      c = Reflection.getCallerClass(stackDec + 2);
-    }
-    return c != null ? c.getClassLoader() : null;
   }
 
   @CallerSensitive

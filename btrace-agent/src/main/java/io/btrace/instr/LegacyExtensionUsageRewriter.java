@@ -188,7 +188,7 @@ final class LegacyExtensionUsageRewriter {
       changed |= addStartActions(cn, clinit, report);
     }
     // the remaining BTraceUtils calls go to the core DSL and the extensions that replaced them
-    changed |= BTraceUtilsCalls.rewrite(cn, report, BTraceUtilsCalls.INSTALLED);
+    changed |= BTraceUtilsCalls.rewrite(cn, BTraceUtilsCalls.INSTALLED, BTraceUtilsCalls.inAgent());
     return changed;
   }
 

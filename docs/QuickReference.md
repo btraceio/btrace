@@ -694,8 +694,9 @@ permission. `btrace-jfr`, `btrace-threads`, `btrace-memory` and `btrace-sysprops
 unless denied. `btrace-reflection` and `btrace-env` are privileged: the permission policy must
 allow them, e.g. `btracex policy set --allowExtensions btrace-reflection,btrace-env`.
 
-`io.btrace.core.BTraceUtils` is deprecated since 3.1.0. Probes already compiled against it keep
-working: the agent rewrites their calls to the DSL and to these services when it loads them.
+`io.btrace.core.BTraceUtils` is gone from the runtime since 3.1.0. Old scripts compile against a
+stub (the compiler warns which extensions they need), and the agent rewrites their calls to the
+DSL and to these services when it loads them; it refuses a probe whose extension is not installed.
 
 ### Output Functions
 ```java

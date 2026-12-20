@@ -49,6 +49,12 @@ class MaskedJavaFileManager extends ForwardingJavaFileManager<JavaFileManager> {
   private static final Logger log = LoggerFactory.getLogger(MaskedJavaFileManager.class);
   private static final boolean DEBUG = Boolean.getBoolean("btrace.compiler.debug");
 
+  /**
+   * The sections javac reads: shared classes, and the compile section, which holds the {@code
+   * BTraceUtils} stub that old scripts compile against and that no class loader loads.
+   */
+  private static final String[] SECTIONS = {"META-INF/btrace/shared/", "META-INF/btrace/compile/"};
+
   private final File maskedJarFile;
   private final JarFile jarFile;
 
@@ -79,13 +85,13 @@ class MaskedJavaFileManager extends ForwardingJavaFileManager<JavaFileManager> {
 
     // Only intercept CLASS kind requests (not SOURCE)
     if (kind == Kind.CLASS) {
-      // Check if this class exists as .classdata in the shared section
-      String classDataPath = "META-INF/btrace/shared/" + className.replace('.', '/') + ".classdata";
-      JarEntry entry = jarFile.getJarEntry(classDataPath);
-
-      if (entry != null) {
-        debug("Found .classdata for: " + className);
-        return new ClassDataJavaFileObject(className, jarFile, entry);
+      for (String section : SECTIONS) {
+        String classDataPath = section + className.replace('.', '/') + ".classdata";
+        JarEntry entry = jarFile.getJarEntry(classDataPath);
+        if (entry != null) {
+          debug("Found .classdata for: " + className);
+          return new ClassDataJavaFileObject(className, jarFile, entry);
+        }
       }
     }
 
@@ -113,30 +119,29 @@ class MaskedJavaFileManager extends ForwardingJavaFileManager<JavaFileManager> {
       }
     }
 
-    // Add .classdata files from the shared section for this package
+    // Add .classdata files from the shared and compile sections for this package
     String packagePath = packageName.replace('.', '/');
-    String sharedPackagePath = "META-INF/btrace/shared/" + packagePath;
+    for (String section : SECTIONS) {
+      String sectionPackagePath = section + packagePath;
+      Enumeration<JarEntry> entries = jarFile.entries();
+      while (entries.hasMoreElements()) {
+        JarEntry entry = entries.nextElement();
+        String name = entry.getName();
 
-    Enumeration<JarEntry> entries = jarFile.entries();
-    while (entries.hasMoreElements()) {
-      JarEntry entry = entries.nextElement();
-      String name = entry.getName();
+        // Check if this entry is in the requested package
+        if (name.startsWith(sectionPackagePath + "/") && name.endsWith(".classdata")) {
+          // Extract the simple name and check if it's a direct child (not recursive)
+          String relativePath = name.substring(sectionPackagePath.length() + 1);
+          boolean isDirectChild =
+              !relativePath.substring(0, relativePath.lastIndexOf('.')).contains("/");
 
-      // Check if this entry is in the requested package
-      if (name.startsWith(sharedPackagePath + "/") && name.endsWith(".classdata")) {
-        // Extract the simple name and check if it's a direct child (not recursive)
-        String relativePath = name.substring(sharedPackagePath.length() + 1);
-        boolean isDirectChild =
-            !relativePath.substring(0, relativePath.lastIndexOf('.')).contains("/");
-
-        if (recurse || isDirectChild) {
-          // Convert path to class name
-          String className =
-              name.substring("META-INF/btrace/shared/".length())
-                  .replace('/', '.')
-                  .replace(".classdata", "");
-          debug("Found .classdata in list(): " + className);
-          result.add(new ClassDataJavaFileObject(className, jarFile, entry));
+          if (recurse || isDirectChild) {
+            // Convert path to class name
+            String className =
+                name.substring(section.length()).replace('/', '.').replace(".classdata", "");
+            debug("Found .classdata in list(): " + className);
+            result.add(new ClassDataJavaFileObject(className, jarFile, entry));
+          }
         }
       }
     }

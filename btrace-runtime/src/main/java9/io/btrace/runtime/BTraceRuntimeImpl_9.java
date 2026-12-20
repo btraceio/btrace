@@ -119,7 +119,7 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
       // ClassLoader. The probe ends up in that loader; once we drop our references
       // and the HandlerRepository evicts its MethodHandles, the loader becomes
       // unreachable and the probe class is unloadable.
-      // Pass the ClassLoader that can see BTraceUtils and other agent classes.
+      // Pass the ClassLoader that can see the DSL and other agent classes.
       ClassLoader parent = BTraceRuntimeImpl_9.class.getClassLoader();
       if (parent == null) {
         // If BTraceRuntimeImpl_9 is in bootstrap, use the current thread's context CL
@@ -156,23 +156,6 @@ public final class BTraceRuntimeImpl_9 extends BTraceRuntimeImplBase {
     } catch (Throwable failure) {
       throw definitionFailureForTest(failure);
     }
-  }
-
-  @Override
-  public ClassLoader getCallerClassLoader(int stackDec) {
-    AtomicInteger cont = new AtomicInteger(stackDec);
-    AtomicReference<ClassLoader> cl = new AtomicReference<>(null);
-    StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-        .forEach(
-            f -> {
-              if (f.getClassName().startsWith("io.btrace.runtime.auxiliary.")) {
-                return;
-              }
-              if (cont.getAndDecrement() == 0) {
-                cl.compareAndSet(null, f.getDeclaringClass().getClassLoader());
-              }
-            });
-    return cl.get();
   }
 
   @Override

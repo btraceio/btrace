@@ -114,6 +114,10 @@
     ],
     [
       "btrace-agent",
+      "btrace-legacy-api"
+    ],
+    [
+      "btrace-agent",
       "btrace-runtime"
     ],
     [
@@ -153,6 +157,10 @@
       "btrace-extensions:btrace-utils"
     ],
     [
+      "btrace-compiler",
+      "btrace-legacy-api"
+    ],
+    [
       "btrace-dist",
       "btrace-agent"
     ],
@@ -171,6 +179,10 @@
     [
       "btrace-dist",
       "btrace-core"
+    ],
+    [
+      "btrace-dist",
+      "btrace-legacy-api"
     ],
     [
       "btrace-extensions:btrace-classloader",
@@ -258,6 +270,10 @@
     ],
     [
       "btrace-extensions:examples:btrace-spark",
+      "btrace-core"
+    ],
+    [
+      "btrace-legacy-api",
       "btrace-core"
     ],
     [

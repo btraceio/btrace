@@ -56,8 +56,10 @@ import org.slf4j.LoggerFactory;
  * <p>A core DSL target becomes an {@code invokedynamic} call bound by {@code BTraceBootstrap}, like
  * the calls the compiler emits for {@code io.btrace.BTrace}. An extension target becomes a direct
  * service call ({@link ExtensionCalls}), linked and checked against the extension policy like an
- * {@code @Injected} service. A call whose extension is not installed stays on {@code BTraceUtils},
- * and is reported.
+ * {@code @Injected} service. {@code BTraceUtils} itself no longer exists at run time (the compiler
+ * reads a stub of it), so in the agent a probe with a call whose extension is not installed is
+ * refused, naming the extensions it needs. Outside the agent (the compiler writing a probe pack) no
+ * extension is loaded; such calls stay, and the agent rewrites the pack again when it loads it.
  *
  * <p>When the reflection extension is installed, every {@code java.lang.reflect.Field} in the class
  * (fields, descriptors, frames, local variables) becomes {@code io.btrace.reflection.FieldRef}, the
@@ -85,6 +87,11 @@ final class BTraceUtilsCalls {
 
   /** Whether the extension providing a service interface is installed; loads it if it is. */
   static final Predicate<String> INSTALLED = BTraceUtilsCalls::installed;
+
+  /** Whether this runs in the agent, which loads extensions; the compiler does not. */
+  static boolean inAgent() {
+    return ExtensionLoader.instance() != null;
+  }
 
   private static final Map<String, String[]> SERVICES = new HashMap<>();
   // owner suffix + name + descriptor -> target
@@ -189,14 +196,16 @@ final class BTraceUtilsCalls {
    * Rewrites the {@code BTraceUtils} calls of a probe class in place. A class in which any call was
    * rewritten is marked with {@link RewrittenProbe}, the probes {@code compat=btrace2} applies to.
    *
-   * @param report whether to log the calls that stay on {@code BTraceUtils}
    * @param installed whether the extension providing a service interface is installed
+   * @param refuse whether a call that cannot be rewritten refuses the probe (in the agent) or stays
+   *     (in the compiler, which writes probe packs the agent rewrites again)
    * @return whether anything was changed
+   * @throws VerifierException if {@code refuse} is set and a call cannot be rewritten
    */
-  static boolean rewrite(ClassNode cn, boolean report, Predicate<String> installed) {
+  static boolean rewrite(ClassNode cn, Predicate<String> installed, boolean refuse) {
     Map<String, Boolean> available = new HashMap<>();
     Predicate<String> isInstalled = service -> available.computeIfAbsent(service, installed::test);
-    // extension id -> methods whose calls stay on BTraceUtils
+    // extension id -> methods whose calls cannot be rewritten without it
     Map<String, TreeSet<String>> missing = new TreeMap<>();
     boolean changed = false;
     for (MethodNode mn : cn.methods) {
@@ -208,16 +217,40 @@ final class BTraceUtilsCalls {
     if (isInstalled.test(SERVICES.get("Reflection")[1])) {
       changed |= remapFieldType(cn);
     }
-    if (report) {
+    if (!refuse) {
+      return changed;
+    }
+    if (!missing.isEmpty()) {
+      StringBuilder needed = new StringBuilder(cn.name.replace('/', '.')).append(" needs");
+      String sep = " ";
       for (Map.Entry<String, TreeSet<String>> e : missing.entrySet()) {
-        log.warn(
-            "Probe {}: extension {} is not installed; calls to BTraceUtils {} are not rewritten",
-            cn.name.replace('/', '.'),
-            e.getKey(),
-            String.join(", ", e.getValue()));
+        needed.append(sep).append(e.getKey()).append(" (").append(String.join(", ", e.getValue()));
+        needed.append(')');
+        sep = ", ";
+      }
+      Verifier.reportError("btraceutils.extension.missing", needed.toString());
+    }
+    refuseRemainingCalls(cn);
+    return changed;
+  }
+
+  /** Refuses a probe that still names {@code BTraceUtils}, which the agent does not ship. */
+  private static void refuseRemainingCalls(ClassNode cn) {
+    for (MethodNode mn : cn.methods) {
+      for (AbstractInsnNode insn : mn.instructions) {
+        if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.startsWith(UTILS)) {
+          MethodInsnNode min = (MethodInsnNode) insn;
+          Verifier.reportError(
+              "btraceutils.call.unknown",
+              cn.name.replace('/', '.')
+                  + ": "
+                  + min.owner.substring(min.owner.lastIndexOf('/') + 1).replace('$', '.')
+                  + "."
+                  + min.name
+                  + min.desc);
+        }
       }
     }
-    return changed;
   }
 
   /** Adds {@link RewrittenProbe} to the class unless it is there already. */
@@ -289,9 +322,9 @@ final class BTraceUtilsCalls {
 
   /**
    * Turns the class name below the field name (and the {@code boolean} flag, if the target takes
-   * one) into the {@code Class} it names, through the class loader extension when it is installed
-   * and {@code BTraceUtils.classForName} otherwise. Both resolve the name with the probe's caller
-   * class loader, as {@code BTraceUtils.field(String, ...)} did.
+   * one) into the {@code Class} it names, through the class loader extension, which resolves the
+   * name with the probe's caller class loader as {@code BTraceUtils.field(String, ...)} did.
+   * Without that extension the call is recorded as missing and the probe is refused.
    */
   private static void addClassForName(
       MethodNode mn,
@@ -310,10 +343,8 @@ final class BTraceUtilsCalls {
     if (installed.test(loaderService[1])) {
       it.add(ExtensionCalls.call("classForName", CLASS_FOR_NAME_DESC, loaderService[1], 0));
     } else {
-      missing.computeIfAbsent(loaderService[2], k -> new TreeSet<>()).add("classForName");
-      it.add(
-          new MethodInsnNode(
-              Opcodes.INVOKESTATIC, UTILS, "classForName", CLASS_FOR_NAME_DESC, false));
+      // the probe is refused; the name is reported under the extension that resolves it
+      missing.computeIfAbsent(loaderService[2], k -> new TreeSet<>()).add(t.name);
     }
     it.add(new InsnNode(Opcodes.SWAP));
     if (flag) {

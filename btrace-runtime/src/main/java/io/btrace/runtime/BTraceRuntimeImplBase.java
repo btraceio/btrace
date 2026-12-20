@@ -16,7 +16,6 @@
  */
 package io.btrace.runtime;
 
-import com.sun.management.HotSpotDiagnosticMXBean;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeBridge;
@@ -25,11 +24,7 @@ import io.btrace.core.comm.CommandListener;
 import io.btrace.core.comm.ErrorCommand;
 import io.btrace.core.comm.EventCommand;
 import io.btrace.core.comm.ExitCommand;
-import io.btrace.core.comm.GridDataCommand;
 import io.btrace.core.comm.MessageCommand;
-import io.btrace.core.comm.NumberDataCommand;
-import io.btrace.core.comm.NumberMapDataCommand;
-import io.btrace.core.comm.StringMapDataCommand;
 import io.btrace.core.extensions.Extension;
 import io.btrace.core.handlers.ErrorHandler;
 import io.btrace.core.handlers.EventHandler;
@@ -39,7 +34,6 @@ import io.btrace.core.handlers.TimerHandler;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
-import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryNotificationInfo;
@@ -57,7 +51,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,10 +65,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import javax.management.ListenerNotFoundException;
-import javax.management.MBeanServer;
 import javax.management.NotificationEmitter;
 import javax.management.NotificationListener;
-import javax.management.ObjectName;
 import javax.management.openmbean.CompositeData;
 import org.jctools.queues.MessagePassingQueue;
 import org.jctools.queues.atomic.MpmcAtomicArrayQueue;
@@ -96,8 +87,6 @@ import org.slf4j.LoggerFactory;
 @SuppressWarnings("unchecked")
 public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTraceRuntimeBridge {
   private static final Logger log = LoggerFactory.getLogger(BTraceRuntimeImplBase.class);
-
-  private static final String HOTSPOT_BEAN_NAME = "com.sun.management:type=HotSpotDiagnostic";
 
   private static final int CMD_QUEUE_LIMIT_DEFAULT = 100;
   private static int CMD_QUEUE_LIMIT;
@@ -139,10 +128,8 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   // Few MBeans used to implement certain built-in functions
   private static volatile MemoryMXBean memoryMBean;
   private static volatile List<MemoryPoolMXBean> memPoolList;
-  private static volatile HotSpotDiagnosticMXBean hotspotMBean;
   private static volatile RuntimeMXBean runtimeMBean;
   private static volatile ThreadMXBean threadMBean;
-  private static volatile List<GarbageCollectorMXBean> gcBeanList;
   private static volatile OperatingSystemMXBean operatingSystemMXBean;
 
   // Per-client state starts here.
@@ -660,8 +647,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     }
   }
 
-  // package-private interface to BTraceUtils class.
-
   @Override
   public final int speculation() {
     return specQueueManager.speculation();
@@ -740,18 +725,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   public final OperatingSystemMXBean getOperatingSystemMXBean() {
     initMBeans();
     return operatingSystemMXBean;
-  }
-
-  @Override
-  public final List<GarbageCollectorMXBean> getGCMBeans() {
-    initMBeans();
-    return gcBeanList;
-  }
-
-  @Override
-  public final HotSpotDiagnosticMXBean getHotspotMBean() {
-    initMBeans();
-    return hotspotMBean;
   }
 
   public final boolean isDisabled() {
@@ -916,8 +889,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       initOperatingSystemMBean();
       initRuntimeMBean();
       initThreadMBean();
-      initHotspotMBean();
-      initGcMBeans();
       initMemoryPoolList();
       initMemoryListener();
       shouldInitializeMBeans = false;
@@ -975,31 +946,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     if (cmd instanceof Command) {
       send((Command) cmd);
     }
-  }
-
-  @Override
-  public final void sendNumberData(String name, Number value) {
-    send(new NumberDataCommand(name, value));
-  }
-
-  @Override
-  public final void sendNumberMapData(String name, Map<String, ? extends Number> data) {
-    send(new NumberMapDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendStringMapData(String name, Map<String, String> data) {
-    send(new StringMapDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendGridData(String name, List<Object[]> data) {
-    send(new GridDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendGridData(String name, List<Object[]> data, String format) {
-    send(new GridDataCommand(name, data, format));
   }
 
   public final void send(Command cmd) {
@@ -1257,39 +1203,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
               (PrivilegedExceptionAction<ThreadMXBean>) ManagementFactory::getThreadMXBean);
     } catch (Exception e) {
       throw new RuntimeException(e);
-    }
-  }
-
-  private static void initGcMBeans() {
-    try {
-      gcBeanList =
-          AccessController.doPrivileged(
-              (PrivilegedExceptionAction<List<GarbageCollectorMXBean>>)
-                  ManagementFactory::getGarbageCollectorMXBeans);
-    } catch (Exception e) {
-      throw new RuntimeException(e);
-    }
-  }
-
-  private static void initHotspotMBean() {
-    try {
-      hotspotMBean =
-          AccessController.doPrivileged(
-              (PrivilegedExceptionAction<HotSpotDiagnosticMXBean>)
-                  () -> {
-                    MBeanServer server = ManagementFactory.getPlatformMBeanServer();
-                    Set<ObjectName> s = server.queryNames(new ObjectName(HOTSPOT_BEAN_NAME), null);
-                    Iterator<ObjectName> itr = s.iterator();
-                    if (itr.hasNext()) {
-                      ObjectName name = itr.next();
-                      return ManagementFactory.newPlatformMXBeanProxy(
-                          server, name.toString(), HotSpotDiagnosticMXBean.class);
-                    } else {
-                      return null;
-                    }
-                  });
-    } catch (Exception e) {
-      throw new UnsupportedOperationException(e);
     }
   }
 

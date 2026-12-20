@@ -20,10 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.BTrace;
 import io.btrace.core.BTraceUtils;
+import io.btrace.core.VerifierException;
 import io.btrace.extension.RewrittenProbe;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -141,20 +143,21 @@ class BTraceUtilsCallsTest {
   }
 
   @Test
-  void callsOfMissingExtensionsStayOnBTraceUtils() {
-    MethodNode run =
-        rewrite(
-            NONE,
-            mv -> {
-              mv.visitInsn(Opcodes.ACONST_NULL);
-              mv.visitMethodInsn(
-                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
-              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
-            });
-    List<MethodInsnNode> left = utilsCalls(run);
-    assertEquals(1, left.size());
-    assertEquals("printMap", left.get(0).name);
-    assertCore(code(run).get(2), "printStack", "()V");
+  void aProbeCallingAMissingExtensionIsRefused() {
+    VerifierException e =
+        assertThrows(
+            VerifierException.class,
+            () ->
+                rewriteClass(
+                    NONE,
+                    mv -> {
+                      mv.visitInsn(Opcodes.ACONST_NULL);
+                      mv.visitMethodInsn(
+                          Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
+                      mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+                    }));
+    // core DSL targets need no extension; the message names each missing one and its methods
+    assertTrue(e.getMessage().endsWith("test.Probe needs btrace-utils (printMap)"), e.getMessage());
   }
 
   @Test
@@ -196,52 +199,75 @@ class BTraceUtilsCallsTest {
   }
 
   @Test
-  void withoutTheClassLoaderExtensionTheClassIsResolvedByBTraceUtils() {
-    MethodNode run =
-        rewrite(
-            s -> !s.startsWith("io.btrace.classloader."),
-            mv -> {
-              mv.visitLdcInsn("java.lang.Thread");
-              mv.visitLdcInsn("name");
-              mv.visitMethodInsn(
-                  Opcodes.INVOKESTATIC,
-                  UTILS + "$Reflective",
-                  "field",
-                  "(Ljava/lang/String;Ljava/lang/String;)" + FIELD_DESC,
-                  false);
-              mv.visitInsn(Opcodes.POP);
-            });
-    List<AbstractInsnNode> insns = code(run);
-    assertEquals(Opcodes.SWAP, insns.get(2).getOpcode());
-    MethodInsnNode forName = (MethodInsnNode) insns.get(3);
-    assertEquals(UTILS, forName.owner);
-    assertEquals("classForName", forName.name);
-    assertEquals(Opcodes.SWAP, insns.get(4).getOpcode());
-    assertService(
-        insns.get(5),
-        "io.btrace.reflection.ReflectionService",
-        "field",
-        "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_REF_DESC);
+  void withoutTheClassLoaderExtensionFieldByClassNameIsRefused() {
+    VerifierException e =
+        assertThrows(
+            VerifierException.class,
+            () ->
+                rewriteClass(
+                    s -> !s.startsWith("io.btrace.classloader."),
+                    mv -> {
+                      mv.visitLdcInsn("java.lang.Thread");
+                      mv.visitLdcInsn("name");
+                      mv.visitMethodInsn(
+                          Opcodes.INVOKESTATIC,
+                          UTILS + "$Reflective",
+                          "field",
+                          "(Ljava/lang/String;Ljava/lang/String;)" + FIELD_DESC,
+                          false);
+                      mv.visitInsn(Opcodes.POP);
+                    }));
+    assertTrue(e.getMessage().endsWith("needs btrace-classloader (field)"), e.getMessage());
   }
 
   @Test
-  void withoutTheReflectionExtensionFieldStaysField() {
+  void withoutTheReflectionExtensionFieldIsRefused() {
+    VerifierException e =
+        assertThrows(
+            VerifierException.class,
+            () ->
+                rewriteClass(
+                    s -> !s.startsWith("io.btrace.reflection."),
+                    mv -> {
+                      mv.visitInsn(Opcodes.ACONST_NULL);
+                      mv.visitLdcInsn("name");
+                      mv.visitMethodInsn(
+                          Opcodes.INVOKESTATIC,
+                          UTILS,
+                          "field",
+                          "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_DESC,
+                          false);
+                      mv.visitFieldInsn(Opcodes.PUTSTATIC, "test/Probe", "f", FIELD_DESC);
+                    }));
+    assertTrue(e.getMessage().endsWith("needs btrace-reflection (field)"), e.getMessage());
+  }
+
+  @Test
+  void outsideTheAgentCallsOfMissingExtensionsStay() {
     ClassNode cn =
-        rewriteClass(
-            s -> !s.startsWith("io.btrace.reflection."),
+        build(
             mv -> {
               mv.visitInsn(Opcodes.ACONST_NULL);
-              mv.visitLdcInsn("name");
               mv.visitMethodInsn(
-                  Opcodes.INVOKESTATIC,
-                  UTILS,
-                  "field",
-                  "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_DESC,
-                  false);
-              mv.visitFieldInsn(Opcodes.PUTSTATIC, "test/Probe", "f", FIELD_DESC);
+                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
             });
-    assertEquals(FIELD_DESC, field(cn, "f").desc);
-    assertEquals(1, utilsCalls(method(cn, "run")).size());
+    BTraceUtilsCalls.rewrite(cn, NONE, false);
+    List<MethodInsnNode> left = utilsCalls(method(cn, "run"));
+    assertEquals(1, left.size());
+    assertEquals("printMap", left.get(0).name);
+  }
+
+  @Test
+  void aCallMissingFromTheTableIsRefused() {
+    VerifierException e =
+        assertThrows(
+            VerifierException.class,
+            () ->
+                rewriteClass(
+                    ALL,
+                    mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "noSuch", "()V", false)));
+    assertTrue(e.getMessage().endsWith("test.Probe: BTraceUtils.noSuch()V"), e.getMessage());
   }
 
   @Test
@@ -258,7 +284,7 @@ class BTraceUtilsCallsTest {
   @Test
   void aClassWithoutBTraceUtilsCallsIsUnchanged() {
     ClassNode cn = rewriteClass(ALL, mv -> {});
-    assertFalse(BTraceUtilsCalls.rewrite(cn, false, ALL));
+    assertFalse(BTraceUtilsCalls.rewrite(cn, ALL, true));
     assertFalse(BTraceUtilsCalls.isRewritten(cn), "nothing for compat=btrace2 to apply to");
   }
 
@@ -269,25 +295,12 @@ class BTraceUtilsCallsTest {
             ALL, mv -> mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false));
     assertTrue(BTraceUtilsCalls.isRewritten(cn));
     // the agent rewrites again when it loads a persisted probe
-    BTraceUtilsCalls.rewrite(cn, false, ALL);
+    BTraceUtilsCalls.rewrite(cn, ALL, true);
     long marks =
         cn.visibleAnnotations.stream()
             .filter(an -> RewrittenProbe.DESCRIPTOR.equals(an.desc))
             .count();
     assertEquals(1, marks);
-  }
-
-  @Test
-  void aClassWhoseCallsAllStayOnBTraceUtilsIsNotMarked() {
-    ClassNode cn =
-        rewriteClass(
-            NONE,
-            mv -> {
-              mv.visitInsn(Opcodes.ACONST_NULL);
-              mv.visitMethodInsn(
-                  Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
-            });
-    assertFalse(BTraceUtilsCalls.isRewritten(cn));
   }
 
   private static List<Class<?>> utilsClasses() {
@@ -325,6 +338,16 @@ class BTraceUtilsCallsTest {
   }
 
   private static ClassNode rewriteClass(Predicate<String> installed, Consumer<MethodVisitor> body) {
+    ClassNode cn = build(body);
+    BTraceUtilsCalls.rewrite(cn, installed, true);
+    // the rewritten class still writes
+    ClassWriter out = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cn.accept(out);
+    assertTrue(out.toByteArray().length > 0);
+    return cn;
+  }
+
+  private static ClassNode build(Consumer<MethodVisitor> body) {
     ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
     cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/Probe", null, "java/lang/Object", null);
     cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "f", FIELD_DESC, null, null).visitEnd();
@@ -338,11 +361,6 @@ class BTraceUtilsCallsTest {
     cw.visitEnd();
     ClassNode cn = new ClassNode(Opcodes.ASM9);
     new ClassReader(cw.toByteArray()).accept(cn, 0);
-    BTraceUtilsCalls.rewrite(cn, false, installed);
-    // the rewritten class still writes
-    ClassWriter out = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-    cn.accept(out);
-    assertTrue(out.toByteArray().length > 0);
     return cn;
   }
 

@@ -4,7 +4,6 @@ io.btrace.core.ArgsMap
 io.btrace.core.BTraceRuntime
 io.btrace.core.BTraceRuntimeAccess
 io.btrace.core.BTraceRuntimeBridge
-io.btrace.core.BTraceUtils
 io.btrace.core.CircularBuffer
 io.btrace.core.DebugSupport
 io.btrace.core.Function

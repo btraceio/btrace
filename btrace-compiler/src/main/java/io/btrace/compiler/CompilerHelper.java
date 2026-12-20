@@ -285,6 +285,19 @@ class CompilerHelper {
       perr.flush();
       return null;
     }
+    // the verifier's own warnings, once each (it runs in more than one compiler phase); javac's
+    // lint warnings stay quiet on success, as before
+    Set<String> warnings = new LinkedHashSet<>();
+    for (Diagnostic<?> diagnostic : diagnostics.getDiagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.WARNING
+          && "compiler.warn.proc.messager".equals(diagnostic.getCode())) {
+        warnings.add(diagnostic.getMessage(null));
+      }
+    }
+    for (String warning : warnings) {
+      perr.println("warning: " + warning);
+    }
+    perr.flush();
 
     // collect .class bytes of all compiled classes
     Map<String, byte[]> result = new HashMap<>();

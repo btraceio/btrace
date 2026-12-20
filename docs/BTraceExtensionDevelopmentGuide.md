@@ -567,9 +567,9 @@ privileged ones only need to be allowed (`allowExtensions=<id>` or the policy fi
 | `btrace-jvmstat` | BTrace jvmstat | `io.btrace.jvmstat.PerfCounters` | yes (`REFLECTION`, `CLASSLOADER`) |
 | `btrace-jmx` | BTrace JMX | `io.btrace.jmx.PropertyMBeans` | yes (`REFLECTION`, `CLASSLOADER`) |
 
-The ten extensions from `btrace-utils` to `btrace-dump` replace the deprecated `BTraceUtils` class:
+The ten extensions from `btrace-utils` to `btrace-dump` replace the removed `BTraceUtils` class:
 each takes the part of it that needs one set of permissions. Old probes that call `BTraceUtils` are
-rewritten to them when the agent loads them; see
+rewritten to them when the agent loads them, and refused when one is missing; see
 [BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones.
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;

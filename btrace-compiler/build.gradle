@@ -23,6 +23,9 @@ dependencies {
     // (io.btrace.core.PackGenerator, implemented and registered in btrace-agent). It also brings
     // btrace-runtime, which that generator uses; the compiler's own code needs only btrace-core.
     runtimeOnly project(path: ':btrace-agent')
+    // The BTraceUtils stub that old scripts compile against (javac reads it from the class path;
+    // in btrace.jar it is the masked compile section, see MaskedJavaFileManager)
+    runtimeOnly project(path: ':btrace-legacy-api')
 
     testImplementation project(path: ':btrace-agent')
     testImplementation project(path: ':btrace-extensions:btrace-metrics')

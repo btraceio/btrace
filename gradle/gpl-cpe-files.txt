@@ -14,7 +14,7 @@
 #   2. Test scripts that never lost their original header. They are not shipped in any
 #      release artifact and keep that header as it is.
 # 1. Files with at least 30% Sun Microsystems code
-btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
+btrace-legacy-api/src/main/java/io/btrace/core/BTraceUtils.java
 integration-tests/src/test/btrace/ThreadStart.java
 
 # 2. Test scripts with their original header

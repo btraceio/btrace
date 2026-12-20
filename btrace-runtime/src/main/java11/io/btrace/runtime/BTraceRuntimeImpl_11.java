@@ -43,7 +43,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
   public static final class Factory extends BTraceRuntimeImplFactory<BTraceRuntimeImpl_11> {
-
     public Factory() {
       super(new BTraceRuntimeImpl_11());
     }
@@ -218,7 +217,7 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
 
       // JDK 11-14: fall back to per-probe anchor + isolated ClassLoader so the
       // probe class and its defining loader become unreachable on detach.
-      // Pass the ClassLoader that can see BTraceUtils and other agent classes.
+      // Pass the ClassLoader that can see the DSL and other agent classes.
       ClassLoader parent = BTraceRuntimeImpl_11.class.getClassLoader();
       if (parent == null) {
         // If BTraceRuntimeImpl_11 is in bootstrap, use the current thread's context CL
@@ -237,23 +236,6 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
 
   static IllegalStateException definitionFailureForTest(Throwable failure) {
     return DefineClassSupport.failure("Java 11 runtime", failure);
-  }
-
-  @Override
-  public ClassLoader getCallerClassLoader(int stackDec) {
-    AtomicInteger cont = new AtomicInteger(stackDec);
-    AtomicReference<ClassLoader> cl = new AtomicReference<>(null);
-    StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-        .forEach(
-            f -> {
-              if (f.getClassName().startsWith("io.btrace.runtime.auxiliary.")) {
-                return;
-              }
-              if (cont.getAndDecrement() == 0) {
-                cl.compareAndSet(null, f.getDeclaringClass().getClassLoader());
-              }
-            });
-    return cl.get();
   }
 
   @Override

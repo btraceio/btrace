@@ -1393,9 +1393,11 @@ public class HelloWorldTrace {
 `btrace-reflection` is privileged, so the permission policy must allow it:
 `btracex policy set --allowExtensions btrace-reflection`.
 
-Since 3.1.0 `BTraceUtils` is deprecated. Probes already compiled against it keep working: the agent
-rewrites their `BTraceUtils` calls to the DSL and to extension services when it loads them. Write
-new scripts against the DSL and the services.
+Since 3.1.0 `BTraceUtils` is gone from the runtime. Old scripts still compile, against a stub
+that only the compiler reads, and the compiler warns which extensions the probe needs and how to
+install or allow them. When the agent loads such a probe, compiled before or after 3.1.0, it
+rewrites the `BTraceUtils` calls to the DSL and to extension services, and refuses the probe if
+one of those extensions is not installed. Write new scripts against the DSL and the services.
 
 ##### How it works under the hood
 

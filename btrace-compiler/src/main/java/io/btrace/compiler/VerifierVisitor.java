@@ -66,10 +66,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -111,6 +114,12 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   private final Set<String> eventFieldNames = new HashSet<>();
   private final Set<String> servicePackages = new HashSet<>();
   private final Set<String> injectedServiceTypes = new HashSet<>();
+
+  /** The {@code BTraceUtils} stub's marker naming the extension that replaces a method. */
+  private static final String MOVED_TO = "io.btrace.core.BTraceUtils.MovedTo";
+
+  // extension id -> BTraceUtils methods of the current script that the agent rewrites to it
+  private final Map<String, Set<String>> legacyExtensions = new TreeMap<>();
 
   private final TreeScanner<Void, Void> jfrFieldNameCollector =
       new TreeScanner<Void, Void>() {
@@ -176,6 +185,12 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         }
         if (isBTraceClass(typeName)) {
           if (typeName.contains("BTraceUtils")) {
+            String extension = movedTo(e);
+            if (extension != null) {
+              legacyExtensions
+                  .computeIfAbsent(extension, k -> new TreeSet<>())
+                  .add(e.getSimpleName().toString());
+            }
             if (e.getSimpleName().contentEquals("setEventField")) {
               String nameValue = node.getArguments().get(1).toString();
               if (!eventFieldNames.contains(nameValue)) {
@@ -349,9 +364,13 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
           fqn = btraceClass.asType().toString();
           callGraph.clear();
           handlerMethods.clear();
+          legacyExtensions.clear();
           Void result = super.visitClass(node, v);
           if (hasHandlerReachableCycle()) {
             reportError("execution.loop.danger", node);
+          }
+          if (!legacyExtensions.isEmpty()) {
+            warnLegacyExtensions(node);
           }
           return result;
         } finally {
@@ -853,6 +872,47 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         reportError("no.assignment", variable);
       }
     }
+  }
+
+  /** The extension id the {@code BTraceUtils} stub names for a method, or {@code null}. */
+  private static String movedTo(Element method) {
+    for (AnnotationMirror am : method.getAnnotationMirrors()) {
+      if (MOVED_TO.equals(am.getAnnotationType().toString())) {
+        for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e :
+            am.getElementValues().entrySet()) {
+          if (e.getKey().getSimpleName().contentEquals("extension")) {
+            return String.valueOf(e.getValue().getValue());
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Warns that the script compiled against the {@code BTraceUtils} stub and that the agent loads it
+   * only where the extensions taking over its calls are installed, and says how to get them.
+   */
+  private void warnLegacyExtensions(Tree node) {
+    StringBuilder uses = new StringBuilder();
+    for (Map.Entry<String, Set<String>> e : legacyExtensions.entrySet()) {
+      if (uses.length() > 0) {
+        uses.append("; ");
+      }
+      uses.append(e.getKey()).append(" (").append(String.join(", ", e.getValue())).append(')');
+    }
+    String msg =
+        Messages.format(
+            "btraceutils.needs.extensions", fqn, uses, String.join(",", legacyExtensions.keySet()));
+    CompilationUnitTree compUnit = verifier.getCompilationUnit();
+    if (compUnit != null) {
+      long pos = verifier.getSourcePositions().getStartPosition(compUnit, node);
+      msg =
+          String.format(
+              "%s:%d:%s",
+              compUnit.getSourceFile().getName(), compUnit.getLineMap().getLineNumber(pos), msg);
+    }
+    verifier.getMessager().printMessage(Diagnostic.Kind.WARNING, msg);
   }
 
   private void reportError(String msg, Tree node) {

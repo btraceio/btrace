@@ -92,6 +92,9 @@ dependencies {
     // @Export and @Property, used by the test probes, live in these extensions
     testImplementation project(':btrace-extensions:btrace-jvmstat')
     testImplementation project(':btrace-extensions:btrace-jmx')
+    // the BTraceUtils stub: the test probes compile against it, and BTraceUtilsCallsTest checks
+    // it against the call table
+    testImplementation project(':btrace-legacy-api')
     // targets of the BTraceUtils call table, checked by BTraceUtilsCallsTest
     testImplementation project(':btrace-extensions:btrace-reflection')
     testImplementation project(':btrace-extensions:btrace-classloader')

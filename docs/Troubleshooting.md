@@ -131,9 +131,9 @@ error: cannot find symbol
    without any import. If your script still carries `import static io.btrace.core.BTraceUtils.*` <!-- btraceutils: the cause being explained -->
    (the 2.x style), the compiler treats that as "the script manages its own DSL import" and does
    not inject `io.btrace.BTrace.*`; anything that exists only in the flat DSL then fails with
-   `cannot find symbol`. `BTraceUtils` is deprecated since 3.1.0: drop the import and use the DSL
-   and injected extension services instead. Probes already compiled against `BTraceUtils` keep
-   working, because the agent rewrites their calls when it loads them.
+   `cannot find symbol`. `BTraceUtils` is only a compile-time stub since 3.1.0: drop the import and
+   use the DSL and injected extension services instead. Probes already compiled against
+   `BTraceUtils` keep working where the extensions their calls are rewritten to are installed.
    <!-- btraceutils: the failing example -->
    ```java
    // Fails for flat-DSL helpers: the BTraceUtils import disables the auto-import

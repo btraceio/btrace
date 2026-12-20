@@ -1354,6 +1354,10 @@ public abstract class RuntimeTest {
                     // skip test debug lines
                     continue;
                   }
+                  if (line.contains(" uses BTraceUtils, ")) {
+                    // old-style test probes on purpose: the compiler names the extensions they need
+                    continue;
+                  }
                   if (callbackActive && !outputProcessor.onStderr(++lineno, line)) {
                     callbackActive = false;
                     // Continue draining output to prevent buffer fill-up and deadlock,
@@ -1484,7 +1488,11 @@ public abstract class RuntimeTest {
         completion,
         timeout,
         debugBTrace,
-        Arrays.asList("Server VM warning", "XML libraries not available", "Connection reset"),
+        Arrays.asList(
+            "Server VM warning",
+            "XML libraries not available",
+            "Connection reset",
+            " uses BTraceUtils, "),
         Arrays.asList("[traced app]", "[btrace out]"),
         stdout,
         stderr);
@@ -1614,7 +1622,11 @@ public abstract class RuntimeTest {
             completion,
             timeout,
             debugBTrace,
-            Arrays.asList("Server VM warning", "XML libraries not available", "Connection reset"),
+            Arrays.asList(
+                "Server VM warning",
+                "XML libraries not available",
+                "Connection reset",
+                " uses BTraceUtils, "),
             Arrays.asList("[traced app]", "[btrace out]"),
             stdout,
             stderr);
@@ -1740,7 +1752,9 @@ public abstract class RuntimeTest {
                 "sun.misc.Unsafe::arrayBaseOffset",
                 "Please consider reporting this to the maintainers of class",
                 "org.jctools.util.UnsafeAccess",
-                "A restricted method"),
+                "A restricted method",
+                // old-style test probes on purpose: the compiler names the extensions they need
+                " uses BTraceUtils, "),
             Arrays.asList("[traced app]", "[btrace out]"),
             stdout,
             stderr);

@@ -17,7 +17,6 @@
 package io.btrace.instr;
 
 import io.btrace.core.ArgsMap;
-import io.btrace.core.BTraceUtils;
 import io.btrace.core.LinkingFlag;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Duration;
@@ -106,7 +105,7 @@ public abstract class Constants {
   public static final String LINKING_FLAG_INTERNAL = LINKING_FLAG_TYPE.getInternalName();
 
   // BTrace specific stuff
-  public static final String BTRACE_UTILS = Type.getInternalName(BTraceUtils.class);
+  public static final String BTRACE_UTILS = "io/btrace/core/BTraceUtils";
   public static final String BTRACE_DSL = "io/btrace/BTrace";
   public static final String BTRACE_BOOTSTRAP = "io/btrace/runtime/BTraceBootstrap";
   public static final String INDY_DISPATCHER = "io/btrace/runtime/IndyDispatcher";

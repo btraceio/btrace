@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+// The BTraceUtils API of BTrace 3.0, as native methods without bodies. Only the script compiler
+// reads it, so old scripts still compile; the agent rewrites the calls when it loads a probe
+// (btrace-agent io.btrace.instr.BTraceUtilsCalls). The distribution packs it in its own masked
+// section, so no class loader in a traced JVM ever loads it.
+compileJava {
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+}
+
+dependencies {
+    compileOnly project(':btrace-core')
+}
