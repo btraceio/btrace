@@ -14,11 +14,7 @@
 #   2. Test scripts that never lost their original header. They are not shipped in any
 #      release artifact and keep that header as it is.
 # 1. Files with at least 30% Sun Microsystems code
-btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java
 btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
-btrace-core/src/main/java/io/btrace/core/Messages.java
-btrace-core/src/main/java/io/btrace/core/VerifierException.java
-btrace-core/src/main/java/io/btrace/core/types/BTraceMap.java
 btrace-dist/src/main/resources/samples/AWTEventTracer.java
 btrace-dist/src/main/resources/samples/AllLines.java
 btrace-dist/src/main/resources/samples/AllSync.java

@@ -17,11 +17,7 @@ each ships its LICENSE and NOTICE.
 
 Files containing original Sun Microsystems code:
 
-  btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java
   btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
-  btrace-core/src/main/java/io/btrace/core/Messages.java
-  btrace-core/src/main/java/io/btrace/core/VerifierException.java
-  btrace-core/src/main/java/io/btrace/core/types/BTraceMap.java
   btrace-dist/src/main/resources/samples/AWTEventTracer.java
   btrace-dist/src/main/resources/samples/AllLines.java
   btrace-dist/src/main/resources/samples/AllSync.java
