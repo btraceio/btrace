@@ -1517,7 +1517,7 @@ public abstract class RuntimeTest {
               @Override
               public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
                   throws IOException {
-                if (file.toString().endsWith(trace)) {
+                if (file.toString().replace('\\', '/').endsWith(trace)) {
                   tracePath[0] = file;
                   return FileVisitResult.TERMINATE;
                 }
