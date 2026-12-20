@@ -16,6 +16,8 @@
  */
 package io.btrace;
 
+import io.btrace.core.extensions.ExtensionValue;
+
 /**
  * Converts values to text without running application code, so that tracing scripts can safely
  * produce text while the traced application is running.
@@ -25,9 +27,10 @@ final class DslStrings {
   private DslStrings() {}
 
   /**
-   * Returns a safe textual form of {@code value}. Only objects of bootstrap-loaded classes are
-   * asked for their {@code toString()}. Enum constants of other classes give their name. Any other
-   * object gives its identity form.
+   * Returns a safe textual form of {@code value}. Only objects of bootstrap-loaded classes and
+   * {@link ExtensionValue}s (such as the handles extension services return) are asked for their
+   * {@code toString()}. Enum constants of other classes give their name. Any other object gives its
+   * identity form.
    *
    * @param value the value to convert, may be {@code null}
    * @return the text for {@code value}, never {@code null}
@@ -40,7 +43,7 @@ final class DslStrings {
       return (String) value;
     }
     Class<?> clazz = value.getClass();
-    if (clazz.getClassLoader() == null) {
+    if (clazz.getClassLoader() == null || value instanceof ExtensionValue) {
       try {
         String s = value.toString();
         return s != null ? s : "null";

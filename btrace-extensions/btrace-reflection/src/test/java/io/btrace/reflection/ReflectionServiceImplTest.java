@@ -80,6 +80,13 @@ class ReflectionServiceImplTest {
     assertEquals(3L, s.getLong(s.field(Base.class, "counter")));
   }
 
+  /** Probes that printed the {@code Field} from {@code BTraceUtils.field} print the same now. */
+  @Test
+  void fieldHandlePrintsLikeTheReflectField() throws Exception {
+    FieldRef hidden = service().field(Sub.class, "hidden");
+    assertEquals(Base.class.getDeclaredField("hidden").toString(), String.valueOf(hidden));
+  }
+
   @Test
   void refusesWhatItCannotRead() throws Exception {
     ReflectionServiceImpl s = service();

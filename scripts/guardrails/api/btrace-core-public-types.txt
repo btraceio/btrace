@@ -111,6 +111,7 @@ io.btrace.core.extensions.ExtensionConfigurator
 io.btrace.core.extensions.ExtensionContext
 io.btrace.core.extensions.ExtensionDescriptor
 io.btrace.core.extensions.ExtensionException
+io.btrace.core.extensions.ExtensionValue
 io.btrace.core.extensions.ExternalType
 io.btrace.core.extensions.ExternalTypeResolutionException
 io.btrace.core.extensions.Permission

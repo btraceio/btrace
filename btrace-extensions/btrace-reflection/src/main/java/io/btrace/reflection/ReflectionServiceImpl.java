@@ -17,6 +17,7 @@
 package io.btrace.reflection;
 
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.ExtensionValue;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
@@ -24,11 +25,17 @@ import java.lang.reflect.Modifier;
 public final class ReflectionServiceImpl extends Extension implements ReflectionService {
 
   /** The opaque handle given to scripts; holds the accessible field. */
-  private static final class Ref implements FieldRef {
+  private static final class Ref implements FieldRef, ExtensionValue {
     private final Field field;
 
     private Ref(Field field) {
       this.field = field;
+    }
+
+    // printed (BTrace.str) like the java.lang.reflect.Field that BTraceUtils.field returned before
+    @Override
+    public String toString() {
+      return field.toString();
     }
   }
 

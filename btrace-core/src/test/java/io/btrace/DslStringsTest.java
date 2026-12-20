@@ -19,6 +19,7 @@ package io.btrace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.btrace.core.extensions.ExtensionValue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +40,14 @@ class DslStringsTest {
     @Override
     public String toString() {
       throw new AssertionError("application code must not run");
+    }
+  }
+
+  /** Stands in for a handle an extension service returns. */
+  static final class ExtensionHandle implements ExtensionValue {
+    @Override
+    public String toString() {
+      return "handle";
     }
   }
 
@@ -91,6 +100,12 @@ class DslStringsTest {
     assertEquals(
         AppObject.class.getName() + "@" + Integer.toHexString(System.identityHashCode(o)),
         DslStrings.str(o));
+  }
+
+  /** Old probes printed {@code str(field(...))}; the handle that replaced the field prints too. */
+  @Test
+  void extensionValuesDescribeThemselves() {
+    assertEquals("handle", DslStrings.str(new ExtensionHandle()));
   }
 
   @Test
