@@ -994,72 +994,6 @@ public final class BTraceRuntime {
     return getRt().isBootstrapClass(className);
   }
 
-  static void printSnapshot(String name, Profiler.Snapshot snapshot) {
-    getRt().sendGridData(name, snapshot.getGridData());
-  }
-
-  /**
-   * Prints profiling snapshot using the provided format
-   *
-   * @param name The name of the aggregation to be used in the textual output
-   * @param snapshot The snapshot to print
-   * @param format The format to use. It mimics {@linkplain String#format(java.lang.String,
-   *     java.lang.Object[]) } behaviour with the addition of the ability to address the key title
-   *     as a 0-indexed item
-   * @see String#format(java.lang.String, java.lang.Object[])
-   */
-  static void printSnapshot(String name, Profiler.Snapshot snapshot, String format) {
-    getRt().sendGridData(name, snapshot.getGridData(), format);
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#newProfiler()
-   */
-  static Profiler newProfiler() {
-    return getRt().newProfiler();
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#newProfiler(int)
-   */
-  static Profiler newProfiler(int expectedMethodCnt) {
-    return getRt().newProfiler(expectedMethodCnt);
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#recordEntry(Profiler, java.lang.String)
-   */
-  static void recordEntry(Profiler profiler, String methodName) {
-    profiler.recordEntry(methodName);
-  }
-
-  // profiling related methods
-
-  /**
-   * @see BTraceUtils.Profiling#recordExit(Profiler, java.lang.String, long)
-   */
-  static void recordExit(Profiler profiler, String methodName, long duration) {
-    profiler.recordExit(methodName, duration);
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#snapshot(Profiler)
-   */
-  static Profiler.Snapshot snapshot(Profiler profiler) {
-    return profiler.snapshot();
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#snapshotAndReset(Profiler)
-   */
-  static Profiler.Snapshot snapshotAndReset(Profiler profiler) {
-    return profiler.snapshot(true);
-  }
-
-  static void resetProfiler(Profiler profiler) {
-    profiler.reset();
-  }
-
   static ClassLoader getCallerClassloader(int stackDec) {
     return getRt().getCallerClassLoader(stackDec + 1);
   }
@@ -1114,10 +1048,6 @@ public final class BTraceRuntime {
     String $(int n);
 
     String $(String key);
-
-    Profiler newProfiler();
-
-    Profiler newProfiler(int expectedMethodCnt);
 
     String resolveFileName(String name);
 

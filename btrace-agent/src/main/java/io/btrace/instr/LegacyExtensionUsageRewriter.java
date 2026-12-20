@@ -60,6 +60,10 @@ import org.slf4j.LoggerFactory;
  *       registers itself with {@code PropertyMBeans} in {@code btrace-jmx} when the probe starts.
  * </ul>
  *
+ * <p>A probe that uses the method profiler ({@code BTraceUtils.Profiling} or a {@code Profiler}
+ * field), which was removed in 3.1.0, is refused with a {@link io.btrace.core.VerifierException}.
+ * Every probe passes through here, trusted or not, so the check cannot be skipped.
+ *
  * <p>The rewrite expects preprocessed bytecode: the start actions are inserted just before the
  * runtime is started in the static initializer. It runs at the end of preprocessing and again when
  * a persisted probe is loaded, so it is idempotent: a start action already present is not added
@@ -71,6 +75,8 @@ final class LegacyExtensionUsageRewriter {
   private static final String BTRACE_UTILS = "io/btrace/core/BTraceUtils";
   private static final String BTRACE_UTILS_COUNTERS = BTRACE_UTILS + "$Counters";
   private static final String BTRACE_UTILS_D = BTRACE_UTILS + "$D";
+  private static final String BTRACE_UTILS_PROFILING = BTRACE_UTILS + "$Profiling";
+  private static final String PROFILER_DESC = "Lio/btrace/core/Profiler;";
   private static final String RUNTIME_BRIDGE = "io/btrace/core/BTraceRuntimeBridge";
   private static final String RUNTIME_BRIDGE_DESC = "L" + RUNTIME_BRIDGE + ";";
   // where ProbeUpgradeVisitor_1_2 points the static runtime calls of 1.x probes
@@ -149,6 +155,7 @@ final class LegacyExtensionUsageRewriter {
   }
 
   private static boolean rewrite(ClassNode cn, boolean report) {
+    refuseProfiler(cn);
     boolean changed = false;
     boolean dtraceCalls = false;
     MethodNode clinit = null;
@@ -183,6 +190,27 @@ final class LegacyExtensionUsageRewriter {
 
   private static final int CHANGED = 1;
   private static final int DTRACE = 2;
+
+  /** Refuses a probe that uses the method profiler, which was removed in 3.1.0. */
+  private static void refuseProfiler(ClassNode cn) {
+    for (FieldNode fn : cn.fields) {
+      if (fn.desc.contains(PROFILER_DESC)) {
+        Verifier.reportError("profiler.removed", cn.name + "." + fn.name);
+      }
+    }
+    for (MethodNode mn : cn.methods) {
+      if (mn.desc.contains(PROFILER_DESC)) {
+        Verifier.reportError("profiler.removed", cn.name + "." + mn.name + mn.desc);
+      }
+      for (AbstractInsnNode insn : mn.instructions) {
+        if (insn instanceof MethodInsnNode
+            && BTRACE_UTILS_PROFILING.equals(((MethodInsnNode) insn).owner)) {
+          MethodInsnNode min = (MethodInsnNode) insn;
+          Verifier.reportError("profiler.removed", "Profiling." + min.name + min.desc);
+        }
+      }
+    }
+  }
 
   private static int rewriteCalls(MethodNode mn) {
     int result = 0;

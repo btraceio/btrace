@@ -20,8 +20,6 @@ import com.sun.management.HotSpotDiagnosticMXBean;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeBridge;
-import io.btrace.core.BTraceUtils;
-import io.btrace.core.Profiler;
 import io.btrace.core.comm.Command;
 import io.btrace.core.comm.CommandListener;
 import io.btrace.core.comm.ErrorCommand;
@@ -38,7 +36,6 @@ import io.btrace.core.handlers.EventHandler;
 import io.btrace.core.handlers.ExitHandler;
 import io.btrace.core.handlers.LowMemoryHandler;
 import io.btrace.core.handlers.TimerHandler;
-import io.btrace.runtime.profiling.MethodInvocationProfiler;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
@@ -726,23 +723,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   // Direct access to extension implementations is not supported; services are injected via
   // invokedynamic and resolved by the bridge.
-
-  // profiling related methods
-  /**
-   * @see BTraceUtils.Profiling#newProfiler()
-   */
-  @Override
-  public final Profiler newProfiler() {
-    return new MethodInvocationProfiler(600);
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#newProfiler(int)
-   */
-  @Override
-  public final Profiler newProfiler(int expectedMethodCnt) {
-    return new MethodInvocationProfiler(expectedMethodCnt);
-  }
 
   @Override
   public final RuntimeMXBean getRuntimeMXBean() {

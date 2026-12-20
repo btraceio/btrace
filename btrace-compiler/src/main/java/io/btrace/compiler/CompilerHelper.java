@@ -398,6 +398,12 @@ class CompilerHelper {
           hints.add(
               "the annotations are in io.btrace.core.annotations, and are imported automatically.");
         }
+      } else if (diagnostic.getCode() != null
+          && diagnostic.getCode().startsWith("compiler.err.cant.resolve")
+          && (message.contains("Profiling") || message.contains("Profiler"))) {
+        hints.add(
+            "the method profiler (BTraceUtils.Profiling and io.btrace.core.Profiler) was removed in"
+                + " BTrace 3.1.0.");
       } else if ("compiler.err.ref.ambiguous".equals(diagnostic.getCode())
           && message.contains("io.btrace.BTrace")) {
         hints.add(

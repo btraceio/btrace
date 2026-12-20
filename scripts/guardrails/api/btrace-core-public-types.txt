@@ -15,7 +15,6 @@ io.btrace.core.Messages
 io.btrace.core.MethodID
 io.btrace.core.PackGenerator
 io.btrace.core.PrefixMap
-io.btrace.core.Profiler
 io.btrace.core.SharedSettings
 io.btrace.core.VerifierException
 io.btrace.core.annotations.BTrace

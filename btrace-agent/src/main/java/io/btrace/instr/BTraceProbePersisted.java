@@ -702,7 +702,16 @@ public class BTraceProbePersisted implements BTraceProbe {
     dataHolder = cw.toByteArray();
   }
 
-  private void upgradeBytecode() {
+  private void upgradeBytecode() throws IOException {
+    try {
+      upgradeBytecode0();
+    } catch (VerifierException e) {
+      // a removed API (see LegacyExtensionUsageRewriter); refused like an @OnProbe pack
+      throw new IOException(e.getMessage(), e);
+    }
+  }
+
+  private void upgradeBytecode0() {
     // Upgrade com/sun/btrace → org/openjdk/btrace first, then migrate org/openjdk/btrace →
     // io/btrace so that probes compiled against either legacy namespace are fully remapped.
     fullData =
