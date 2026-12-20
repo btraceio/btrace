@@ -1622,10 +1622,9 @@ public class ContractCheck {
 }
 ```
 
-`btrace-contracts` is bundled with the distribution (already present under `$BTRACE_HOME/extensions/btrace-contracts/`), but its manifest declares the privileged `THREADS` permission, so allow it first (see Lesson 6) and then run:
+`btrace-contracts` is bundled with the distribution (already present under `$BTRACE_HOME/extensions/btrace-contracts/`) and needs no privileged permission, so run:
 
 ```bash
-btracex policy set --allowExtensions btrace-contracts
 btrace <PID> ContractCheck.java
 ```
 
@@ -1754,10 +1753,9 @@ public class LlmTrace {
 }
 ```
 
-`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install <zip>`). Its manifest declares the privileged `THREADS` permission, so allow it first (see Lesson 6) and then run:
+`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install <zip>`). It needs no privileged permission, so run:
 
 ```bash
-btracex policy set --allowExtensions btrace-llm-trace
 btrace <PID> LlmTrace.java
 ```
 
@@ -1881,10 +1879,9 @@ public class RagPipeline {
 }
 ```
 
-Both extensions are bundled under `$BTRACE_HOME/extensions/`; allow them (both declare the privileged `THREADS` permission) and run:
+Both extensions are bundled under `$BTRACE_HOME/extensions/` and need no privileged permission; run:
 
 ```bash
-btracex policy set --allowExtensions btrace-rag-quality,btrace-llm-trace
 btrace <PID> RagPipeline.java
 ```
 
@@ -1979,10 +1976,9 @@ public class OnnxTrace {
 }
 ```
 
-`btrace-gpu-bridge` is bundled under `$BTRACE_HOME/extensions/`; allow it (it declares the privileged `THREADS` permission) and run:
+`btrace-gpu-bridge` is bundled under `$BTRACE_HOME/extensions/` and needs no privileged permission; run:
 
 ```bash
-btracex policy set --allowExtensions btrace-gpu-bridge
 btrace <PID> OnnxTrace.java
 ```
 
@@ -1990,11 +1986,10 @@ btrace <PID> OnnxTrace.java
 
 #### Using multiple AI extensions together
 
-All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install <zip>` for a third-party one). Each extension the script injects still has to be allowed:
+All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install <zip>` for a third-party one). None of the four needs a privileged permission, so no policy change is needed:
 
 ```bash
 btracex list
-btracex policy set --allowExtensions btrace-llm-trace,btrace-rag-quality,btrace-gpu-bridge,btrace-contracts
 btrace <PID> MyAIObservability.java
 ```
 

@@ -549,11 +549,11 @@ privileged ones only need to be allowed (`allowExtensions=<id>` or the policy fi
 |--------------|---------------|-------------------|------------|
 | `btrace-metrics` | BTrace HDR Histogram | `io.btrace.metrics.MetricsService` | yes (`THREADS`, `REFLECTION`, `CLASSLOADER`) |
 | `btrace-statsd` | BTrace StatsD | `io.btrace.statsd.Statsd` | yes (`NETWORK`) |
-| `btrace-otel` | BTrace OpenTelemetry | `io.btrace.otel.OTel` | yes (`NETWORK`, `THREADS`) |
-| `btrace-contracts` | BTrace Contracts | `io.btrace.contracts.ContractService` | yes (`THREADS`) |
-| `btrace-llm-trace` | BTrace LLM Tracing | `io.btrace.llm.LlmTraceService` | yes (`THREADS`) |
-| `btrace-rag-quality` | BTrace RAG Quality | `io.btrace.rag.RagQualityService` | yes (`THREADS`) |
-| `btrace-gpu-bridge` | BTrace GPU Bridge | `io.btrace.gpu.GpuBridgeService` | yes (`THREADS`) |
+| `btrace-otel` | BTrace OpenTelemetry | `io.btrace.otel.OTel` | yes (`NETWORK`, `THREADS`, `CLASSLOADER`, `SYSTEM_PROPS`) |
+| `btrace-contracts` | BTrace Contracts | `io.btrace.contracts.ContractService` | no |
+| `btrace-llm-trace` | BTrace LLM Tracing | `io.btrace.llm.LlmTraceService` | no |
+| `btrace-rag-quality` | BTrace RAG Quality | `io.btrace.rag.RagQualityService` | no |
+| `btrace-gpu-bridge` | BTrace GPU Bridge | `io.btrace.gpu.GpuBridgeService` | no |
 | `btrace-utils` | BTrace Utilities | `io.btrace.utils.PrinterService` | no |
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;

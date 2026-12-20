@@ -106,6 +106,12 @@ class BytecodePermissionRuleTableTest {
   }
 
   @Test
+  void messagingRules() {
+    assertCall("io/btrace/core/extensions/ExtensionContext", "send", "MESSAGING");
+    assertCall("io/btrace/core/extensions/ExtensionContext", "getArgs");
+  }
+
+  @Test
   void threadRules() {
     assertCall("java/lang/Thread", "start", "THREADS");
     assertCall("java/lang/Thread", "<init>", "THREADS");
@@ -120,6 +126,15 @@ class BytecodePermissionRuleTableTest {
     assertCall("java/lang/Thread", "getContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/lang/Thread", "setContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/util/concurrent/Executors", "newCachedThreadPool", "THREADS");
+    assertCall("java/util/concurrent/ThreadPoolExecutor", "execute", "THREADS");
+    assertCall("java/util/concurrent/CompletableFuture", "supplyAsync", "THREADS");
+    assertCall("java/util/concurrent/ForkJoinPool", "commonPool", "THREADS");
+    assertCall("java/util/concurrent/atomic/AtomicInteger", "incrementAndGet");
+    assertCall("java/util/concurrent/locks/ReentrantLock", "lock");
+    assertCall("java/util/concurrent/ConcurrentHashMap", "put");
+    assertCall("java/util/concurrent/ConcurrentHashMap$KeySetView", "iterator");
+    assertCall("java/util/concurrent/CountDownLatch", "await");
+    assertCall("java/util/concurrent/TimeUnit", "toNanos");
   }
 
   @Test

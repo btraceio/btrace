@@ -72,6 +72,7 @@ public final class BytecodePermissionRules {
   private static final String JFR_EVENTS = "JFR_EVENTS";
   private static final String ENVIRONMENT = "ENVIRONMENT";
   private static final String JVM_CONTROL = "JVM_CONTROL";
+  private static final String MESSAGING = "MESSAGING";
 
   private static final Set<String> PERMISSION_NAMES =
       Collections.unmodifiableSet(
@@ -251,7 +252,7 @@ public final class BytecodePermissionRules {
     if (owner.equals("java/lang/Thread")) {
       onThreadCall(name, permissions);
     }
-    if (owner.startsWith("java/util/concurrent/")) {
+    if (owner.startsWith("java/util/concurrent/") && !isPassiveConcurrency(owner)) {
       permissions.add(THREADS);
     }
     if (owner.equals("sun/misc/Unsafe") || owner.equals("jdk/internal/misc/Unsafe")) {
@@ -286,6 +287,9 @@ public final class BytecodePermissionRules {
     }
     if (owner.equals("java/lang/management/MemoryMXBean") && name.equals("gc")) {
       permissions.add(JVM_CONTROL);
+    }
+    if (owner.equals("io/btrace/core/extensions/ExtensionContext") && name.equals("send")) {
+      permissions.add(MESSAGING);
     }
     onManagementCall(owner, name, permissions);
     if (owner.startsWith("jdk/jfr/") || owner.startsWith("io/btrace/core/jfr/")) {
@@ -327,6 +331,57 @@ public final class BytecodePermissionRules {
   private static final Set<String> THREAD_INSPECTION =
       new HashSet<>(
           Arrays.asList("getAllStackTraces", "getStackTrace", "activeCount", "enumerate"));
+
+  /**
+   * {@code java.util.concurrent} types that never run code on another thread: atomics, locks,
+   * concurrent collections, synchronizers and the exceptions and units they use. Every other type
+   * there (executors, {@code ForkJoinPool}, {@code CompletableFuture}, {@code ThreadFactory}, and
+   * anything added later) is treated as starting threads.
+   */
+  private static final Set<String> PASSIVE_CONCURRENCY =
+      new HashSet<>(
+          Arrays.asList(
+              "ArrayBlockingQueue",
+              "BlockingDeque",
+              "BlockingQueue",
+              "BrokenBarrierException",
+              "CancellationException",
+              "ConcurrentHashMap",
+              "ConcurrentLinkedDeque",
+              "ConcurrentLinkedQueue",
+              "ConcurrentMap",
+              "ConcurrentNavigableMap",
+              "ConcurrentSkipListMap",
+              "ConcurrentSkipListSet",
+              "CopyOnWriteArrayList",
+              "CopyOnWriteArraySet",
+              "CountDownLatch",
+              "CyclicBarrier",
+              "DelayQueue",
+              "Delayed",
+              "ExecutionException",
+              "Exchanger",
+              "LinkedBlockingDeque",
+              "LinkedBlockingQueue",
+              "LinkedTransferQueue",
+              "Phaser",
+              "PriorityBlockingQueue",
+              "Semaphore",
+              "SynchronousQueue",
+              "ThreadLocalRandom",
+              "TimeUnit",
+              "TimeoutException",
+              "TransferQueue"));
+
+  private static boolean isPassiveConcurrency(String owner) {
+    String rest = owner.substring("java/util/concurrent/".length());
+    if (rest.startsWith("atomic/") || rest.startsWith("locks/")) {
+      return true;
+    }
+    // nested types (ConcurrentHashMap$KeySetView and the like) follow their outer type
+    int nested = rest.indexOf('$');
+    return PASSIVE_CONCURRENCY.contains(nested < 0 ? rest : rest.substring(0, nested));
+  }
 
   private static void onThreadCall(String name, Set<String> permissions) {
     if (THREAD_READS.contains(name)) {
