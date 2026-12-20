@@ -137,6 +137,14 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-dump",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-env",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-ext-test",
       "btrace-core"
     ],
@@ -145,7 +153,15 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-jfr",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-jmx",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-jvmcontrol",
       "btrace-core"
     ],
     [
@@ -154,6 +170,10 @@
     ],
     [
       "btrace-extensions:btrace-llm-trace",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-memory",
       "btrace-core"
     ],
     [
@@ -170,6 +190,10 @@
     ],
     [
       "btrace-extensions:btrace-statsd",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-sysprops",
       "btrace-core"
     ],
     [

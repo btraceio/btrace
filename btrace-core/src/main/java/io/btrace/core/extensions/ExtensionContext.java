@@ -48,6 +48,20 @@ public interface ExtensionContext {
   ArgsMap getArgs();
 
   /**
+   * Where a file an extension writes for the script goes: the same rules as other BTrace output
+   * files. The name may not contain a directory; the result is under {@code
+   * btrace<argument>/<script class>/} in the traced JVM's working directory.
+   *
+   * @param name the file name the script gave
+   * @return the path to write to
+   * @throws IllegalArgumentException if the name contains a directory
+   * @since 3.1.0
+   */
+  default String resolveFileName(String name) {
+    throw new UnsupportedOperationException("resolveFileName");
+  }
+
+  /**
    * Returns the fully qualified name of the script class using this extension.
    *
    * @return script class name

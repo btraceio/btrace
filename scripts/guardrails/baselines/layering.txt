@@ -15,3 +15,12 @@ import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.
 import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.Property  # test of the annotation this extension provides
 split-package btrace-core/src/main/java/io/btrace/core/annotations:btrace-extensions/btrace-jmx,btrace-extensions/btrace-jvmstat  # @Export and @Property keep their io.btrace.core.annotations names so 2.x and 3.0 scripts and compiled probes still resolve; they live in GPLv2+CPE extensions
 literal btrace-core/src/main/java/io/btrace/ProbeSite.java:io.btrace.runtime.auxiliary  # probe handler classes live there; skipping their frames mirrors the runtime getCallerClass
+import btrace-extensions/btrace-env/src/main/java/io/btrace/env/EnvironmentServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-env/src/test/java/io/btrace/env/EnvironmentServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-sysprops/src/main/java/io/btrace/sysprops/SystemPropertiesServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-sysprops/src/test/java/io/btrace/sysprops/SystemPropertiesServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-dump/src/test/java/io/btrace/dump/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-env/src/test/java/io/btrace/env/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-sysprops/src/test/java/io/btrace/sysprops/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrService.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it
+import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrServiceImpl.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it

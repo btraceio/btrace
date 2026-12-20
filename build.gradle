@@ -35,14 +35,20 @@ subprojects {
 // Central as io.btrace:<id>:<version>. Example and test extensions are deliberately absent.
 ext.releaseExtensionProjects = [
     ':btrace-extensions:btrace-contracts',
+    ':btrace-extensions:btrace-dump',
+    ':btrace-extensions:btrace-env',
     ':btrace-extensions:btrace-gpu-bridge',
+    ':btrace-extensions:btrace-jfr',
     ':btrace-extensions:btrace-jmx',
+    ':btrace-extensions:btrace-jvmcontrol',
     ':btrace-extensions:btrace-jvmstat',
     ':btrace-extensions:btrace-llm-trace',
+    ':btrace-extensions:btrace-memory',
     ':btrace-extensions:btrace-metrics',
     ':btrace-extensions:btrace-otel',
     ':btrace-extensions:btrace-rag-quality',
     ':btrace-extensions:btrace-statsd',
+    ':btrace-extensions:btrace-sysprops',
     ':btrace-extensions:btrace-utils'
 ]
 

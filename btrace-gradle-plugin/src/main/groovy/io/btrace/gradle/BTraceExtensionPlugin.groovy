@@ -1015,8 +1015,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             methods.each { m ->
                                 def ret = m.returnType
                                 def params = []
-                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.name + " p" + idx) }
-                                w.println("  public ${ret.name} ${m.name}(${params.join(', ')}) {")
+                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.canonicalName + " p" + idx) }
+                                w.println("  public ${ret.canonicalName} ${m.name}(${params.join(', ')}) {")
                                 if (ret == Void.TYPE) {
                                     w.println("    return;")
                                 } else if (ret.isPrimitive()) {
@@ -1088,8 +1088,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             methods.each { m ->
                                 def ret = m.returnType
                                 def params = []
-                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.name + " p" + idx) }
-                                w.println("  public ${ret.name} ${m.name}(${params.join(', ')}) {")
+                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.canonicalName + " p" + idx) }
+                                w.println("  public ${ret.canonicalName} ${m.name}(${params.join(', ')}) {")
                                 w.println("    throw unavailable();")
                                 w.println("  }")
                             }

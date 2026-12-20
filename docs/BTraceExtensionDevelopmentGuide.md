@@ -439,7 +439,8 @@ the metadata against your code.
 Before the agent links your implementation it scans the implementation classes itself, with the
 same rules the plugin's build-time scan uses, and compares the result with
 `BTrace-Extension-Permissions`. If the code uses a privileged permission (`FILE_WRITE`, `NETWORK`,
-`THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`) that the manifest does not declare, the
+`THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`, `UNLIMITED_MEMORY`, `ENVIRONMENT`,
+`JVM_CONTROL`) that the manifest does not declare, the
 extension is treated as privileged and blocked unless the operator has allowed it, and the client is
 told which permissions were missing. An extension the operator has allowed still links, with a
 warning naming the undeclared permissions. See

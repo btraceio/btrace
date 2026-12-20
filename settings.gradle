@@ -54,6 +54,12 @@ include 'btrace-extensions:btrace-gpu-bridge'
 include 'btrace-extensions:btrace-otel'
 include 'btrace-extensions:btrace-jvmstat'
 include 'btrace-extensions:btrace-jmx'
+include 'btrace-extensions:btrace-dump'
+include 'btrace-extensions:btrace-env'
+include 'btrace-extensions:btrace-jfr'
+include 'btrace-extensions:btrace-jvmcontrol'
+include 'btrace-extensions:btrace-memory'
+include 'btrace-extensions:btrace-sysprops'
 
 dependencyResolutionManagement {
     versionCatalogs {

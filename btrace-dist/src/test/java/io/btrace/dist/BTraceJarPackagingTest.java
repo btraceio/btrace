@@ -46,14 +46,20 @@ class BTraceJarPackagingTest {
           new HashSet<>(
               Arrays.asList(
                   "btrace-contracts",
+                  "btrace-dump",
+                  "btrace-env",
                   "btrace-gpu-bridge",
+                  "btrace-jfr",
                   "btrace-jmx",
+                  "btrace-jvmcontrol",
                   "btrace-jvmstat",
                   "btrace-llm-trace",
+                  "btrace-memory",
                   "btrace-metrics",
                   "btrace-otel",
                   "btrace-rag-quality",
                   "btrace-statsd",
+                  "btrace-sysprops",
                   "btrace-utils")));
 
   @Test
