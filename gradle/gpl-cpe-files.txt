@@ -18,17 +18,6 @@ btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java
 btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
 btrace-core/src/main/java/io/btrace/core/Messages.java
 btrace-core/src/main/java/io/btrace/core/VerifierException.java
-btrace-core/src/main/java/io/btrace/core/comm/Command.java
-btrace-core/src/main/java/io/btrace/core/comm/CommandListener.java
-btrace-core/src/main/java/io/btrace/core/comm/DataCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/EventCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/ExitCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/GridDataCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/NumberDataCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/NumberMapDataCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/RenameCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/StringMapDataCommand.java
-btrace-core/src/main/java/io/btrace/core/comm/WireIO.java
 btrace-core/src/main/java/io/btrace/core/types/BTraceMap.java
 btrace-dist/src/main/resources/samples/AWTEventTracer.java
 btrace-dist/src/main/resources/samples/AllLines.java

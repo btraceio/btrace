@@ -1,0 +1,63 @@
+Command: 19 shared 6-word runs
+    abstract void read objectinput in throws
+    abstract void write objectoutput out throws
+    in throws ioexception classnotfoundexception public final
+    ioexception classnotfoundexception public final byte gettype
+    ioexception protected abstract void read objectinput
+    objectinput in throws ioexception classnotfoundexception public
+    objectoutput out throws ioexception protected abstract
+    out throws ioexception protected abstract void
+    protected abstract void read objectinput in
+    protected abstract void write objectoutput out
+    protected command byte type boolean urgent
+    read objectinput in throws ioexception classnotfoundexception
+    throws ioexception classnotfoundexception public final byte
+    throws ioexception protected abstract void read
+    true protected command byte type boolean
+    type true protected command byte type
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+    write objectoutput out throws ioexception protected
+CommandListener: 0 shared 6-word runs
+DataCommand: 9 shared 6-word runs
+    abstract class datacommand extends command implements
+    byte type string name boolean urgent
+    class datacommand extends command implements printablecommand
+    command implements printablecommand protected string name
+    datacommand byte type string name boolean
+    datacommand extends command implements printablecommand protected
+    extends command implements printablecommand protected string
+    public abstract class datacommand extends command
+    public datacommand byte type string name
+EventCommand: 1 shared 6-word runs
+    void write objectoutput out throws ioexception
+ExitCommand: 2 shared 6-word runs
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+GridDataCommand: 3 shared 6-word runs
+    read objectinput in throws ioexception classnotfoundexception
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+NumberDataCommand: 4 shared 6-word runs
+    public numberdatacommand string name number value
+    read objectinput in throws ioexception classnotfoundexception
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+NumberMapDataCommand: 4 shared 6-word runs
+    null null public numbermapdatacommand string name
+    read objectinput in throws ioexception classnotfoundexception
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+RenameCommand: 2 shared 6-word runs
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+StringMapDataCommand: 4 shared 6-word runs
+    null null public stringmapdatacommand string name
+    read objectinput in throws ioexception classnotfoundexception
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception
+WireIO: 4 shared 6-word runs
+    heartbeat is only supported by the
+    is only supported by the v2
+    only supported by the v2 protocol
+    public static final int version 1

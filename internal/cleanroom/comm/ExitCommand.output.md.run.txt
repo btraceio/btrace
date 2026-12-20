@@ -1,0 +1,10 @@
+started:        2026-12-20T11:12:00Z
+finished:       2026-12-20T11:12:11Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.erhaSEnwl6 (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/comm/ExitCommand.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/comm/ExitCommand.prompt.md sha256=016f093f9ed0530f952f24b5f3ab8d56550d3298fd30cb7bb945864cbaffcde1
+reply:          internal/cleanroom/comm/ExitCommand.output.md sha256=735e1589a01d97c1e09fab7b578431a1828eb084b5e68eaa30dfdff2784000aa
