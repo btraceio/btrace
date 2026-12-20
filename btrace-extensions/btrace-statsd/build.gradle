@@ -20,8 +20,10 @@ btraceExtension {
 
 dependencies {
     apiCompileOnly project(':btrace-core')
-    implImplementation project(':btrace-core')
+    // the agent provides btrace-core on the bootstrap path; do not shade it into the impl jar
+    implCompileOnly project(':btrace-core')
     implementation libs.slf4j
+    testImplementation project(':btrace-core')
     testImplementation libs.junit.jupiter
 }
 

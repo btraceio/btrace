@@ -31,8 +31,7 @@ final class PermissionScanner {
         sources.add(jarFile)
         classpath?.each { File f ->
             if (f == null || !f.exists()) return
-            def path = f.absolutePath
-            if (path.contains('/btrace-core') || path.contains('/btrace-runtime') || path.contains('/btrace-agent')) return
+            if (isProvidedByAgent(f)) return
             sources.add(f)
         }
 
@@ -60,6 +59,16 @@ final class PermissionScanner {
             }
         }
         return perms
+    }
+
+    /**
+     * Whether a class path entry is one of BTrace's own modules, which the agent provides and
+     * whose classes are not the extension's code. Paths are compared with '/' separators so
+     * that Windows paths match too.
+     */
+    static boolean isProvidedByAgent(File f) {
+        String path = f.absolutePath.replace(File.separatorChar, (char) '/')
+        return path.contains('/btrace-core') || path.contains('/btrace-runtime') || path.contains('/btrace-agent')
     }
 
     private static InputStream openClassStream(String internalName, List<File> sources) {

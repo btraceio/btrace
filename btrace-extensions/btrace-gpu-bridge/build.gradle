@@ -22,8 +22,10 @@ dependencies {
     apiCompileOnly 'org.jetbrains:annotations:26.1.0'
     apiCompileOnly project(':btrace-core')
     implCompileOnly 'org.jetbrains:annotations:26.1.0'
-    implImplementation project(':btrace-core')
+    // the agent provides btrace-core on the bootstrap path; do not shade it into the impl jar
+    implCompileOnly project(':btrace-core')
 
+    testImplementation project(':btrace-core')
     testImplementation libs.junit.jupiter
 }
 

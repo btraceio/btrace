@@ -61,6 +61,22 @@ class PermissionScannerTest {
     }
 
     @Test
+    void btraceModulesOnTheClassPathAreNotScanned() throws IOException {
+        // btrace-core's own classes are provided by the agent, not part of the extension; the
+        // check must match whatever separator the platform's paths use
+        Path coreLibs = Files.createDirectories(tempDir.resolve("btrace-core").resolve("libs"));
+        File impl = jar("impl.jar", "ext/Impl", calling("ext/Impl", "ext/dep/Helper"));
+        File core =
+                jar(
+                        "btrace-core/libs/core.jar",
+                        "ext/dep/Helper",
+                        calling("ext/dep/Helper", "java/net/Socket"));
+        assertTrue(PermissionScanner.isProvidedByAgent(core), core.getPath());
+        assertEquals(
+                Collections.emptySet(), PermissionScanner.scan(impl, Collections.singletonList(core)));
+    }
+
+    @Test
     void theRulesAreNotCopiedIntoThePlugin() throws IOException {
         // The shared class must come from btrace-core's source tree, compiled into this build.
         Path pluginSources = Path.of(System.getProperty("btrace.test.pluginBuildFile")).getParent();
