@@ -1,35 +1,25 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Return;
-import io.btrace.core.annotations.Self;
 import io.btrace.core.annotations.TLS;
 
 import java.net.InetAddress;
@@ -38,124 +28,153 @@ import java.net.Socket;
 import java.net.SocketAddress;
 import java.nio.channels.SocketChannel;
 
-import static io.btrace.core.BTraceUtils.Strings;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * This example tracks all server socket creations
- * and client socket accepts.
- * <br>
- * Also, it shows how to use shared methods.
+ * Tracks server sockets in the traced application. It reports when a server
+ * socket is created, when it is bound to an address and when it accepts a
+ * client connection. Both classic {@code java.net.ServerSocket} and NIO server
+ * socket channels ({@code sun.nio.ch.ServerSocketChannelImpl}) are covered.
+ * <p>
+ * The sample also shows how handlers can share code. A handler must not call
+ * another handler, so the common printing code is placed in
+ * {@code private static} helper methods that several handlers call.
+ * <p>
+ * Run it by attaching BTrace to a running Java process, for example
+ * {@code btrace <pid> SocketTracker.java}, and then let the application open
+ * server sockets and accept connections.
  */
 @BTrace
 public class SocketTracker {
+
+    /* Port passed to the ServerSocket constructor on this thread; -1 means "no port". */
     @TLS
     private static int port = -1;
+
+    /* Bind address passed to the ServerSocket constructor on this thread. */
     @TLS
     private static InetAddress inetAddr;
+
+    /* Address passed to bind(...) on this thread. */
     @TLS
     private static SocketAddress sockAddr;
 
+    /*
+     * ServerSocket(int port, int backlog, InetAddress bindAddr): remember the
+     * port and the address so the return handler can report them.
+     */
     @OnMethod(
-            clazz = "java.net.ServerSocket",
-            method = "<init>"
+        clazz = "java.net.ServerSocket",
+        method = "<init>"
     )
-    public static void onServerSocket(@Self ServerSocket self,
-                                      int p, int backlog, InetAddress bindAddr) {
+    public static void onServerSocket(int p, int backlog, InetAddress bindAddr) {
         port = p;
         inetAddr = bindAddr;
     }
 
+    /*
+     * Return from the same constructor overload: report what was recorded on
+     * entry, then reset the per-thread values.
+     */
     @OnMethod(
-            clazz = "java.net.ServerSocket",
-            method = "<init>",
-            type = "void (int, int, java.net.InetAddress)",
-            location = @Location(Kind.RETURN)
+        clazz = "java.net.ServerSocket",
+        method = "<init>",
+        type = "void (int, int, java.net.InetAddress)",
+        location = @Location(Kind.RETURN)
     )
-    public static void onSockReturn() {
+    public static void onServerSocketReturn() {
         if (port != -1) {
-            println("server socket at " + port);
+            println("server socket created at port " + str(port));
             port = -1;
         }
         if (inetAddr != null) {
-            println("server socket at " + inetAddr);
+            println("server socket created at " + str(inetAddr));
             inetAddr = null;
         }
     }
 
+    /* ServerSocket.bind(SocketAddress, int): remember the address. */
     @OnMethod(
-            clazz = "java.net.ServerSocket",
-            method = "bind"
+        clazz = "java.net.ServerSocket",
+        method = "bind"
     )
-    public static void onBind(@Self ServerSocket self, SocketAddress addr, int backlog) {
+    public static void onBind(SocketAddress addr, int backlog) {
         sockAddr = addr;
     }
 
+    /* Return from ServerSocket.bind(SocketAddress, int). */
     @OnMethod(
-            clazz = "java.net.ServerSocket",
-            method = "bind",
-            type = "void (java.net.SocketAddress, int)",
-            location = @Location(Kind.RETURN)
+        clazz = "java.net.ServerSocket",
+        method = "bind",
+        type = "void (java.net.SocketAddress, int)",
+        location = @Location(Kind.RETURN)
     )
     public static void onBindReturn() {
-        socketBound();
+        printBinding();
     }
 
+    /* ServerSocketChannelImpl.bind(SocketAddress, int): remember the address. */
     @OnMethod(
-            clazz = "sun.nio.ch.ServerSocketChannelImpl",
-            method = "bind"
+        clazz = "sun.nio.ch.ServerSocketChannelImpl",
+        method = "bind"
     )
-    public static void onBind(@Self Object self, SocketAddress addr, int backlog) {
+    public static void onChannelBind(SocketAddress addr, int backlog) {
         sockAddr = addr;
     }
 
+    /* Return from ServerSocketChannelImpl.bind(SocketAddress, int). */
     @OnMethod(
-            clazz = "sun.nio.ch.ServerSocketChannelImpl",
-            method = "bind",
-            type = "void (java.net.SocketAddress, int)",
-            location = @Location(Kind.RETURN)
+        clazz = "sun.nio.ch.ServerSocketChannelImpl",
+        method = "bind",
+        type = "java.nio.channels.ServerSocketChannel (java.net.SocketAddress, int)",
+        location = @Location(Kind.RETURN)
     )
-    public static void onBindReturn2() {
-        socketBound();
+    public static void onChannelBindReturn() {
+        printBinding();
     }
 
+    /* ServerSocket.accept() returned a connected client socket. */
     @OnMethod(
-            clazz = "java.net.ServerSocket",
-            method = "accept",
-            location = @Location(Kind.RETURN)
+        clazz = "java.net.ServerSocket",
+        method = "accept",
+        location = @Location(Kind.RETURN)
     )
     public static void onAcceptReturn(@Return Socket sock) {
-        clientSocketAcc(sock);
+        printAccepted(sock);
     }
 
+    /* ServerSocketChannelImpl.accept() returned a client channel (or null). */
     @OnMethod(
-            clazz = "sun.nio.ch.ServerSocketChannelImpl",
-            method = "socket",
-            location = @Location(Kind.RETURN)
+        clazz = "sun.nio.ch.ServerSocketChannelImpl",
+        method = "accept",
+        location = @Location(Kind.RETURN)
     )
-    public static void onSocket(@Return ServerSocket ssock) {
-        println(Strings.strcat("server socket at ", Strings.str(ssock)));
+    public static void onChannelAcceptReturn(@Return SocketChannel channel) {
+        printAccepted(channel);
     }
 
+    /* ServerSocketChannelImpl.socket() returned the channel's ServerSocket. */
     @OnMethod(
-            clazz = "sun.nio.ch.ServerSocketChannelImpl",
-            method = "accept",
-            location = @Location(Kind.RETURN)
+        clazz = "sun.nio.ch.ServerSocketChannelImpl",
+        method = "socket",
+        location = @Location(Kind.RETURN)
     )
-    public static void onAcceptReturn(@Return SocketChannel sockChan) {
-        clientSocketAcc(sockChan);
+    public static void onSocketReturn(@Return ServerSocket ssock) {
+        println("server socket created: " + str(ssock));
     }
 
-    private static void socketBound() {
+    /* Shared by both bind return handlers: report the address and clear it. */
+    private static void printBinding() {
         if (sockAddr != null) {
-            println("server socket bind " + sockAddr);
+            println("server socket bound to " + str(sockAddr));
             sockAddr = null;
         }
     }
 
-    private static void clientSocketAcc(Object obj) {
-        if (obj != null) {
-            println("client socket accept " + obj);
+    /* Shared by both accept return handlers: report the accepted connection. */
+    private static void printAccepted(Object conn) {
+        if (conn != null) {
+            println("client connection accepted: " + str(conn));
         }
     }
 }

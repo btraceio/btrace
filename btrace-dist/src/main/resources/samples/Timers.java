@@ -1,28 +1,19 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnTimer;
@@ -30,25 +21,41 @@ import io.btrace.core.annotations.OnTimer;
 import static io.btrace.core.BTraceUtils.*;
 
 /**
- * Demonstrates multiple timer probes with different periods to fire.
+ * Shows how to run several timers with different periods in one script.
+ * <p>
+ * When the script is loaded it prints the traced JVM's version and the time
+ * the JVM was started. After that, two timers run independently:
+ * <ul>
+ *   <li>every second, the JVM's uptime is printed;</li>
+ *   <li>every 3 seconds, the current time in milliseconds is printed.</li>
+ * </ul>
+ * Every timer line is prefixed with the period it comes from, so the output
+ * of the two timers can be told apart.
+ * <p>
+ * No special arguments are needed: attach the script to any running JVM.
  */
 @BTrace
 public class Timers {
 
-    // when starting print the target VM version and start time
+    // Runs once, when the script is loaded into the traced JVM.
     static {
-        println("vm version " + Sys.VM.vmVersion());
-        println("vm starttime " + Sys.VM.vmStartTime());
+        println("JVM version: " + Sys.VM.vmVersion());
+        println("JVM start time (ms): " + str(Sys.VM.vmStartTime()));
     }
 
+    /**
+     * Fires every 1000 ms and prints how long the traced JVM has been running.
+     */
     @OnTimer(1000)
-    public static void f() {
-        println("1000 msec: " + Sys.VM.vmUptime());
+    public static void everySecond() {
+        println("[1 s timer] JVM uptime (ms): " + str(Sys.VM.vmUptime()));
     }
 
+    /**
+     * Fires every 3000 ms and prints the current wall-clock time.
+     */
     @OnTimer(3000)
-    public static void f1() {
-        println("3000 msec: " + Time.millis());
+    public static void everyThreeSeconds() {
+        println("[3 s timer] current time (ms): " + str(Time.millis()));
     }
-
 }

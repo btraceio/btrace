@@ -1,73 +1,70 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Property;
-import io.btrace.core.annotations.Self;
 
-import static io.btrace.BTrace.println;
-import static io.btrace.BTrace.str;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * This sample demonstrates that you can expose a BTrace
- * class as a JMX MBean. After connecting BTrace to the
- * target application, connect VisualVM or jconsole or
- * any other JMX client to the same application.
+ * Publishes script state as a JMX MBean attribute.
  *
- * Needs the btrace-jmx extension, which ships with BTrace
- * and must be allowed in the target JVM's permission policy
- * because it reads the probe's fields reflectively:
+ * <p>The {@code @Property} field {@link #count} counts calls to
+ * {@code java.lang.Thread.start()} and is also printed every 2 seconds.
+ * While the script runs, a JMX client such as JConsole or VisualVM connected
+ * to the traced JVM shows {@code count} as an attribute of the script's MBean.
  *
+ * <p>This sample needs the {@code btrace-jmx} extension. The extension ships
+ * with the BTrace distribution, but it uses reflection on the script's fields,
+ * so the permission policy of the traced JVM must allow it first:
+ * <pre>
  *   btracex policy set --allowExtensions btrace-jmx
+ * </pre>
  *
- * The MBean is btrace:name=<name>, with the @BTrace(name)
- * value if the probe sets one and otherwise the loaded
- * probe class name, and is unregistered when the probe
- * exits.
+ * <p>The MBean is registered under the object name {@code btrace:name=<name>}.
+ * {@code <name>} is the script's {@code @BTrace(name = ...)} if one is given,
+ * and otherwise the class name of the loaded script. The MBean is unregistered
+ * when the script exits.
  */
 @BTrace
 public class ThreadCounterBean {
 
-    // @Property makes the count field to be exposed
-    // as an attribute of this MBean.
+    /**
+     * Number of threads started since the script was loaded.
+     * {@code @Property} publishes this field as an MBean attribute.
+     */
     @Property
     private static long count;
 
-    @OnMethod(
-            clazz = "java.lang.Thread",
-            method = "start"
-    )
-    public static void onnewThread(@Self Thread t) {
+    /**
+     * Runs on entry to {@code Thread.start()} and counts the call.
+     */
+    @OnMethod(clazz = "java.lang.Thread", method = "start")
+    public static void onThreadStart() {
         count++;
     }
 
+    /**
+     * Prints the current count every 2 seconds.
+     */
     @OnTimer(2000)
-    public static void ontimer() {
-        println(str(count));
+    public static void printCount() {
+        println("thread count = " + count);
     }
 }

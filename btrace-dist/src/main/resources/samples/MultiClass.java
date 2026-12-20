@@ -1,50 +1,58 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
 
-import static io.btrace.BTrace.println;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * This BTrace class demonstrates that we can
- * probe into multiple classes and methods by a
- * single probe specification using regular
- * expressions for class and/or method names as
- * given below. In the example, we put probe into
- * all readXXX methods of all InputStream classes.
+ * Shows how a single probe can cover many classes and many methods at once
+ * by using regular expressions in {@code @OnMethod}.
+ *
+ * <p>The probe below matches every method whose name starts with
+ * {@code read} in every class of the {@code java.io} package whose name
+ * contains {@code Input} (for example {@code java.io.FileInputStream},
+ * {@code java.io.BufferedInputStream}, {@code java.io.DataInputStream}).
+ * Each time such a method is entered, a line is printed naming the class.
+ *
+ * <p>A regular expression is written between slashes; inside a Java string
+ * literal the dot that should match a literal "." must be escaped as
+ * {@code \\.}.
+ *
+ * <p>Attach the script to any running Java application that reads input,
+ * for example: {@code btrace <pid> MultiClass.java}. Note that busy
+ * applications may produce a lot of output.
  */
 @BTrace
 public class MultiClass {
+
+    /**
+     * Runs on entry to any {@code read*} method of any {@code java.io}
+     * class whose name contains "Input".
+     *
+     * @param className the name of the class whose method was called
+     */
     @OnMethod(
-            clazz = "/java\\.io\\..*Input.*/",
-            method = "/read.*/"
+        clazz = "/java\\.io\\..*Input.*/",
+        method = "/read.*/"
     )
-    public static void onread(@ProbeClassName String pcn) {
-        println("read on " + pcn);
+    public static void onRead(@ProbeClassName String className) {
+        println("read on " + className);
     }
 }

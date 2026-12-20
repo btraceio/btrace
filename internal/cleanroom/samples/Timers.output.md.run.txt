@@ -1,0 +1,10 @@
+started:        2026-12-20T11:34:43Z
+finished:       2026-12-20T11:34:52Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.m0RC0iaAbz (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/samples/Timers.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/samples/Timers.prompt.md sha256=0fb26bfd7ea327156dcbe59ba06586e23b5b0cff6617f723f281e6bd35fae6bd
+reply:          internal/cleanroom/samples/Timers.output.md sha256=afb7d7798d17deff2966f2d912799841621f997931b0397427b3c2c61357b110

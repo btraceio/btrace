@@ -1,49 +1,61 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
+import static io.btrace.core.BTraceUtils.*;
 
 import io.btrace.core.annotations.BTrace;
 
-import static io.btrace.core.BTraceUtils.Sys;
-import static io.btrace.core.BTraceUtils.println;
-
-/*
- * A simple sample that dumps heap of the target at start and exits.
- * This BTrace program mimics the jmap tool (with -dump option).
+/**
+ * Dumps the heap of the traced JVM to a file, like the JDK's {@code jmap -dump}
+ * command, and then exits. All the work is done in the static initializer,
+ * so the script has no handlers.
+ *
+ * <p>Choose the file name with a {@code file=<name>} argument after the script
+ * name on the BTrace command line, for example:
+ *
+ * <pre>
+ *   btrace &lt;pid&gt; JMap.java file=myapp.hprof
+ * </pre>
+ *
+ * Without the argument the heap is dumped to {@code heap.hprof}.
+ *
+ * <p>Rules for the file name:
+ * <ul>
+ *   <li>It must be a plain file name, without any directory part.</li>
+ *   <li>It must end in {@code .hprof}; the JVM refuses other names.</li>
+ *   <li>The file is written by the traced JVM, not by the BTrace client. BTrace
+ *       puts it into a directory it creates under the traced JVM's working
+ *       directory, so look for it there, not where you ran the client.</li>
+ * </ul>
  */
 @BTrace
 public class JMap {
     static {
-        String name;
-        if (Sys.$length() == 3) {
-            name = Sys.$(2);
-        } else {
-            name = "heap.bin";
+        // Take the file name from the "file=<name>" argument, if one was given.
+        String name = Sys.$("file");
+        if (name == null) {
+            name = "heap.hprof";
         }
+
+        // Dump the heap of the traced JVM and report where it went.
         Sys.Memory.dumpHeap(name);
-        println("heap dumped!");
+        println("Heap dumped to " + name);
+
+        // Nothing else to do: end the script (the traced application keeps running).
         Sys.exit(0);
     }
 }

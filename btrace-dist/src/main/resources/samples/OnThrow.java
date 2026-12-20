@@ -1,28 +1,19 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
@@ -31,70 +22,60 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
 import io.btrace.core.annotations.TLS;
 
-import static io.btrace.core.BTraceUtils.Threads;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * This example demonstrates printing stack trace
- * of an exception and thread local variables. This
- * trace script prints exception stack trace whenever
- * java.lang.Throwable's constructor returns. This way
- * you can trace all exceptions that may be caught and
- * "eaten" silently by the traced program. Note that the
- * assumption is that the exceptions are thrown soon after
- * creation [like in "throw new FooException();"] rather
- * that be stored and thrown later.
+ * Prints the stack trace of every {@code java.lang.Throwable} at the moment it is created.
+ * This reveals exceptions the traced application catches and silently ignores.
+ * <p>
+ * The script records the new throwable when any {@code Throwable} constructor starts.
+ * It prints the stack trace when the constructor returns. Subclass constructors also call
+ * a {@code Throwable} constructor, so every exception and error is reported.
+ * <p>
+ * Assumption: an exception is thrown right after it is created. The printed stack is
+ * therefore taken to be the stack at the throw site.
+ * <p>
+ * Applications that create many exceptions can produce a lot of output.
  */
 @BTrace
 public class OnThrow {
-    // store current exception in a thread local
-    // variable (@TLS annotation). Note that we can't
-    // store it in a global variable!
+    // The throwable under construction. It is @TLS because several threads may create
+    // exceptions at the same time, and each thread must see only its own.
     @TLS
     static Throwable currentException;
 
-    // introduce probe into every constructor of java.lang.Throwable
-    // class and store "this" in the thread local variable.
-    @OnMethod(
-            clazz = "java.lang.Throwable",
-            method = "<init>"
-    )
-    public static void onthrow(@Self Throwable self) {
+    // Throwable()
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>", type = "void ()")
+    public static void onThrow(@Self Throwable self) {
         currentException = self;
     }
 
-    @OnMethod(
-            clazz = "java.lang.Throwable",
-            method = "<init>"
-    )
-    public static void onthrow1(@Self Throwable self, String s) {
+    // Throwable(String message)
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
+              type = "void (java.lang.String)")
+    public static void onThrow1(@Self Throwable self, String message) {
         currentException = self;
     }
 
-    @OnMethod(
-            clazz = "java.lang.Throwable",
-            method = "<init>"
-    )
-    public static void onthrow1(@Self Throwable self, String s, Throwable cause) {
+    // Throwable(String message, Throwable cause)
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
+              type = "void (java.lang.String, java.lang.Throwable)")
+    public static void onThrow2(@Self Throwable self, String message, Throwable cause) {
         currentException = self;
     }
 
-    @OnMethod(
-            clazz = "java.lang.Throwable",
-            method = "<init>"
-    )
-    public static void onthrow2(@Self Throwable self, Throwable cause) {
+    // Throwable(Throwable cause)
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
+              type = "void (java.lang.Throwable)")
+    public static void onThrow3(@Self Throwable self, Throwable cause) {
         currentException = self;
     }
 
-    // when any constructor of java.lang.Throwable returns
-    // print the currentException's stack trace.
-    @OnMethod(
-            clazz = "java.lang.Throwable",
-            method = "<init>",
-            location = @Location(Kind.RETURN)
-    )
-    public static void onthrowreturn() {
+    // Runs when any Throwable constructor returns. The throwable is now fully initialized,
+    // and its stack trace has been filled in, so it can be printed.
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
+              location = @Location(Kind.RETURN))
+    public static void onThrowReturn() {
         if (currentException != null) {
             Threads.jstack(currentException);
             println("=====================");

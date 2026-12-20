@@ -1,56 +1,72 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
-
-import io.btrace.core.types.AnyType;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.core.annotations.ProbeMethodName;
+import io.btrace.core.types.AnyType;
 
-import static io.btrace.core.BTraceUtils.printArray;
-import static io.btrace.BTrace.println;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * This sample demonstrates regular expression
- * probe matching and getting input arguments
- * as an array - so that any overload variant
- * can be traced in "one place". This example
- * traces any "readXX" method on any class in
- * java.io package. Probed class, method and arg
- * array is printed in the action.
+ * Shows two BTrace features at once: choosing classes and methods with
+ * regular expressions, and taking all of a traced method's arguments
+ * as a single array.
+ * <p>
+ * The script traces every method whose name begins with {@code read}
+ * in every class of the {@code java.io} package. This covers
+ * {@code InputStream.read()}, {@code Reader.read(char[], int, int)},
+ * {@code DataInputStream.readInt()} and so on. One handler serves all of
+ * these overloads because it takes its arguments as {@code AnyType[]}.
+ * <p>
+ * On each call the script prints the class name, the method name and the
+ * argument array, each on its own line.
+ * <p>
+ * Attach the script to a running JVM with the BTrace client. It needs
+ * no extra arguments. Expect a lot of output when the application does
+ * I/O: matching a whole package with a regular expression is broad.
  */
 @BTrace
 public class ArgArray {
+
+    /**
+     * Runs on entry to every {@code read*} method of every {@code java.io}
+     * class.
+     * <p>
+     * The {@code clazz} and {@code method} values sit between slashes, so
+     * BTrace reads them as regular expressions and not literal names.
+     * {@code AnyType[] args} is the only unannotated parameter. It receives
+     * every argument of the traced method, whatever the overload, and is
+     * empty for methods with no parameters.
+     *
+     * @param probeClass  name of the class whose method was called
+     * @param probeMethod name of the method that was called
+     * @param args        all the arguments passed to that method
+     */
     @OnMethod(
-            clazz = "/java\\.io\\..*/",
-            method = "/read.*/"
+        clazz = "/java\\.io\\..*/",
+        method = "/read.*/"
     )
-    public static void anyRead(@ProbeClassName String pcn, @ProbeMethodName String pmn, AnyType[] args) {
-        println(pcn);
-        println(pmn);
+    public static void onRead(@ProbeClassName String probeClass,
+                              @ProbeMethodName String probeMethod,
+                              AnyType[] args) {
+        println(probeClass);
+        println(probeMethod);
         printArray(args);
     }
 }

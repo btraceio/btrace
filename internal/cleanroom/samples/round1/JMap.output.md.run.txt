@@ -1,0 +1,10 @@
+started:        2026-12-20T11:34:24Z
+finished:       2026-12-20T11:34:33Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.kgip9huSZc (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/samples/JMap.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/samples/JMap.prompt.md sha256=9537974835595be0039195d87fa461199d575cf41f44d8ca12ceacdffc62e34c
+reply:          internal/cleanroom/samples/JMap.output.md sha256=de92074c0f7315e4711b1f3fe8d22d77c754042c8c7e89830a06e8092619630a

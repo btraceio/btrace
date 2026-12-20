@@ -1,46 +1,54 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 
 import static io.btrace.core.BTraceUtils.*;
 
-/*
- * A simple sample that prints system properties, flags and exits.
- * This BTrace program mimics the jinfo command line tool in JDK.
+/**
+ * A BTrace sample that works like the JDK's {@code jinfo} tool.
+ *
+ * <p>When attached to a running JVM, this script prints, in order:
+ * <ol>
+ *   <li>the system properties of the traced JVM,</li>
+ *   <li>the JVM arguments (flags) the traced JVM was started with,</li>
+ *   <li>the environment variables of the traced JVM's process.</li>
+ * </ol>
+ * Each section is preceded by a heading. All the work happens in the static
+ * initializer, so the script needs no probes: it prints the information once
+ * and then exits (with status 0), leaving the traced application running.
+ *
+ * <p>To run it, attach it to the target JVM by its process id, for example
+ * {@code btrace <pid> JInfo.java}.
  */
 @BTrace
 public class JInfo {
+    // Runs once when the script is loaded into the traced JVM.
     static {
         println("System Properties:");
         printProperties();
+
         println("VM Flags:");
         printVmArguments();
-        println("OS Enviroment:");
+
+        println("OS Environment:");
         printEnv();
-        exit(0);
+
+        // End the script (not the traced application) with status 0.
+        Sys.exit(0);
     }
 }

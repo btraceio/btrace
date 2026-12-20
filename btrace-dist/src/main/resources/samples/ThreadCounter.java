@@ -1,84 +1,86 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
+import static io.btrace.core.BTraceUtils.*;
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Export;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
-import io.btrace.core.annotations.Self;
-
 import io.btrace.jvmstat.PerfCounters;
-import static io.btrace.core.BTraceUtils.println;
 
 /**
- * This sample creates a jvmstat counter and
- * increments it everytime Thread.start() is
- * called. This thread count may be accessed
- * from outside the process. The @Export annotated
- * fields are mapped to jvmstat counters. The counter
- * name is "btrace." + <className> + "." + <fieldName>,
- * where <className> is the internal class name: a probe
- * in a package gets slashes, e.g. btrace.com/example/X.count
+ * Counts the threads the traced application starts and publishes the
+ * count as a jvmstat performance counter.
  *
- * Needs the btrace-jvmstat extension, which ships with BTrace
- * and must be allowed in the target JVM's permission policy
- * because it reads JDK-internal perf data:
+ * <p>A static {@code long} field annotated with {@code @Export} is also
+ * published as a jvmstat counter named
+ * {@code btrace.<class name>.<field name>}. The class name is the internal
+ * one, so for a script in a package the dots become slashes, for example
+ * {@code btrace.com/example/X.count}. This script is in the default
+ * package, so its counter is {@code btrace.ThreadCounter.count}.
  *
- *   btracex policy set --allowExtensions btrace-jvmstat
+ * <p>This sample needs the {@code btrace-jvmstat} extension. The extension
+ * is part of the BTrace distribution. It reads JDK-internal performance
+ * data, so the permission policy of the traced JVM must allow it before you
+ * run the script:
  *
- * Read the counter from outside the process with
- *   jcmd <pid> PerfCounter.print | grep btrace.
+ * <pre>
+ * btracex policy set --allowExtensions btrace-jvmstat
+ * </pre>
+ *
+ * <p>You can also read the counter from outside the traced JVM:
+ *
+ * <pre>
+ * jcmd &lt;pid&gt; PerfCounter.print
+ * </pre>
+ *
+ * <p>Every 2 seconds the script prints the field's value. It then prints
+ * the same value again, read back through the {@code PerfCounters}
+ * service, to show that the field and the counter agree.
  */
 @BTrace
 public class ThreadCounter {
 
-    // create a jvmstat counter using @Export
+    // Published as the jvmstat counter "btrace.ThreadCounter.count".
     @Export
     private static long count;
 
+    // Filled in by BTrace. Reads jvmstat counters by name.
     @Injected
-    private static PerfCounters perf;
+    private static PerfCounters perfCounters;
 
-    @OnMethod(
-            clazz = "java.lang.Thread",
-            method = "start"
-    )
-    public static void onnewThread(@Self Thread t) {
-        // updating counter is easy. Just assign to
-        // the static field!
+    /**
+     * Runs on entry to Thread.start(). Counts one started thread.
+     */
+    @OnMethod(clazz = "java.lang.Thread", method = "start")
+    public static void onThreadStart() {
         count++;
     }
 
+    /**
+     * Runs every 2 seconds. Prints the field, then the counter value read
+     * back through the jvmstat extension.
+     */
     @OnTimer(2000)
-    public static void ontimer() {
-        // we can access counter as "count" as well
-        // as from jvmstat counter directly.
-        println(count);
-        // or equivalently, through the jvmstat counter ...
-        println(perf.perfLong("btrace.ThreadCounter.count"));
+    public static void printCount() {
+        println("count (field):         " + count);
+        println("count (perf counter):  "
+                + perfCounters.perfLong("btrace.ThreadCounter.count"));
     }
 }

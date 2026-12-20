@@ -1,44 +1,43 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnTimer;
 
-import static io.btrace.core.BTraceUtils.Sys;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.core.BTraceUtils.*;
 
 /**
- * Simple BTrace program that prints memory
- * usage once every 4 seconds. It is possible
- * to modify this to dump heap depending on
- * used memory crossing a threshold or some other
- * such condition. [dumpHeap is a built-in function].
+ * This sample prints the memory usage of the traced JVM every 4 seconds.
+ * Each report contains a heading and the current heap usage, followed by
+ * a heading and the current non-heap usage.
+ * <p>
+ * The script needs no arguments; attach it to any running JVM.
+ * <p>
+ * You can extend this sample to do more. For example, you could check the
+ * used heap against a limit and call {@code Sys.Memory.dumpHeap(fileName)}
+ * to write a heap dump once usage goes past that limit.
  */
 @BTrace
 public class Memory {
+
+    /**
+     * Runs every 4 seconds (4000 ms) and prints the heap and non-heap
+     * memory usage of the traced JVM.
+     */
     @OnTimer(4000)
     public static void printMem() {
         println("Heap:");

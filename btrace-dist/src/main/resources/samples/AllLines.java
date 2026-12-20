@@ -1,28 +1,19 @@
 /*
- * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
-
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
@@ -31,20 +22,34 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.core.annotations.ProbeMethodName;
 
-import static io.btrace.BTrace.println;
+import static io.btrace.core.BTraceUtils.*;
 
-/*
- * This sample prints a line every time any line
- * of code of java.lang.Thread class is reached.
- * The line param may be set to any particular
- * value so that the probe fires only when that line
- * is reached. But, the value -1 means all line numbers.
+/**
+ * Shows line probes. Every time execution reaches a source line in any
+ * method of {@code java.lang.Thread}, this script prints the class name,
+ * method name and line number, for example {@code java.lang.Thread.run:42}.
+ * <p>
+ * The probe uses {@code line = -1}, which matches every line. To fire only
+ * at one specific line, give that line number instead, for example
+ * {@code @Location(value = Kind.LINE, line = 42)}.
+ * <p>
+ * Note that tracing every line of a commonly used class produces a lot of
+ * output; this sample is meant to illustrate the feature.
  */
 @BTrace
 public class AllLines {
+
+    /**
+     * Runs at every source line of every method in java.lang.Thread.
+     *
+     * @param pcn  the traced class name
+     * @param pmn  the traced method name
+     * @param line the source line number reached
+     */
     @OnMethod(
-            clazz = "java.lang.Thread",
-            location = @Location(value = Kind.LINE, line = -1)
+        clazz = "java.lang.Thread",
+        method = "/.*/",
+        location = @Location(value = Kind.LINE, line = -1)
     )
     public static void online(@ProbeClassName String pcn, @ProbeMethodName String pmn, int line) {
         println(pcn + "." + pmn + ":" + line);

@@ -15,31 +15,6 @@
 #      release artifact and keep that header as it is.
 # 1. Files with at least 30% Sun Microsystems code
 btrace-core/src/main/java/io/btrace/core/BTraceUtils.java
-btrace-dist/src/main/resources/samples/AllLines.java
-btrace-dist/src/main/resources/samples/ArgArray.java
-btrace-dist/src/main/resources/samples/Classload.java
-btrace-dist/src/main/resources/samples/CommandArg.java
-btrace-dist/src/main/resources/samples/Deadlock.java
-btrace-dist/src/main/resources/samples/FileTracker.java
-btrace-dist/src/main/resources/samples/FileTrackerJfr.java
-btrace-dist/src/main/resources/samples/FinalizeTracker.java
-btrace-dist/src/main/resources/samples/JInfo.java
-btrace-dist/src/main/resources/samples/JMap.java
-btrace-dist/src/main/resources/samples/JStack.java
-btrace-dist/src/main/resources/samples/MemAlerter.java
-btrace-dist/src/main/resources/samples/Memory.java
-btrace-dist/src/main/resources/samples/MultiClass.java
-btrace-dist/src/main/resources/samples/NewArray.java
-btrace-dist/src/main/resources/samples/OnThrow.java
-btrace-dist/src/main/resources/samples/ProbeExit.java
-btrace-dist/src/main/resources/samples/SocketTracker.java
-btrace-dist/src/main/resources/samples/SubtypeTracer.java
-btrace-dist/src/main/resources/samples/SysProp.java
-btrace-dist/src/main/resources/samples/ThreadCounter.java
-btrace-dist/src/main/resources/samples/ThreadCounterBean.java
-btrace-dist/src/main/resources/samples/ThreadStart.java
-btrace-dist/src/main/resources/samples/Timers.java
-btrace-dist/src/main/resources/samples/URLTracker.java
 integration-tests/src/test/btrace/ThreadStart.java
 
 # 2. Test scripts with their original header
