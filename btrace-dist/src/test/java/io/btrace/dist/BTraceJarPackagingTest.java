@@ -169,7 +169,8 @@ class BTraceJarPackagingTest {
                 "BTrace-Extension-Version",
                 "BTrace-Extension-Name",
                 "BTrace-Extension-Services",
-                "BTrace-Extension-Permissions")) {
+                "BTrace-Extension-Permissions",
+                "BTrace-Permission-Rules")) {
           String value = attributes.getValue(attribute);
           assertNotNull(value, name + ": missing manifest attribute " + attribute);
           assertFalse(value.trim().isEmpty(), name + ": blank manifest attribute " + attribute);

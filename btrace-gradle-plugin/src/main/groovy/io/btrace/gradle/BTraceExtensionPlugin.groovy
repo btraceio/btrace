@@ -855,6 +855,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             // The impl jar is named by the Shadow task; reference its real file name
                             'BTrace-Extension-Impl': implArchiveProvider.get().asFile.name,
                             'BTrace-Extension-Permissions': permsStr,
+                            // which scanner rules wrote the permissions; the agent tells older manifests by it
+                            'BTrace-Permission-Rules': String.valueOf(io.btrace.extension.scan.BytecodePermissionRules.RULES_VERSION),
                             'BTrace-Extension-License': extension.license,
                             // Read exports index (if present) and add a short summary attribute
                             'BTrace-Extension-Exports': {

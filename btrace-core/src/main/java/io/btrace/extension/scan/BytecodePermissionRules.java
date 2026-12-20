@@ -50,6 +50,14 @@ import org.objectweb.asm.tree.MethodNode;
  * not the permission of the API it eventually calls.
  */
 public final class BytecodePermissionRules {
+  /**
+   * The version of these rules, written by the Gradle plugin as {@code BTrace-Permission-Rules}.
+   * Raise it whenever a rule starts reporting a permission for code it did not report before, so
+   * the agent can tell a manifest written by older rules. 2 is 3.1.0, which added {@code
+   * ENVIRONMENT} and {@code JVM_CONTROL}; a manifest without the attribute was written by 1.
+   */
+  public static final int RULES_VERSION = 2;
+
   private static final String FILE_READ = "FILE_READ";
   private static final String FILE_WRITE = "FILE_WRITE";
   private static final String NETWORK = "NETWORK";
@@ -62,6 +70,8 @@ public final class BytecodePermissionRules {
   private static final String THREAD_INFO = "THREAD_INFO";
   private static final String MEMORY_INFO = "MEMORY_INFO";
   private static final String JFR_EVENTS = "JFR_EVENTS";
+  private static final String ENVIRONMENT = "ENVIRONMENT";
+  private static final String JVM_CONTROL = "JVM_CONTROL";
 
   private static final Set<String> PERMISSION_NAMES =
       Collections.unmodifiableSet(
@@ -78,7 +88,9 @@ public final class BytecodePermissionRules {
                   SYSTEM_PROPS,
                   THREAD_INFO,
                   MEMORY_INFO,
-                  JFR_EVENTS)));
+                  JFR_EVENTS,
+                  ENVIRONMENT,
+                  JVM_CONTROL)));
 
   private static final Set<String> FILE_MUTATORS =
       new HashSet<>(
@@ -260,6 +272,17 @@ public final class BytecodePermissionRules {
     }
     if (owner.equals("java/lang/System") && name.equals("getProperty")) {
       permissions.add(SYSTEM_PROPS);
+    }
+    if ((owner.equals("java/lang/System") && name.equals("getenv"))
+        || (owner.equals("java/lang/ProcessBuilder") && name.equals("environment"))) {
+      permissions.add(ENVIRONMENT);
+    }
+    if ((owner.equals("java/lang/System") || owner.equals("java/lang/Runtime"))
+        && (name.equals("gc") || name.equals("runFinalization"))) {
+      permissions.add(JVM_CONTROL);
+    }
+    if (owner.equals("java/lang/management/MemoryMXBean") && name.equals("gc")) {
+      permissions.add(JVM_CONTROL);
     }
     if (owner.equals("java/lang/management/ManagementFactory")) {
       permissions.add(THREAD_INFO);

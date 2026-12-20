@@ -25,6 +25,7 @@ import io.btrace.core.extensions.Permission;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.lang.management.ManagementFactory;
 import java.net.Socket;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -88,6 +89,21 @@ class BytecodePermissionRulesTest {
   }
 
   @Test
+  void environmentReadsAreReported() throws IOException {
+    assertEquals(set("ENVIRONMENT"), scan(ReadsEnvironment.class));
+  }
+
+  @Test
+  void gcAndFinalizationAreReported() throws IOException {
+    assertEquals(set("JVM_CONTROL"), scan(ControlsJvm.class));
+  }
+
+  @Test
+  void gcThroughTheMemoryMXBeanIsReported() throws IOException {
+    assertTrue(scan(GcThroughMXBean.class).contains("JVM_CONTROL"));
+  }
+
+  @Test
   void plainCodeNeedsNothing() throws IOException {
     assertEquals(Collections.emptySet(), scan(Plain.class));
   }
@@ -116,6 +132,27 @@ class BytecodePermissionRulesTest {
     Object run() throws IOException {
       new Thread().start();
       return new Socket();
+    }
+  }
+
+  static final class ReadsEnvironment {
+    Object run() {
+      return System.getenv("HOME") + System.getenv().size();
+    }
+  }
+
+  static final class ControlsJvm {
+    @SuppressWarnings("deprecation")
+    void run() {
+      System.gc();
+      Runtime.getRuntime().gc();
+      System.runFinalization();
+    }
+  }
+
+  static final class GcThroughMXBean {
+    void run() {
+      ManagementFactory.getMemoryMXBean().gc();
     }
   }
 
