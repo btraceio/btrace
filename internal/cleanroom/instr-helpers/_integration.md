@@ -38,7 +38,7 @@ expect `DUP`.
   `isCandidate`) and the prompt was run again in a fresh session. The round-1 `.run.txt` was
   overwritten by the round-2 run before it was moved, so `round1/` holds the prompt and reply
   only.
-- Round 2: the `ClassFilter` reply used. The `ValueInsns` and `ArgumentTypes` replies of round 1
+- Round 2: the `ClassFilter` reply, used until round 3 (below). The `ValueInsns` and `ArgumentTypes` replies of round 1
   are the ones used.
 
 ## From reply to source file
@@ -82,3 +82,23 @@ From the implementers' notes and the code:
   declared. The result is the same.
 - `ClassFilter` skips a null `OnMethod` pattern like an empty one. The original's unused
   `superTypesInternal` field has no counterpart.
+
+## Round 3: names fixed by the specification
+
+The name-recall check of 2026-12-21
+([../../plans/2026-12-21-cleanroom-name-recall.md](../../plans/2026-12-21-cleanroom-name-recall.md))
+found that the `ClassFilter` reply named its supertype field and loop variable as the original did (`superTypes`, `st`). The specification had left those names open.
+
+For `ClassFilter` the specification gained a `## Names` section. It fixes every constant, field, nested
+type and private method name, and the local names where the check found matches, each chosen
+unlike the original's. [_environment-round3.md](_environment-round3.md) is `_environment.md`
+plus a rule to use those names exactly and add no others. The earlier specification, prompt, reply
+and run record moved to [round2/](round2/). Nothing else in the batch was rerun.
+
+- Spec overlap: [_overlap-check-round3.txt](_overlap-check-round3.txt), against the originals
+  as of the batch commit's parent. The shared runs are signatures and texts the tests fix.
+- Isolation: [isolation-check-round3.output.md](isolation-check-round3.output.md) and its
+  `.run.txt`: no tools.
+- The reply was used as returned, formatted by Spotless, under the same license header.
+- Name check of the new reply: no declared name shared with the original's Sun-authored lines
+  beyond the prompt, JDK and ASM names, except `ClassFilter`: none.

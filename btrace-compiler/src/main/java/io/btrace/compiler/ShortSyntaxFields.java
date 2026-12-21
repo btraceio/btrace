@@ -26,95 +26,93 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AnnotationNode;
 
 /**
- * Holds the fields of a short-syntax script while the class is rewritten. It writes them out at the
- * end of the class as {@code public static} fields, keeping their annotations and attributes.
+ * Holds the fields of a short-syntax script while its class is rewritten and writes them out again
+ * as {@code public static} fields.
  */
 final class ShortSyntaxFields {
 
-  private final List<CapturedField> queue = new ArrayList<CapturedField>();
+  private final List<HeldField> pending = new ArrayList<>();
 
   ShortSyntaxFields() {}
 
   /**
-   * Records a field in place of writing it.
+   * Starts capturing one field in place of writing it.
    *
-   * <p>The returned visitor records the field's annotations and attributes. The field joins the
-   * queue when the visitor's {@code visitEnd} is called.
+   * @return a visitor receiving the rest of the field's events
    */
   FieldVisitor capture(int access, String name, String descriptor, String signature, Object value) {
-    final CapturedField field = new CapturedField(access, name, descriptor, signature, value);
+    final HeldField held = new HeldField();
+    held.modifiers = access;
+    held.memberName = name;
+    held.typeDescriptor = descriptor;
+    held.genericSignature = signature;
+    held.initialValue = value;
     return new FieldVisitor(Opcodes.ASM9) {
       @Override
-      public AnnotationVisitor visitAnnotation(String annotationDescriptor, boolean visible) {
-        AnnotationNode node = new AnnotationNode(Opcodes.ASM9, annotationDescriptor);
-        field.annotations.add(new CapturedAnnotation(node, visible));
-        return node;
+      public AnnotationVisitor visitAnnotation(String annotationDescriptor, boolean isVisible) {
+        HeldAnnotation note = new HeldAnnotation();
+        note.recorded = new AnnotationNode(Opcodes.ASM9, annotationDescriptor);
+        note.runtimeVisible = isVisible;
+        held.notes.add(note);
+        return note.recorded;
       }
 
       @Override
-      public void visitAttribute(Attribute attribute) {
-        field.attributes.add(attribute);
+      public void visitAttribute(Attribute extra) {
+        held.extras.add(extra);
       }
 
       @Override
       public void visitEnd() {
-        queue.add(field);
+        pending.add(held);
       }
     };
   }
 
-  /** Writes every queued field to {@code target}, in queue order, as {@code public static}. */
+  /** Writes every queued field to the given visitor, in queue order, as public static. */
   void emitInto(ClassVisitor target) {
-    for (CapturedField field : queue) {
-      int newAccess =
-          (field.access & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED))
+    for (HeldField held : pending) {
+      int publicStatic =
+          (held.modifiers & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED))
               | Opcodes.ACC_PUBLIC
               | Opcodes.ACC_STATIC;
-      FieldVisitor fv =
-          target.visitField(newAccess, field.name, field.descriptor, field.signature, field.value);
-      if (fv == null) {
+      FieldVisitor written =
+          target.visitField(
+              publicStatic,
+              held.memberName,
+              held.typeDescriptor,
+              held.genericSignature,
+              held.initialValue);
+      if (written == null) {
         continue;
       }
-      for (CapturedAnnotation annotation : field.annotations) {
-        AnnotationVisitor av = fv.visitAnnotation(annotation.node.desc, annotation.visible);
+      for (HeldAnnotation note : held.notes) {
+        AnnotationVisitor av = written.visitAnnotation(note.recorded.desc, note.runtimeVisible);
         if (av != null) {
-          annotation.node.accept(av);
+          note.recorded.accept(av);
         }
       }
-      for (Attribute attribute : field.attributes) {
-        fv.visitAttribute(attribute);
+      for (Attribute extra : held.extras) {
+        written.visitAttribute(extra);
       }
-      fv.visitEnd();
+      written.visitEnd();
     }
   }
 
-  /** One annotation recorded on a field, with its visibility. */
-  private static final class CapturedAnnotation {
-    final AnnotationNode node;
-    final boolean visible;
-
-    CapturedAnnotation(AnnotationNode node, boolean visible) {
-      this.node = node;
-      this.visible = visible;
-    }
+  /** One captured field. */
+  private static final class HeldField {
+    int modifiers;
+    String memberName;
+    String typeDescriptor;
+    String genericSignature;
+    Object initialValue;
+    final List<HeldAnnotation> notes = new ArrayList<>();
+    final List<Attribute> extras = new ArrayList<>();
   }
 
-  /** One recorded field with its annotations and attributes. */
-  private static final class CapturedField {
-    final int access;
-    final String name;
-    final String descriptor;
-    final String signature;
-    final Object value;
-    final List<CapturedAnnotation> annotations = new ArrayList<CapturedAnnotation>();
-    final List<Attribute> attributes = new ArrayList<Attribute>();
-
-    CapturedField(int access, String name, String descriptor, String signature, Object value) {
-      this.access = access;
-      this.name = name;
-      this.descriptor = descriptor;
-      this.signature = signature;
-      this.value = value;
-    }
+  /** One captured field annotation. */
+  private static final class HeldAnnotation {
+    AnnotationNode recorded;
+    boolean runtimeVisible;
   }
 }

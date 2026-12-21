@@ -12,15 +12,14 @@ import java.util.List;
 
 /**
  * Output data in table form, optionally named and with optional column names. Each row is an
- * {@code Object[]} whose cells are strings, numbers or other simple values. The client prints it
- * as aligned text.
+ * {@code Object[]} of simple values; the client prints it as aligned text.
  */
 public class GridDataCommand extends DataCommand {
-  private static final String NULL_CELL = "<null>";
+  private static final String NULL_TEXT = "<null>";
 
-  private List<String> columnNames;
-  private List<Object[]> data;
-  private String format;
+  private List<String> titles;
+  private List<Object[]> table;
+  private String fixedFormat;
 
   /** Creates an empty command; used when reading from a stream. */
   public GridDataCommand() {
@@ -28,10 +27,10 @@ public class GridDataCommand extends DataCommand {
   }
 
   /**
-   * Creates a grid command without column names and without a format.
+   * Creates a grid command without column names and format.
    *
-   * @param name the name, may be {@code null}
-   * @param data the rows, stored as is
+   * @param name the name of the grid
+   * @param data the rows
    */
   public GridDataCommand(String name, List<Object[]> data) {
     this(name, null, data, null);
@@ -40,9 +39,9 @@ public class GridDataCommand extends DataCommand {
   /**
    * Creates a grid command without column names.
    *
-   * @param name the name, may be {@code null}
-   * @param data the rows, stored as is
-   * @param format the format string, may be {@code null}
+   * @param name the name of the grid
+   * @param data the rows
+   * @param format the format string used for each row
    */
   public GridDataCommand(String name, List<Object[]> data, String format) {
     this(name, null, data, format);
@@ -51,9 +50,9 @@ public class GridDataCommand extends DataCommand {
   /**
    * Creates a grid command without a format.
    *
-   * @param name the name, may be {@code null}
-   * @param columnNames the column names, copied, may be {@code null}
-   * @param data the rows, stored as is
+   * @param name the name of the grid
+   * @param columnNames the column names
+   * @param data the rows
    */
   public GridDataCommand(String name, List<String> columnNames, List<Object[]> data) {
     this(name, columnNames, data, null);
@@ -62,83 +61,83 @@ public class GridDataCommand extends DataCommand {
   /**
    * Creates a grid command.
    *
-   * @param name the name, may be {@code null}
-   * @param columnNames the column names, copied, may be {@code null}
+   * @param name the name of the grid
+   * @param columnNames the column names, copied; may be {@code null}
    * @param data the rows, stored as is
-   * @param format the format string, may be {@code null}
+   * @param format the format string used for each row; may be {@code null}
    */
   public GridDataCommand(
       String name, List<String> columnNames, List<Object[]> data, String format) {
     super(GRID_DATA, name, false);
-    this.columnNames = columnNames != null ? new ArrayList<String>(columnNames) : null;
-    this.data = data;
-    this.format = format;
+    this.titles = columnNames != null ? new ArrayList<String>(columnNames) : null;
+    this.table = data;
+    this.fixedFormat = format;
   }
 
   /**
-   * Returns the stored row list.
+   * Returns the rows.
    *
-   * @return the rows, may be {@code null}
+   * @return the stored row list
    */
   public List<Object[]> getData() {
-    return data;
+    return table;
   }
 
   /**
-   * Returns a copy of the column names.
+   * Returns the column names.
    *
-   * @return a new list of column names, or {@code null}
+   * @return a copy of the column names, or {@code null}
    */
   public List<String> getColumnNames() {
-    return columnNames != null ? new ArrayList<String>(columnNames) : null;
+    return titles != null ? new ArrayList<String>(titles) : null;
   }
 
   /**
-   * Prints the table as aligned text.
+   * Prints the grid as aligned text.
    *
    * @param out the writer to print to
    */
   @Override
   public void print(PrintWriter out) {
-    if (data != null) {
+    if (table != null) {
       if (name != null && !name.isEmpty()) {
         out.println(name);
       }
-      Integer[] widths = computeWidths();
-      for (Object[] row : data) {
+      Integer[] widths = widestPerColumn();
+      for (Object[] row : table) {
         if (row == null) {
           continue;
         }
-        Object[] copy = new Object[row.length];
+        Object[] shown = new Object[row.length];
         for (int i = 0; i < row.length; i++) {
-          copy[i] = convertCell(row[i]);
+          shown[i] = displayValue(row[i]);
         }
-        String rowFormat;
-        if (format != null && !format.isEmpty()) {
-          rowFormat = format;
+        String lineFormat;
+        if (fixedFormat != null && !fixedFormat.isEmpty()) {
+          lineFormat = fixedFormat;
         } else {
           StringBuilder sb = new StringBuilder();
-          for (int i = 0; i < copy.length; i++) {
+          for (int i = 0; i < shown.length; i++) {
             Integer width = i < widths.length ? widths[i] : null;
-            sb.append("  ").append(patternFor(copy[i], width));
+            sb.append("  ").append(defaultPattern(shown[i], width));
           }
-          rowFormat = sb.toString();
+          lineFormat = sb.toString();
         }
-        out.println(String.format(rowFormat, copy));
+        out.println(String.format(lineFormat, shown));
       }
     }
     out.flush();
   }
 
-  private Integer[] computeWidths() {
+  private Integer[] widestPerColumn() {
     int columns = 0;
-    for (Object[] row : data) {
+    for (Object[] row : table) {
       if (row != null && row.length > columns) {
         columns = row.length;
       }
     }
-    Integer[] widths = new Integer[columns];
-    for (Object[] row : data) {
+    Integer[] result = new Integer[columns];
+    for (Object[] row : table) {
       if (row == null) {
         continue;
       }
@@ -148,22 +147,17 @@ public class GridDataCommand extends DataCommand {
           continue;
         }
         int len = cell.toString().length();
-        if (widths[i] == null || len > widths[i]) {
-          widths[i] = len;
+        if (len > 0 && (result[i] == null || len > result[i])) {
+          result[i] = len;
         }
       }
     }
-    for (int i = 0; i < widths.length; i++) {
-      if (widths[i] != null && widths[i] == 0) {
-        widths[i] = null;
-      }
-    }
-    return widths;
+    return result;
   }
 
-  private static Object convertCell(Object cell) {
+  private Object displayValue(Object cell) {
     if (cell == null) {
-      return NULL_CELL;
+      return NULL_TEXT;
     }
     if (cell instanceof String) {
       String value = (String) cell;
@@ -178,26 +172,26 @@ public class GridDataCommand extends DataCommand {
     return cell;
   }
 
-  private static String patternFor(Object cell, Integer width) {
-    Class<?> c = cell.getClass();
-    if (c == Integer.class
-        || c == Short.class
-        || c == Byte.class
-        || c == Long.class
-        || c == BigInteger.class) {
-      return "%" + (width != null ? width.intValue() : 15) + "d";
+  private String defaultPattern(Object cell, Integer width) {
+    Class<?> cls = cell != null ? cell.getClass() : null;
+    if (cls == Integer.class
+        || cls == Short.class
+        || cls == Byte.class
+        || cls == Long.class
+        || cls == BigInteger.class) {
+      return width != null ? "%" + width + "d" : "%15d";
     }
-    if (c == Double.class || c == Float.class || c == BigDecimal.class) {
-      return "%" + (width != null ? width.intValue() : 15) + "f";
+    if (cls == Double.class || cls == Float.class || cls == BigDecimal.class) {
+      return width != null ? "%" + width + "f" : "%15f";
     }
-    if (c == String.class) {
-      return "%-" + (width != null ? width.intValue() : 50) + "s";
+    if (cls == String.class) {
+      return width != null ? "%-" + width + "s" : "%-50s";
     }
     return "%-15s";
   }
 
   /**
-   * Writes the name, format, column names and rows to the stream.
+   * Writes the name, format, column names and rows.
    *
    * @param out the output stream
    * @throws IOException if writing fails
@@ -205,20 +199,20 @@ public class GridDataCommand extends DataCommand {
   @Override
   protected void write(ObjectOutput out) throws IOException {
     out.writeUTF(name != null ? name : "");
-    out.writeUTF(format != null ? format : "");
-    if (columnNames == null) {
+    out.writeUTF(fixedFormat != null ? fixedFormat : "");
+    if (titles == null) {
       out.writeInt(0);
     } else {
-      out.writeInt(columnNames.size());
-      for (String col : columnNames) {
-        out.writeUTF(col != null ? col : "");
+      out.writeInt(titles.size());
+      for (String title : titles) {
+        out.writeUTF(title != null ? title : "");
       }
     }
-    if (data == null) {
+    if (table == null) {
       out.writeInt(0);
     } else {
-      out.writeInt(data.size());
-      for (Object[] row : data) {
+      out.writeInt(table.size());
+      for (Object[] row : table) {
         out.writeInt(row.length);
         for (Object cell : row) {
           TypedEncoding.writeCell(out, cell);
@@ -228,52 +222,49 @@ public class GridDataCommand extends DataCommand {
   }
 
   /**
-   * Reads the name, format, column names and rows from the stream.
+   * Reads the name, format, column names and rows.
    *
    * @param in the input stream
-   * @throws IOException if reading fails or a count is out of range
+   * @throws IOException if reading fails or a count is invalid
    * @throws ClassNotFoundException never thrown by this implementation
    */
   @Override
   protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
     name = in.readUTF();
-    String f = in.readUTF();
-    format = f.isEmpty() ? null : f;
-
-    int columnCount = in.readInt();
-    if (columnCount < 0) {
-      throw new IOException("Invalid column count: " + columnCount);
+    String fmt = in.readUTF();
+    fixedFormat = fmt.isEmpty() ? null : fmt;
+    int titleTotal = in.readInt();
+    if (titleTotal < 0) {
+      throw new IOException("Invalid column count: " + titleTotal);
     }
-    List<String> cols = new ArrayList<String>();
-    for (int i = 0; i < columnCount; i++) {
-      String col = in.readUTF();
-      cols.add(col.isEmpty() ? null : col);
+    List<String> readTitles = new ArrayList<String>();
+    for (int t = 0; t < titleTotal; t++) {
+      String title = in.readUTF();
+      readTitles.add(title.isEmpty() ? null : title);
     }
-    columnNames = cols;
-
-    int rowCount = in.readInt();
-    if (rowCount < 0 || rowCount > TypedEncoding.MAX_ROWS) {
-      throw new IOException("Invalid row count: " + rowCount);
+    titles = readTitles;
+    int rowTotal = in.readInt();
+    if (rowTotal < 0 || rowTotal > TypedEncoding.MAX_ROWS) {
+      throw new IOException("Invalid row count: " + rowTotal);
     }
     List<Object[]> rows = new ArrayList<Object[]>();
-    for (int r = 0; r < rowCount; r++) {
-      int cellCount = in.readInt();
-      if (cellCount < 0 || cellCount > TypedEncoding.MAX_CELLS) {
-        throw new IOException("Invalid cell count: " + cellCount);
+    for (int r = 0; r < rowTotal; r++) {
+      int cellTotal = in.readInt();
+      if (cellTotal < 0 || cellTotal > TypedEncoding.MAX_CELLS) {
+        throw new IOException("Invalid cell count: " + cellTotal);
       }
-      Object[] row = new Object[cellCount];
-      for (int c = 0; c < cellCount; c++) {
-        row[c] = TypedEncoding.readCell(in);
+      Object[] cells = new Object[cellTotal];
+      for (int c = 0; c < cellTotal; c++) {
+        cells[c] = TypedEncoding.readCell(in);
       }
-      rows.add(row);
+      rows.add(cells);
     }
-    data = rows;
+    table = rows;
   }
 }
 ```
 
-- **Explicit format and widths:** When a format is stored, the column widths are still worked out but never used.
-- **Default patterns:** The `String` pattern `%-50s` takes the column width too (`%-5s` for width 5). The specification lists only the numeric groups for this, but its example (`  %-5s  %5d`) needs it.
-- **Converted cells:** A `null` cell becomes `<null>`, and a multiline string becomes the reformatted text. Both are then `String` cells for choosing a pattern. The width they get comes from the original cells, as computed in step 2.
-- **Uneven rows:** The width table is sized to the longest non-null row. Cells beyond a column's known widths get the default numbers in their patterns.
-- **Row capacity:** The row list is not pre-sized when reading. This avoids allocating a large list from an untrusted count.
+- The String group gets the column width too (`%-50s` becomes `%-<width>s`). The spec lists three width-adjusted groups, and the example `  %-5s  %5d` confirms that strings are included.
+- The width array is as long as the longest non-null row. If a cell's index is outside the array, that cell gets the default pattern.
+- The pattern is chosen from the displayed copy of the cell. So a `null` cell, shown as `<null>`, takes the String pattern.
+- `name` is kept exactly as read, even when it is the empty string.

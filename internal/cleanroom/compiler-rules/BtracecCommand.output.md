@@ -4,164 +4,154 @@ package io.btrace.compiler;
 import io.btrace.core.BTraceRuntimeAccess;
 import io.btrace.core.Messages;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.lang.reflect.Field;
-import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** The {@code btracec} command line: compiles BTrace script files into probe files. */
 final class BtracecCommand {
-  private static final Logger log = LoggerFactory.getLogger(BtracecCommand.class);
+  private static final Logger LOGGER = LoggerFactory.getLogger(BtracecCommand.class);
 
   private BtracecCommand() {}
 
-  /**
-   * Runs the command.
-   *
-   * @param args the command line arguments
-   * @param err the stream receiving every message
-   * @return {@code 0} when every file was compiled and written, {@code 1} otherwise
-   */
   static int run(String[] args, PrintStream err) {
     if (args.length == 0) {
-      return usage(err);
+      return showUsage(err);
     }
 
-    disableUniqueClientClassNames();
+    turnOffUniqueNames();
 
-    String classPath = null;
-    String outputDir = null;
-    boolean trusted = false;
-    boolean noPack = false;
-    String packExt = null;
+    int pos = 0;
+    String searchPath = null;
+    String targetDir = null;
+    String extension = null;
+    boolean plainClasses = false;
+    boolean trustFlag = false;
 
-    int i = 0;
-    while (i < args.length && !args[i].isEmpty() && args[i].startsWith("-")) {
-      String option = args[i];
-      if (i == args.length - 1) {
-        return usage(err);
+    while (pos < args.length && args[pos].startsWith("-")) {
+      String opt = args[pos];
+      if (pos == args.length - 1) {
+        return showUsage(err);
       }
-      if (option.equals("-cp") || option.equals("-classpath")) {
-        if (classPath != null) {
-          return usage(err);
+      if (opt.equals("-cp") || opt.equals("-classpath")) {
+        if (searchPath != null) {
+          return showUsage(err);
         }
-        classPath = args[i + 1];
-        i += 2;
-      } else if (option.equals("-d")) {
-        if (outputDir != null) {
-          return usage(err);
+        pos++;
+        searchPath = args[pos];
+      } else if (opt.equals("-d")) {
+        if (targetDir != null) {
+          return showUsage(err);
         }
-        outputDir = args[i + 1];
-        i += 2;
-      } else if (option.equals("-trusted") || option.equals("-unsafe")) {
-        if (trusted) {
-          return usage(err);
+        pos++;
+        targetDir = args[pos];
+      } else if (opt.equals("-trusted") || opt.equals("-unsafe")) {
+        if (trustFlag) {
+          return showUsage(err);
         }
-        trusted = true;
-        i++;
-      } else if (option.equals("-nopack")) {
-        noPack = true;
-        i++;
-      } else if (option.equals("-packext")) {
-        packExt = args[i + 1];
-        i += 2;
+        trustFlag = true;
+      } else if (opt.equals("-nopack")) {
+        plainClasses = true;
+      } else if (opt.equals("-packext")) {
+        pos++;
+        extension = args[pos];
       } else {
-        return usage(err);
+        return showUsage(err);
       }
+      pos++;
     }
 
-    if (i >= args.length) {
-      return usage(err);
+    if (pos >= args.length) {
+      return showUsage(err);
     }
 
-    if (noPack && packExt != null) {
+    if (plainClasses && extension != null) {
       err.println("Can not specify pack extension if not using packs (-nopack)");
       return 1;
     }
 
-    File[] files = new File[args.length - i];
-    for (int j = i; j < args.length; j++) {
-      File file = new File(args[j]);
-      if (!file.exists()) {
-        err.println("File not found: " + args[j]);
+    List<File> sources = new ArrayList<>();
+    for (int i = pos; i < args.length; i++) {
+      File source = new File(args[i]);
+      if (!source.exists()) {
+        err.println("File not found: " + args[i]);
         return 1;
       }
-      files[j - i] = file;
+      sources.add(source);
     }
 
-    if (trusted) {
+    if (trustFlag) {
       err.println(Messages.get("btracec.trusted.ignored"));
     }
 
-    if (classPath == null) {
-      classPath = ".";
-    }
-    if (outputDir == null) {
-      outputDir = ".";
-    }
-    String extension = packExt != null ? packExt : "class";
-    String fullClassPath =
-        classPath + File.pathSeparator + System.getProperty("java.class.path");
+    String outputDir = targetDir != null ? targetDir : ".";
+    String fileExtension = extension != null ? extension : "class";
 
-    PrintWriter writer = new PrintWriter(err);
     try {
-      Map<String, byte[]> classes =
-          new Compiler(!noPack).compile(files, writer, ".", fullClassPath);
+      String fullPath =
+          (searchPath != null ? searchPath : ".")
+              + File.pathSeparator
+              + System.getProperty("java.class.path");
+      PrintWriter writer = new PrintWriter(err);
+      Map<String, byte[]> compiled =
+          new Compiler(!plainClasses)
+              .compile(sources.toArray(new File[0]), writer, ".", fullPath);
       writer.flush();
-      if (classes == null) {
+      if (compiled == null) {
         return 1;
       }
-      for (Map.Entry<String, byte[]> entry : classes.entrySet()) {
-        String name = entry.getKey();
-        int lastDot = name.lastIndexOf('.');
-        File dir;
+      for (Map.Entry<String, byte[]> entry : compiled.entrySet()) {
+        String binaryName = entry.getKey();
+        int lastDot = binaryName.lastIndexOf('.');
+        File folder;
         String simpleName;
-        if (lastDot < 0) {
-          dir = new File(outputDir);
-          simpleName = name;
+        if (lastDot == -1) {
+          folder = new File(outputDir);
+          simpleName = binaryName;
         } else {
-          dir =
-              new File(outputDir, name.substring(0, lastDot).replace('.', File.separatorChar));
-          simpleName = name.substring(lastDot + 1);
+          folder =
+              new File(
+                  outputDir, binaryName.substring(0, lastDot).replace('.', File.separatorChar));
+          simpleName = binaryName.substring(lastDot + 1);
         }
-        if (!dir.isDirectory()) {
-          dir.mkdirs();
+        folder.mkdirs();
+        File destination = new File(folder, simpleName + "." + fileExtension);
+        try (OutputStream stream = new FileOutputStream(destination)) {
+          stream.write(entry.getValue());
         }
-        File out = new File(dir, simpleName + "." + extension);
-        Files.write(out.toPath(), entry.getValue());
       }
-      return 0;
     } catch (Throwable t) {
-      writer.flush();
-      log.error("Compiler invocation failed", t);
+      LOGGER.error("Compiler invocation failed", t);
       err.println("ERROR: Compiler failed: " + t.getMessage());
       return 1;
-    } finally {
-      writer.flush();
     }
+    return 0;
   }
 
-  private static int usage(PrintStream err) {
+  private static int showUsage(PrintStream err) {
     err.println(Messages.get("btracec.usage"));
     return 1;
   }
 
-  private static void disableUniqueClientClassNames() {
+  private static void turnOffUniqueNames() {
     try {
       Field field = BTraceRuntimeAccess.class.getDeclaredField("uniqueClientClassNames");
       field.setAccessible(true);
       field.setBoolean(null, false);
-    } catch (Exception e) { // swallow: failing to disable unique names is harmless
+    } catch (Throwable t) { // swallow: unique names are only a convenience, failure is harmless
     }
   }
 }
 ```
 
-- A missing source file is detected with `File.exists()`, checked in argument order. The `File` objects are built from the arguments exactly as given.
-- The output directory is created with `mkdirs()` when it is not already a directory. The file is written with `Files.write` using its default options, which create the file or truncate an existing one.
-- Step 10 catches `Throwable`, so that "anything thrown" is handled. The `PrintWriter` wrapping `err` is flushed after compilation and again in `finally`, so the compiler's diagnostics are not lost.
-- The reflection in step 2 catches `Exception`, and the swallow comment is on the `catch` line, as the build rule requires.
-- Option values are taken as given, even when the value itself starts with `-`.
+- The `PrintWriter` given to the compiler is flushed after `compile` returns, so the compiler's diagnostics reach `err`.
+- `turnOffUniqueNames` catches `Throwable`, not just `Exception`. Linkage errors are ignored as well, which matches "any failure".
+- `sources` keeps every remaining argument as a file, in order. The existence check uses `File.exists()`, so a directory passes the check.
+- Output directories are created with `mkdirs()` and its result is not checked. If a directory cannot be created, the following `FileOutputStream` fails, and that failure goes through the step-10 error path.

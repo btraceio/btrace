@@ -30,6 +30,20 @@ stored before `close`.
 
 The class map is a `java.util.HashMap`. No other public members.
 
+## Names
+
+- Constant: `UNNAMED_SOURCE_URI`, the fixed fallback URI (a `String` or a `URI`).
+- Field: `compiled`, the class map.
+- Nested types, both `private static final`:
+  - `InlineSource`, the source file object, with the field `text` holding the code;
+  - `CompiledClassFile`, the class file object, with the field `binaryName` holding the class
+    name. It needs the class map: pass `compiled` to its constructor and keep it in a field
+    `target`.
+- The stream returned by `openOutputStream()`: a `java.io.ByteArrayOutputStream` subclass, a
+  private static nested class `CapturingStream`, whose `close()` stores `toByteArray()` in the
+  map. It has the fields `sink` (the map) and `key` (the class name).
+- In `getCharContent` and `openReader`, the boolean parameter is called `ignoreErrors`.
+
 ## Acceptance
 
 `MemoryJavaFileManagerCharacterizationTest` in `btrace-compiler`, and every compiler test (all

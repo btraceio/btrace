@@ -138,6 +138,23 @@ objects: `ClassReader`, `AnnotationVisitor`, `FieldVisitor`, `MethodVisitor`, `A
 example by calling `getClassLoader()` on each). Loading them later, from inside a class
 transformation, can deadlock.
 
+## Names
+
+- Static fields: `NEVER_CLASSES` (the `PrefixMap` of class prefixes) and `NEVER_METHODS` (a
+  `java.util.Map<String, java.util.Set<String>>` from owner to method names).
+- Instance fields, one per group of "Construction": `exactNames` (exact class names),
+  `namePatterns` (class name patterns), `exactAnnotations` (exact annotation names),
+  `annotationPatterns` (annotation name patterns), `parentTypes` (supertype names).
+- Private static method `neverMethods(String owner, String... names)`, which fills
+  `NEVER_METHODS` in the static initializer. No other private methods.
+- In the constructor, the `OnMethod` being read is `decl` and its pattern `spec`.
+- In `isCandidate`, the supertype name being tried is `parent` and an annotation type name
+  `annoName`.
+- In `isSubTypeOf(String, ClassLoader, String...)`: `internalForm` (the boolean form choice),
+  `wanted` (the converted name), `info` (the `ClassInfo`), `ancestor` (one supertype).
+- In `isSubTypeOf(Class<?>, String)`, the type being examined is `type`; the search may be
+  written with a work list `pending` or by recursion through this same method.
+
 ## Tests that must pass
 
 `btrace-agent`: `ClassFilterCharacterizationTest`, `ClassFilterSensitiveTest`, and the
@@ -184,3 +201,11 @@ instrumentation and probe tests that select classes (`InstrumentorTestBase` subc
   - `io.btrace.core.PrefixMap`: `public PrefixMap()`, `public void add(CharSequence prefix)`,
     `public boolean contains(CharSequence value)` (true when `value` starts with any added prefix).
   - `io.btrace.core.annotations.BTrace`, an annotation with runtime retention.
+
+### Names
+
+The specification gives a `## Names` section: the names of the class's constants, fields, nested
+types and private methods, and of some local variables. Use those names exactly. Do not add
+constants, fields, nested types or private methods it does not name. Any other name (another
+local variable, a parameter of a private or overriding method) you choose yourself. Do not take
+names from any existing version of the class.

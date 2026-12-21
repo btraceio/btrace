@@ -18,7 +18,6 @@ package io.btrace.compiler;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Reader;
@@ -30,31 +29,30 @@ import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaFileManager;
 import javax.tools.JavaFileObject;
-import javax.tools.JavaFileObject.Kind;
 import javax.tools.SimpleJavaFileObject;
 
 /**
- * A file manager that compiles sources held in strings and keeps the generated class files in
- * memory. All other operations are delegated to the wrapped file manager.
+ * A file manager that compiles sources held in strings and keeps the produced class files in
+ * memory. Everything else is delegated to the wrapped file manager.
  */
 public final class MemoryJavaFileManager extends ForwardingJavaFileManager<JavaFileManager> {
+  private static final String UNNAMED_SOURCE_URI =
+      "mfm:///org/openjdk/btrace/script/java/java_source";
 
-  private static final String FALLBACK_URI = "mfm:///org/openjdk/btrace/script/java/java_source";
-
-  private Map<String, byte[]> classBytes;
+  private Map<String, byte[]> compiled;
 
   /**
-   * Creates a file manager delegating to the given one, starting with no class files.
+   * Creates a new memory file manager.
    *
    * @param fileManager the file manager to delegate to
    */
   public MemoryJavaFileManager(JavaFileManager fileManager) {
     super(fileManager);
-    classBytes = new HashMap<>();
+    compiled = new HashMap<>();
   }
 
   static JavaFileObject makeStringSource(String name, String code) {
-    return new StringInputBuffer(name, code);
+    return new InlineSource(name, code);
   }
 
   static URI toURI(String name) {
@@ -64,29 +62,28 @@ public final class MemoryJavaFileManager extends ForwardingJavaFileManager<JavaF
     }
     try {
       return URI.create("mfm:///" + name);
-    } catch (IllegalArgumentException e) {
-      return URI.create(FALLBACK_URI);
+    } catch (Exception e) {
+      return URI.create(UNNAMED_SOURCE_URI);
     }
   }
 
   /**
-   * Returns the map of compiled classes, keyed by binary class name.
+   * Returns the map of compiled classes.
    *
-   * @return the current class map
+   * @return the map from binary class name to class file bytes
    */
   public Map<String, byte[]> getClassBytes() {
-    return classBytes;
+    return compiled;
   }
 
   /**
-   * Discards the collected class files by starting a new empty class map. The delegate is not
-   * closed.
+   * Discards the compiled classes by starting a new, empty class map. The delegate is not closed.
    *
    * @throws IOException never
    */
   @Override
   public void close() throws IOException {
-    classBytes = new HashMap<>();
+    compiled = new HashMap<>();
   }
 
   /**
@@ -98,67 +95,76 @@ public final class MemoryJavaFileManager extends ForwardingJavaFileManager<JavaF
   public void flush() throws IOException {}
 
   /**
-   * Returns an in-memory class file object for class output, otherwise the delegate's result.
+   * Returns an in-memory class file for class output; otherwise delegates.
    *
    * @param location the output location
    * @param className the binary class name
    * @param kind the kind of file
-   * @param sibling a hint for placement, may be {@code null}
+   * @param sibling a hint for placement, may be null
    * @return the file object for output
    * @throws IOException if the delegate fails
    */
   @Override
   public JavaFileObject getJavaFileForOutput(
-      JavaFileManager.Location location, String className, Kind kind, FileObject sibling)
+      JavaFileManager.Location location,
+      String className,
+      JavaFileObject.Kind kind,
+      FileObject sibling)
       throws IOException {
-    if (kind == Kind.CLASS) {
-      return new ClassOutputBuffer(className);
+    if (kind == JavaFileObject.Kind.CLASS) {
+      return new CompiledClassFile(className, compiled);
     }
     return super.getJavaFileForOutput(location, className, kind, sibling);
   }
 
-  private static final class StringInputBuffer extends SimpleJavaFileObject {
-    private final String code;
+  private static final class InlineSource extends SimpleJavaFileObject {
+    private final String text;
 
-    StringInputBuffer(String name, String code) {
-      super(toURI(name), Kind.SOURCE);
-      this.code = code;
+    InlineSource(String name, String code) {
+      super(toURI(name), JavaFileObject.Kind.SOURCE);
+      this.text = code;
     }
 
     @Override
-    public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-      return code;
+    public CharSequence getCharContent(boolean ignoreErrors) {
+      return text;
     }
 
     @Override
-    public Reader openReader(boolean ignoreEncodingErrors) {
-      return new StringReader(code);
+    public Reader openReader(boolean ignoreErrors) {
+      return new StringReader(text);
     }
   }
 
-  private final class ClassOutputBuffer extends SimpleJavaFileObject {
-    private final String name;
+  private static final class CompiledClassFile extends SimpleJavaFileObject {
+    private final String binaryName;
+    private final Map<String, byte[]> target;
 
-    ClassOutputBuffer(String name) {
-      super(toURI(name), Kind.CLASS);
-      this.name = name;
+    CompiledClassFile(String name, Map<String, byte[]> target) {
+      super(toURI(name), JavaFileObject.Kind.CLASS);
+      this.binaryName = name;
+      this.target = target;
     }
 
     @Override
     public OutputStream openOutputStream() {
-      return new FilterOutputStream(new ByteArrayOutputStream()) {
-        @Override
-        public void write(byte[] b, int off, int len) throws IOException {
-          out.write(b, off, len);
-        }
+      return new CapturingStream(target, binaryName);
+    }
+  }
 
-        @Override
-        public void close() throws IOException {
-          out.close();
-          ByteArrayOutputStream bos = (ByteArrayOutputStream) out;
-          classBytes.put(name, bos.toByteArray());
-        }
-      };
+  private static final class CapturingStream extends ByteArrayOutputStream {
+    private final Map<String, byte[]> sink;
+    private final String key;
+
+    CapturingStream(Map<String, byte[]> sink, String key) {
+      this.sink = sink;
+      this.key = key;
+    }
+
+    @Override
+    public void close() throws IOException {
+      super.close();
+      sink.put(key, toByteArray());
     }
   }
 }

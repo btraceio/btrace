@@ -38,7 +38,8 @@ The only change to tests in this commit: `SpeculationCharacterizationTest` and
 
 ## Rounds
 
-One round. Each reply was used as returned.
+One round, and a second for `SpeculativeQueueManager` (see "Round 2" below). Each reply was used
+as returned.
 
 ## From reply to source file
 
@@ -79,3 +80,23 @@ From the implementers' notes and the code:
   with `NegativeArraySizeException`.
 - `SpeculativeQueueManager` hands out ids with an atomic counter instead of a synchronized
   method; the ids and the limit of 32767 are the same.
+
+## Round 2: names fixed by the specification
+
+The name-recall check of 2026-12-21
+([../../plans/2026-12-21-cleanroom-name-recall.md](../../plans/2026-12-21-cleanroom-name-recall.md))
+found that the `SpeculativeQueueManager` reply named its id limit and id counter as the original did (`MAX_SPECULATIVE_BUFFERS`, `nextSpeculationId`). The specification had left those names open.
+
+For `SpeculativeQueueManager` the specification gained a `## Names` section. It fixes every constant, field, nested
+type and private method name, and the local names where the check found matches, each chosen
+unlike the original's. [_environment-round2.md](_environment-round2.md) is `_environment.md`
+plus a rule to use those names exactly and add no others. The earlier specification, prompt, reply
+and run record moved to [round1/](round1/). Nothing else in the batch was rerun.
+
+- Spec overlap: [_overlap-check-round2.txt](_overlap-check-round2.txt), against the originals
+  as of the batch commit's parent. The shared runs are signatures and texts the tests fix.
+- Isolation: [isolation-check-round2.output.md](isolation-check-round2.output.md) and its
+  `.run.txt`: no tools.
+- The reply was used as returned, formatted by Spotless, under the same license header.
+- Name check of the new reply: no declared name shared with the original's Sun-authored lines
+  beyond the prompt, JDK and ASM names, except `SpeculativeQueueManager`: none.

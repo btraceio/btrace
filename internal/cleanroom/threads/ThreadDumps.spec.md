@@ -52,6 +52,19 @@ For each thread, in this order (here `I` stands for four spaces):
    `toString()` of the `LockInfo`.
 5. An empty line.
 
+## Names
+
+- Constant: `PAD`, the four spaces written `I` above.
+- Private static method `describe(StringBuilder out, ThreadInfo info, boolean withStacks)`,
+  which appends the lines for one thread of `deadlocks`. No other private methods.
+- In `allStacks`: `byThread` (the map from `Thread.getAllStackTraces()`), `ordered` (the threads
+  sorted by id), `out` (the `StringBuilder`), `frames` (one thread's frames), `shown` (how many
+  are listed) and `hidden` (how many are left out).
+- In `deadlocks`: `stuck` (the ids), `details` (the `ThreadInfo` array), `report` (the
+  `StringBuilder`) and `reported` (whether any entry was non-null).
+- In `describe`: `frames`, `held` (the locked monitors), `syncs` (the locked synchronizers),
+  `depth` (the frame index), `mon` (one monitor) and `sync` (one synchronizer).
+
 ## Acceptance
 
 `ThreadDumpsTest` in `btrace-extensions/btrace-threads`.

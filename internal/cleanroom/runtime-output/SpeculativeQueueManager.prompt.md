@@ -81,6 +81,17 @@ any buffer, and no buffer may exist.
   `"discard"`), and only then does the work described above.
 - `speculativeQueueCountForTest` and `setTestHook` need no lock.
 
+## Names
+
+- Constants: `ID_LIMIT` (32767) and `BUFFER_CAPACITY` (32768).
+- Fields: `buffers` (the map from id to buffer), `threadSpeculation` (a `ThreadLocal<Integer>`,
+  the current thread's id), `idCounter` (a `java.util.concurrent.atomic.AtomicInteger`, the next
+  id), `guard` (the `ReentrantReadWriteLock`), `shutDown` (the closed flag, `volatile`),
+  `hookForTest` (the test hook, `volatile`).
+- Private methods: `requireBuffer(int id)`, which throws the `RuntimeException` described above
+  when there is no buffer for `id`, and `notifyHook(String operation)`, which calls the test hook
+  if one is set.
+
 ## Tests that must pass
 
 `btrace-runtime`: `SpeculationCharacterizationTest` and `BTraceRuntimeImplBaseTest`.
@@ -125,3 +136,11 @@ any buffer, and no buffer may exist.
     `void clear()`.
   - `io.btrace.core.comm.MessageCommand` (written in this batch, see its specification), for
     the runtime: `public static MessageCommand line(String text)`.
+
+### Names
+
+The specification gives a `## Names` section: the names of the class's constants, fields, nested
+types and private methods, and of some local variables. Use those names exactly. Do not add
+constants, fields, nested types or private methods it does not name. Any other name (another
+local variable, a parameter of a private or overriding method) you choose yourself. Do not take
+names from any existing version of the class.

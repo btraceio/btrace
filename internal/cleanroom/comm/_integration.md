@@ -19,7 +19,8 @@ from the code, the callers in the client and agent, and the characterization tes
   implementers never saw, so each guessed its constructor.
 - Between rounds, [_environment.md](_environment.md) gained a description of the protected API
   of the two in-batch base classes, `Command` and `DataCommand`. The specs did not change.
-- Round 2: those four classes again. All four compile and pass.
+- Round 2: those four classes again. All four compile and pass. [round2/](round2/) keeps the
+  `GridDataCommand` records of this round; round 3 (below) replaced that reply.
 
 [round1/](round1/) keeps the round-1 prompts, replies and run records of those four. The
 other seven prompts are round-1 prompts and lack the added environment entry.
@@ -74,3 +75,23 @@ The eleven files were removed from `gradle/gpl-cpe-files.txt` and from the file 
 - `git blame -w -M -C -C` still matches signature lines and `case` labels to the originals. The
   files are listed in [_targets.txt](_targets.txt) so the provenance census reports them as
   rewrites.
+
+## Round 3: names fixed by the specification
+
+The name-recall check of 2026-12-21
+([../../plans/2026-12-21-cleanroom-name-recall.md](../../plans/2026-12-21-cleanroom-name-recall.md))
+found that the `GridDataCommand` reply named the reader's locals as the original did (`rowCount`, `cellCount`). The specification had left those names open.
+
+For `GridDataCommand` the specification gained a `## Names` section. It fixes every constant, field, nested
+type and private method name, and the local names where the check found matches, each chosen
+unlike the original's. [_environment-round3.md](_environment-round3.md) is `_environment.md`
+plus a rule to use those names exactly and add no others. The earlier specification, prompt, reply
+and run record moved to [round2/](round2/). Nothing else in the batch was rerun.
+
+- Spec overlap: [_overlap-check-round3.txt](_overlap-check-round3.txt), against the originals
+  as of the batch commit's parent. The shared runs are signatures and texts the tests fix.
+- Isolation: [isolation-check-round3.output.md](isolation-check-round3.output.md) and its
+  `.run.txt`: no tools.
+- The reply was used as returned, formatted by Spotless, under the same license header.
+- Name check of the new reply: no declared name shared with the original's Sun-authored lines
+  beyond the prompt, JDK and ASM names, except `GridDataCommand`: `result`, a local of the width computation.

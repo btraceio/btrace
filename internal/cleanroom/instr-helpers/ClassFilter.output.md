@@ -7,7 +7,6 @@ import java.lang.annotation.Annotation;
 import java.lang.ref.Reference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -24,102 +23,81 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.MethodVisitor;
 
-/**
- * Decides which application classes a probe wants to instrument, based on the class patterns of
- * its {@code @OnMethod} declarations, and lists the classes and methods that must never be
- * instrumented.
- */
+/** Selects the application classes a probe wants to instrument and lists those never touched. */
 public class ClassFilter {
-  private static final PrefixMap SENSITIVE_CLASSES;
-  private static final Map<String, Set<String>> SENSITIVE_METHODS;
+  private static final PrefixMap NEVER_CLASSES = new PrefixMap();
+  private static final Map<String, Set<String>> NEVER_METHODS = new HashMap<>();
 
   static {
-    // Load ASM classes early; loading them during a class transformation can deadlock.
+    NEVER_CLASSES.add("java/lang/Integer");
+    NEVER_CLASSES.add("java/lang/Number");
+    NEVER_CLASSES.add("java/lang/Object");
+    NEVER_CLASSES.add("java/lang/String");
+    NEVER_CLASSES.add("java/lang/StringUTF16");
+    NEVER_CLASSES.add("java/lang/ThreadLocal");
+    NEVER_CLASSES.add("java/lang/ThreadLocal$ThreadLocalMap");
+    NEVER_CLASSES.add("java/lang/WeakPairMap");
+    NEVER_CLASSES.add("java/lang/WeakPairMap$Pair$Weak");
+    NEVER_CLASSES.add("java/lang/instrument/");
+    NEVER_CLASSES.add("java/lang/invoke/");
+    NEVER_CLASSES.add("java/lang/ref/");
+    NEVER_CLASSES.add("java/util/concurrent/");
+    NEVER_CLASSES.add("jdk/internal/");
+    NEVER_CLASSES.add("sun/invoke/");
+    NEVER_CLASSES.add("sun/reflect/");
+    NEVER_CLASSES.add("io/btrace/");
+    NEVER_CLASSES.add("java/lang/classfile/");
+
+    neverMethods(
+        "java/lang/Thread",
+        "threadLocals",
+        "setThreadLocals",
+        "inheritableThreadLocals",
+        "setInheritableThreadLocals",
+        "terminatingThreadLocals",
+        "setTerminatingThreadLocals",
+        "getAndClearInterrupt",
+        "setInterrupt",
+        "clearInterrupt",
+        "dispatchUncaughtException",
+        "getUncaughtExceptionHandler");
+
+    // pre-load ASM classes to avoid class loading during transformation
     ClassReader.class.getClassLoader();
     AnnotationVisitor.class.getClassLoader();
     FieldVisitor.class.getClassLoader();
     MethodVisitor.class.getClassLoader();
     Attribute.class.getClassLoader();
-
-    PrefixMap classes = new PrefixMap();
-    String[] prefixes =
-        new String[] {
-          "java/lang/Integer",
-          "java/lang/Number",
-          "java/lang/Object",
-          "java/lang/String",
-          "java/lang/StringUTF16",
-          "java/lang/ThreadLocal",
-          "java/lang/ThreadLocal$ThreadLocalMap",
-          "java/lang/WeakPairMap",
-          "java/lang/WeakPairMap$Pair$Weak",
-          "java/lang/instrument/",
-          "java/lang/invoke/",
-          "java/lang/ref/",
-          "java/util/concurrent/",
-          "jdk/internal/",
-          "sun/invoke/",
-          "sun/reflect/",
-          "io/btrace/",
-          "java/lang/classfile/"
-        };
-    for (String prefix : prefixes) {
-      classes.add(prefix);
-    }
-    SENSITIVE_CLASSES = classes;
-
-    Map<String, Set<String>> methods = new HashMap<String, Set<String>>();
-    Set<String> threadMethods =
-        new HashSet<String>(
-            Arrays.asList(
-                "threadLocals",
-                "setThreadLocals",
-                "inheritableThreadLocals",
-                "setInheritableThreadLocals",
-                "terminatingThreadLocals",
-                "setTerminatingThreadLocals",
-                "getAndClearInterrupt",
-                "setInterrupt",
-                "clearInterrupt",
-                "dispatchUncaughtException",
-                "getUncaughtExceptionHandler"));
-    methods.put("java/lang/Thread", Collections.unmodifiableSet(threadMethods));
-    SENSITIVE_METHODS = Collections.unmodifiableMap(methods);
   }
 
-  private final Set<String> classNames = new HashSet<String>();
-  private final List<Pattern> classNamePatterns = new ArrayList<Pattern>();
-  private final Set<String> annotationNames = new HashSet<String>();
-  private final List<Pattern> annotationNamePatterns = new ArrayList<Pattern>();
-  private final List<String> superTypes = new ArrayList<String>();
+  private final Set<String> exactNames = new HashSet<>();
+  private final List<Pattern> namePatterns = new ArrayList<>();
+  private final Set<String> exactAnnotations = new HashSet<>();
+  private final List<Pattern> annotationPatterns = new ArrayList<>();
+  private final List<String> parentTypes = new ArrayList<>();
 
   public ClassFilter(Iterable<OnMethod> onMethods) {
-    for (OnMethod om : onMethods) {
-      String pattern = om.getClazz();
-      if (pattern == null || pattern.isEmpty()) {
+    for (OnMethod decl : onMethods) {
+      String spec = decl.getClazz();
+      if (spec == null || spec.isEmpty()) {
         continue;
       }
-      boolean regex = om.isClassRegexMatcher();
-      boolean annotation = om.isClassAnnotationMatcher();
-      if (regex) {
-        Pattern p;
-        try {
-          p = Pattern.compile(pattern);
-        } catch (PatternSyntaxException e) {
-          System.err.println("btrace ERROR: invalid regex pattern - " + pattern);
-          continue;
-        }
-        if (annotation) {
-          annotationNamePatterns.add(p);
+      boolean regex = decl.isClassRegexMatcher();
+      boolean annotation = decl.isClassAnnotationMatcher();
+      try {
+        if (regex && annotation) {
+          annotationPatterns.add(Pattern.compile(spec));
+        } else if (regex) {
+          namePatterns.add(Pattern.compile(spec));
+        } else if (annotation) {
+          exactAnnotations.add(spec);
+        } else if (decl.isSubtypeMatcher()) {
+          parentTypes.add(spec);
         } else {
-          classNamePatterns.add(p);
+          exactNames.add(spec);
         }
-      } else if (annotation) {
-        annotationNames.add(pattern);
-      } else if (om.isSubtypeMatcher()) {
-        superTypes.add(pattern);
-      } else {
-        classNames.add(pattern);
+      } catch (PatternSyntaxException e) {
+        System.err.println("btrace ERROR: invalid regex pattern '" + spec + "': " + e.getMessage());
       }
     }
   }
@@ -138,26 +116,22 @@ public class ClassFilter {
     } catch (Throwable t) { // swallow: such a class cannot be inspected safely, so it is left alone
       return false;
     }
-
     if (isNameMatching(target.getName())) {
       return true;
     }
-
-    for (String superType : superTypes) {
-      if (isSubTypeOf(target, superType)) {
+    for (String parent : parentTypes) {
+      if (isSubTypeOf(target, parent)) {
         return true;
       }
     }
-
-    if (!annotationNames.isEmpty() || !annotationNamePatterns.isEmpty()) {
-      Annotation[] annotations = target.getAnnotations();
-      for (Annotation a : annotations) {
-        String name = a.annotationType().getName();
-        if (annotationNames.contains(name)) {
+    if (!exactAnnotations.isEmpty() || !annotationPatterns.isEmpty()) {
+      for (Annotation annotation : target.getAnnotations()) {
+        String annoName = annotation.annotationType().getName();
+        if (exactAnnotations.contains(annoName)) {
           return true;
         }
-        for (Pattern p : annotationNamePatterns) {
-          if (p.matcher(name).matches()) {
+        for (Pattern pattern : annotationPatterns) {
+          if (pattern.matcher(annoName).matches()) {
             return true;
           }
         }
@@ -167,11 +141,11 @@ public class ClassFilter {
   }
 
   public boolean isNameMatching(String className) {
-    if (classNames.contains(className)) {
+    if (exactNames.contains(className)) {
       return true;
     }
-    for (Pattern p : classNamePatterns) {
-      if (p.matcher(className).matches()) {
+    for (Pattern pattern : namePatterns) {
+      if (pattern.matcher(className).matches()) {
         return true;
       }
     }
@@ -182,24 +156,22 @@ public class ClassFilter {
     if (clazz == null) {
       return false;
     }
-    Set<Class<?>> visited = new HashSet<Class<?>>();
-    Deque<Class<?>> queue = new ArrayDeque<Class<?>>();
-    queue.add(clazz);
-    while (!queue.isEmpty()) {
-      Class<?> c = queue.poll();
-      if (!visited.add(c)) {
+    Deque<Class<?>> pending = new ArrayDeque<>();
+    Set<Class<?>> seen = new HashSet<>();
+    pending.add(clazz);
+    while (!pending.isEmpty()) {
+      Class<?> type = pending.poll();
+      if (!seen.add(type)) {
         continue;
       }
-      if (c.getName().equals(typeName)) {
+      if (type.getName().equals(typeName)) {
         return true;
       }
-      Class<?> sup = c.getSuperclass();
-      if (sup != null) {
-        queue.add(sup);
+      Class<?> superclass = type.getSuperclass();
+      if (superclass != null) {
+        pending.add(superclass);
       }
-      for (Class<?> itf : c.getInterfaces()) {
-        queue.add(itf);
-      }
+      Collections.addAll(pending, type.getInterfaces());
     }
     return false;
   }
@@ -211,26 +183,26 @@ public class ClassFilter {
     if (types == null || types.length == 0) {
       return false;
     }
-    boolean internal = types[0].contains("/");
-    String name = internal ? typeName.replace('.', '/') : typeName.replace('/', '.');
+    boolean internalForm = types[0].contains("/");
+    String wanted = internalForm ? typeName.replace('.', '/') : typeName.replace('/', '.');
     for (String t : types) {
-      if (name.equals(t)) {
+      if (wanted.equals(t)) {
         return true;
       }
     }
     ClassLoader cl = loader != null ? loader : ClassLoader.getSystemClassLoader();
-    ClassInfo ci = ClassCache.getInstance().get(cl, name);
-    if (ci == null) {
+    ClassInfo info = ClassCache.getInstance().get(cl, wanted);
+    if (info == null) {
       return false;
     }
-    Collection<ClassInfo> supertypes = ci.getSupertypes(false);
+    Collection<ClassInfo> supertypes = info.getSupertypes(false);
     if (supertypes == null) {
       return false;
     }
-    for (ClassInfo st : supertypes) {
-      String stName = internal ? st.getClassName() : st.getJavaClassName();
+    for (ClassInfo ancestor : supertypes) {
+      String name = internalForm ? ancestor.getClassName() : ancestor.getJavaClassName();
       for (String t : types) {
-        if (t.equals(stName)) {
+        if (t.equals(name)) {
           return true;
         }
       }
@@ -239,17 +211,26 @@ public class ClassFilter {
   }
 
   public static boolean isSensitiveClass(String internalName) {
-    return SENSITIVE_CLASSES.contains(internalName);
+    return NEVER_CLASSES.contains(internalName);
   }
 
   public static boolean isSensitiveMethod(String owner, String name, String desc) {
-    Set<String> names = SENSITIVE_METHODS.get(owner);
+    Set<String> names = NEVER_METHODS.get(owner);
     return names != null && names.contains(name);
+  }
+
+  private static void neverMethods(String owner, String... names) {
+    Set<String> set = NEVER_METHODS.get(owner);
+    if (set == null) {
+      set = new HashSet<>();
+      NEVER_METHODS.put(owner, set);
+    }
+    Collections.addAll(set, names);
   }
 }
 ```
 
-- `isSubTypeOf(Class, String)` walks the type graph breadth-first and keeps a visited set. This way each superclass and interface is checked only once.
-- The sensitive method table is an unmodifiable map from owner to an unmodifiable set of names. The sensitive class prefixes go into a `PrefixMap` that is filled once in the static initializer and only read after that.
-- In the constructor, only `PatternSyntaxException` is caught for an invalid regex. A pattern that is null is skipped the same way as an empty one.
-- The annotation step of `isCandidate` calls `getAnnotations()` only when at least one annotation name or annotation pattern was declared. This does not change the result.
+- `isSubTypeOf(Class<?>, String)` walks a work list (`pending`) and keeps a set of types already seen, so an interface reached by more than one path is checked only once.
+- `isSensitiveClass` and `isSensitiveMethod` return `false` for a null name. `isSubTypeOf(String, ClassLoader, String...)` treats a null `types` array like an empty one and returns `false`.
+- `isCandidate` skips reading the annotations when there are no annotation groups. Its catch for `Throwable` covers only the `BTrace` annotation check. If `getAnnotations()` throws later, the exception is not caught.
+- The `btrace ERROR:` line includes the pattern and the regex error message.

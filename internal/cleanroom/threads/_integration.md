@@ -27,7 +27,8 @@ Not sent to the clean room, and written directly:
 
 ## Rounds
 
-One round each. The isolation check ran first in its own session; the `ClassLoaderServiceImpl`
+One round for `ClassLoaderServiceImpl`, two for `ThreadDumps` (see "Round 2" below). The
+isolation check ran first in its own session; the `ClassLoaderServiceImpl`
 implementer was started at the same time, in parallel, not after the check had finished. Each run
 is a separate session with the setup in the README, so the order does not change what either
 session could see.
@@ -61,3 +62,23 @@ their own bodies until they are removed.
 - `classForName` throws `IllegalArgumentException` (cause: `ClassNotFoundException`) where the
   original wrapped it in a plain `RuntimeException`; a `null` name is refused the same way.
 - `loader(null)` and `parentLoader(null)` return `null` where the original threw.
+
+## Round 2: names fixed by the specification
+
+The name-recall check of 2026-12-21
+([../../plans/2026-12-21-cleanroom-name-recall.md](../../plans/2026-12-21-cleanroom-name-recall.md))
+found that the `ThreadDumps` reply named locals as the original did (`infos`, `monitors`), with one line identical to it, and a constant `INDENT` as the original. The specification had left those names open.
+
+For `ThreadDumps` the specification gained a `## Names` section. It fixes every constant, field, nested
+type and private method name, and the local names where the check found matches, each chosen
+unlike the original's. [_environment-round2.md](_environment-round2.md) is `_environment.md`
+plus a rule to use those names exactly and add no others. The earlier specification, prompt, reply
+and run record moved to [round1/](round1/). Nothing else in the batch was rerun.
+
+- Spec overlap: [_overlap-check-round2.txt](_overlap-check-round2.txt), against the originals
+  as of the batch commit's parent. The shared runs are signatures and texts the tests fix.
+- Isolation: [isolation-check-round2.output.md](isolation-check-round2.output.md) and its
+  `.run.txt`: no tools.
+- The reply was used as returned, formatted by Spotless, under the same license header.
+- Name check of the new reply: no declared name shared with the original's Sun-authored lines
+  beyond the prompt, JDK and ASM names, except `ThreadDumps`: none.

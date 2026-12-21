@@ -34,6 +34,21 @@ it, when its visitor's `visitEnd` is called.
 3. Each recorded attribute, in the order seen.
 4. `visitEnd()`.
 
+## Names
+
+- Field: `pending`, the queue (a `java.util.List<HeldField>`).
+- Nested types, both `private static final`:
+  - `HeldField`, one captured field, with the fields `modifiers` (the access flags),
+    `memberName`, `typeDescriptor`, `genericSignature`, `initialValue`, `notes` (a
+    `List<HeldAnnotation>`) and `extras` (a `List<Attribute>`);
+  - `HeldAnnotation`, one captured annotation, with the fields `recorded` (the `AnnotationNode`)
+    and `runtimeVisible` (the visibility flag).
+- `capture` returns an anonymous `FieldVisitor`; it keeps the field being captured in a local
+  `held`. In its methods the parameters are `annotationDescriptor` and `isVisible`
+  (`visitAnnotation`) and `extra` (`visitAttribute`).
+- In `emitInto`: the visitor `visitField` returns is `written`, the new access `publicStatic`,
+  and the loop variables are `held`, `note` and `extra`.
+
 ## Tests that must pass
 
 `btrace-compiler`: `SourceRulesCharacterizationTest` (the short-syntax field cases),

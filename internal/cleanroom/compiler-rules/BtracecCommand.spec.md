@@ -51,6 +51,20 @@ written, `1` otherwise. Every message goes to `err`, each on its own line (`prin
     this class (message `Compiler invocation failed`, with the throwable), print
     `ERROR: Compiler failed: ` followed by the throwable's message, and return `1`.
 
+## Names
+
+- Constant: `LOGGER`, the SLF4J logger.
+- Private static methods: `showUsage(PrintStream err)` (prints the usage and returns `1`) and
+  `turnOffUniqueNames()` (step 2). No other private methods.
+- In `run`: `pos` (the index of the next argument), `opt` (the option being read),
+  `searchPath` (the `-cp` value, `null` until given), `targetDir` (the `-d` value, `null` until
+  given), `extension` (the `-packext` value, `null` until given), `plainClasses` (whether
+  `-nopack` was given), `trustFlag` (whether `-trusted` or `-unsafe` was given), `sources` (the
+  source files, a `java.util.List<java.io.File>`), `fullPath` (the class path handed to the
+  compiler), `compiled` (the compiler's result), `binaryName` (a compiled class's name),
+  `lastDot` (the index of its last dot), `folder` (its directory), `simpleName` (the file name
+  without extension), `destination` (the `File` written) and `stream` (the output stream).
+
 ## Tests that must pass
 
 `btrace-compiler`: `BtracecCommandLineCharacterizationTest` (it runs the entry point in a child

@@ -36,6 +36,21 @@ it, when its visitor's `visitEnd` is called.
 3. Each recorded attribute, in the order seen.
 4. `visitEnd()`.
 
+## Names
+
+- Field: `pending`, the queue (a `java.util.List<HeldField>`).
+- Nested types, both `private static final`:
+  - `HeldField`, one captured field, with the fields `modifiers` (the access flags),
+    `memberName`, `typeDescriptor`, `genericSignature`, `initialValue`, `notes` (a
+    `List<HeldAnnotation>`) and `extras` (a `List<Attribute>`);
+  - `HeldAnnotation`, one captured annotation, with the fields `recorded` (the `AnnotationNode`)
+    and `runtimeVisible` (the visibility flag).
+- `capture` returns an anonymous `FieldVisitor`; it keeps the field being captured in a local
+  `held`. In its methods the parameters are `annotationDescriptor` and `isVisible`
+  (`visitAnnotation`) and `extra` (`visitAttribute`).
+- In `emitInto`: the visitor `visitField` returns is `written`, the new access `publicStatic`,
+  and the loop variables are `held`, `note` and `extra`.
+
 ## Tests that must pass
 
 `btrace-compiler`: `SourceRulesCharacterizationTest` (the short-syntax field cases),
@@ -74,3 +89,11 @@ it, when its visitor's `visitEnd` is called.
     sourcePath, String classPath)` compiles script files and returns class name (Java form, for
     example `p.Probe`) to bytes, or `null` when compilation failed, in which case it has already
     printed the diagnostics to `err`.
+
+### Names
+
+The specification gives a `## Names` section: the names of the class's constants, fields, nested
+types and private methods, and of some local variables. Use those names exactly. Do not add
+constants, fields, nested types or private methods it does not name. Any other name (another
+local variable, a parameter of a private or overriding method) you choose yourself. Do not take
+names from any existing version of the class.

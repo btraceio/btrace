@@ -83,6 +83,18 @@ After the last row, and also when the row list is `null`, the writer is flushed.
 Example: a row `{"alpha", 1}` followed by `{"b", 12345}` with no stored format gives the patterns
 `  %-5s  %5d` for both rows.
 
+## Names
+
+- Constant: `NULL_TEXT`, the string `<null>`.
+- Fields: `titles` (the column names), `table` (the rows), `fixedFormat` (the format string).
+- Private methods: `widestPerColumn()`, the column widths of step 2 of "Printing" (an `Integer[]`
+  with `null` for a column without width); `displayValue(Object cell)`, step 3 for one cell;
+  `defaultPattern(Object cell, Integer width)`, the pattern of step 4 for one cell.
+- In `read`: the counts read are `titleTotal`, `rowTotal` and, per row, `cellTotal`; the row
+  being filled is `cells`. Loop indexes are `r` (rows), `c` (cells) and `t` (titles).
+- In `print`: the copy of a row is `shown`, the format for it `lineFormat`, and the widths
+  `widths`.
+
 ## Acceptance
 
 `CommCommandsCharacterizationTest`: `gridDataCommandConstructionAndWire`, `gridReadLimits`,

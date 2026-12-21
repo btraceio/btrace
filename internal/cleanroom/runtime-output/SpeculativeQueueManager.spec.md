@@ -79,6 +79,17 @@ any buffer, and no buffer may exist.
   `"discard"`), and only then does the work described above.
 - `speculativeQueueCountForTest` and `setTestHook` need no lock.
 
+## Names
+
+- Constants: `ID_LIMIT` (32767) and `BUFFER_CAPACITY` (32768).
+- Fields: `buffers` (the map from id to buffer), `threadSpeculation` (a `ThreadLocal<Integer>`,
+  the current thread's id), `idCounter` (a `java.util.concurrent.atomic.AtomicInteger`, the next
+  id), `guard` (the `ReentrantReadWriteLock`), `shutDown` (the closed flag, `volatile`),
+  `hookForTest` (the test hook, `volatile`).
+- Private methods: `requireBuffer(int id)`, which throws the `RuntimeException` described above
+  when there is no buffer for `id`, and `notifyHook(String operation)`, which calls the test hook
+  if one is set.
+
 ## Tests that must pass
 
 `btrace-runtime`: `SpeculationCharacterizationTest` and `BTraceRuntimeImplBaseTest`.

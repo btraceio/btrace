@@ -32,6 +32,20 @@ stored before `close`.
 
 The class map is a `java.util.HashMap`. No other public members.
 
+## Names
+
+- Constant: `UNNAMED_SOURCE_URI`, the fixed fallback URI (a `String` or a `URI`).
+- Field: `compiled`, the class map.
+- Nested types, both `private static final`:
+  - `InlineSource`, the source file object, with the field `text` holding the code;
+  - `CompiledClassFile`, the class file object, with the field `binaryName` holding the class
+    name. It needs the class map: pass `compiled` to its constructor and keep it in a field
+    `target`.
+- The stream returned by `openOutputStream()`: a `java.io.ByteArrayOutputStream` subclass, a
+  private static nested class `CapturingStream`, whose `close()` stores `toByteArray()` in the
+  map. It has the fields `sink` (the map) and `key` (the class name).
+- In `getCharContent` and `openReader`, the boolean parameter is called `ignoreErrors`.
+
 ## Acceptance
 
 `MemoryJavaFileManagerCharacterizationTest` in `btrace-compiler`, and every compiler test (all
@@ -48,3 +62,11 @@ scripts are compiled through this class).
 - Each public type and each public or protected member gets a short Javadoc comment. In Javadoc
   code examples, never start a line with `@`.
 - Only the Java standard library is available (including `javax.tools` for the compiler class).
+
+### Names
+
+The specification gives a `## Names` section: the names of the class's constants, fields, nested
+types and private methods, and of some local variables. Use those names exactly. Do not add
+constants, fields, nested types or private methods it does not name. Any other name (another
+local variable, a parameter of a private or overriding method) you choose yourself. Do not take
+names from any existing version of the class.

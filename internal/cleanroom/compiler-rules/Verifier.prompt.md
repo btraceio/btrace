@@ -67,6 +67,21 @@ whose left side is the identifier `trusted` or `unsafe` and whose right side, as
 class element), and do not count it as trusted. Arguments that are not assignments, or whose left
 side is not one of those two identifiers, are ignored.
 
+## Names
+
+- Fields: `trees` (the `Trees` instance), `verifiedNames` (the list `getClassNames()` returns),
+  `currentUnit` (the current compilation unit), `alreadyVerified` (a `java.util.Set` of the type
+  elements verified so far), `ready` (whether `init` has run).
+- The listener registered in `init` is an anonymous `TaskListener`; there is no named nested
+  class.
+- Private methods: `onAnalyzed(TaskEvent e)` (the handling shared by both routes),
+  `check(ClassTree tree, TypeElement element, CompilationUnitTree unit)` (verifying one class),
+  `isTrusted(ClassTree tree, TypeElement element)`, and `nameOf(TypeElement element)` (the name
+  added to `verifiedNames`). No other private methods.
+- In `isTrusted`, an annotation is `ann`, one of its arguments `arg`, the argument as an
+  assignment `pair`, its left side's name `key`, and its right side's text `text`.
+- In `onAnalyzed`, a top-level declaration is `decl` and its element `declared`.
+
 ## Tests that must pass
 
 `btrace-compiler`: `SourceRulesCharacterizationTest`, `BTraceDslVerifierTest`,
@@ -105,3 +120,11 @@ side is not one of those two identifiers, are ignored.
     sourcePath, String classPath)` compiles script files and returns class name (Java form, for
     example `p.Probe`) to bytes, or `null` when compilation failed, in which case it has already
     printed the diagnostics to `err`.
+
+### Names
+
+The specification gives a `## Names` section: the names of the class's constants, fields, nested
+types and private methods, and of some local variables. Use those names exactly. Do not add
+constants, fields, nested types or private methods it does not name. Any other name (another
+local variable, a parameter of a private or overriding method) you choose yourself. Do not take
+names from any existing version of the class.

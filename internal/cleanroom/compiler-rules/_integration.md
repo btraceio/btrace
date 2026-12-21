@@ -33,7 +33,8 @@ new test `shortSyntaxFieldsKeepEveryKindOfAnnotationValue` failed on the origina
 
 ## Rounds
 
-One round. Every reply is the one used.
+One round for `ScriptClassRules`; `Verifier`, `BtracecCommand` and `ShortSyntaxFields` were
+run a second time with their names fixed (see "Round 2" below). Every reply is the one used.
 
 ## From reply to source file
 
@@ -85,3 +86,23 @@ From the implementers' notes and the code:
 - `ShortSyntaxFields` keeps each annotation's recorded visibility. The original wrote every copied
   annotation as runtime-visible, which matters only for an annotation with class retention; the
   BTrace field annotations all have runtime retention.
+
+## Round 2: names fixed by the specification
+
+The name-recall check of 2026-12-21
+([../../plans/2026-12-21-cleanroom-name-recall.md](../../plans/2026-12-21-cleanroom-name-recall.md))
+found that the `Verifier` reply named its fields as the original did (`treeUtils`, `classNames`); the `BtracecCommand` reply named locals as the original did (`outputDir`, `dir`); the `ShortSyntaxFields` reply named locals and a field as the original did (`fv`, `attributes`). The specification had left those names open.
+
+For `Verifier`, `BtracecCommand`, `ShortSyntaxFields` the specification gained a `## Names` section. It fixes every constant, field, nested
+type and private method name, and the local names where the check found matches, each chosen
+unlike the original's. [_environment-round2.md](_environment-round2.md) is `_environment.md`
+plus a rule to use those names exactly and add no others. The earlier specification, prompt, reply
+and run record moved to [round1/](round1/). Nothing else in the batch was rerun.
+
+- Spec overlap: [_overlap-check-round2.txt](_overlap-check-round2.txt), against the originals
+  as of the batch commit's parent. The shared runs are signatures and texts the tests fix.
+- Isolation: [isolation-check-round2.output.md](isolation-check-round2.output.md) and its
+  `.run.txt`: no tools.
+- The reply was used as returned, formatted by Spotless, under the same license header.
+- Name check of the new reply: no declared name shared with the original's Sun-authored lines
+  beyond the prompt, JDK and ASM names, except `Verifier`: `variable`, the local holding `AssignmentTree.getVariable()`; `BtracecCommand`: `outputDir`, a local the spec leaves open (it calls the value "the output directory"); `ShortSyntaxFields`: none.

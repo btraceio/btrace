@@ -65,6 +65,21 @@ whose left side is the identifier `trusted` or `unsafe` and whose right side, as
 class element), and do not count it as trusted. Arguments that are not assignments, or whose left
 side is not one of those two identifiers, are ignored.
 
+## Names
+
+- Fields: `trees` (the `Trees` instance), `verifiedNames` (the list `getClassNames()` returns),
+  `currentUnit` (the current compilation unit), `alreadyVerified` (a `java.util.Set` of the type
+  elements verified so far), `ready` (whether `init` has run).
+- The listener registered in `init` is an anonymous `TaskListener`; there is no named nested
+  class.
+- Private methods: `onAnalyzed(TaskEvent e)` (the handling shared by both routes),
+  `check(ClassTree tree, TypeElement element, CompilationUnitTree unit)` (verifying one class),
+  `isTrusted(ClassTree tree, TypeElement element)`, and `nameOf(TypeElement element)` (the name
+  added to `verifiedNames`). No other private methods.
+- In `isTrusted`, an annotation is `ann`, one of its arguments `arg`, the argument as an
+  assignment `pair`, its left side's name `key`, and its right side's text `text`.
+- In `onAnalyzed`, a top-level declaration is `decl` and its element `declared`.
+
 ## Tests that must pass
 
 `btrace-compiler`: `SourceRulesCharacterizationTest`, `BTraceDslVerifierTest`,

@@ -1,0 +1,6 @@
+SpeculativeQueueManager: 5 shared 6-word runs
+    new runtimeexception invalid speculative buffer id
+    runtimeexception invalid speculative buffer id id
+    throw new runtimeexception invalid speculative buffer
+    void commit int id commandqueue result
+    void send command cmd commandqueue result
