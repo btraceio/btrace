@@ -55,6 +55,7 @@ import io.btrace.core.annotations.Sampled;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -182,8 +183,7 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         }
         if (isBTraceClass(typeName)) {
           if (typeName.contains("BTraceUtils")) {
-            String extension = movedTo(e);
-            if (extension != null) {
+            for (String extension : movedTo(e)) {
               legacyExtensions
                   .computeIfAbsent(extension, k -> new TreeSet<>())
                   .add(e.getSimpleName().toString());
@@ -782,19 +782,30 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
     }
   }
 
-  /** The extension id the {@code BTraceUtils} stub names for a method, or {@code null}. */
-  private static String movedTo(Element method) {
+  /**
+   * The extension ids the {@code BTraceUtils} stub names for a method, empty when it names none.
+   * The value is an array; a single string, as older stubs wrote it, is read too.
+   */
+  private static List<String> movedTo(Element method) {
+    List<String> ids = new ArrayList<>();
     for (AnnotationMirror am : method.getAnnotationMirrors()) {
       if (MOVED_TO.equals(am.getAnnotationType().toString())) {
         for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e :
             am.getElementValues().entrySet()) {
           if (e.getKey().getSimpleName().contentEquals("extension")) {
-            return String.valueOf(e.getValue().getValue());
+            Object value = e.getValue().getValue();
+            if (value instanceof List) {
+              for (Object item : (List<?>) value) {
+                ids.add(String.valueOf(((AnnotationValue) item).getValue()));
+              }
+            } else {
+              ids.add(String.valueOf(value));
+            }
           }
         }
       }
     }
-    return null;
+    return ids;
   }
 
   /**

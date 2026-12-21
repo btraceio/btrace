@@ -49,6 +49,27 @@ class LegacyApiWarningTest {
   }
 
   @Test
+  void aFieldLookedUpByClassNameAlsoNeedsTheClassLoaderExtension() {
+    String err =
+        compile(
+            "import static io.btrace.core.BTraceUtils.*;\n"
+                + "import java.lang.reflect.Field;\n"
+                + "@BTrace\n"
+                + "public class P {\n"
+                + "  private static Field f = field(\"a.B\", \"count\");\n"
+                + "  @OnMethod(clazz = \"a.B\", method = \"c\")\n"
+                + "  public static void h() { println(\"x\"); }\n"
+                + "}\n");
+
+    assertTrue(
+        err.contains("btrace-classloader (field); btrace-reflection (field)"),
+        "both extensions the rewritten call needs: " + err);
+    assertTrue(
+        err.contains("--allowExtensions btrace-classloader,btrace-reflection"),
+        "the policy command allows both: " + err);
+  }
+
+  @Test
   void coreOnlyCallsNeedNoExtension() {
     String err =
         compile(

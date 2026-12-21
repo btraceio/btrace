@@ -57,14 +57,14 @@ import java.util.regex.Pattern;
 @Deprecated
 public final class BTraceUtils {
   /**
-   * The extension whose service replaces a method. The compiler reads it to warn that the probe
-   * needs that extension.
+   * The extensions whose services replace a method. The compiler reads them to warn that the probe
+   * needs those extensions.
    */
   @Retention(RetentionPolicy.CLASS)
   @Target(ElementType.METHOD)
   public @interface MovedTo {
-    /** The extension id. */
-    String extension();
+    /** The extension ids: the one whose service replaces the method, then any it also calls. */
+    String[] extension();
   }
 
   private BTraceUtils() {}
@@ -380,16 +380,18 @@ public final class BTraceUtils {
 
   /**
    * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
-   * btrace-reflection}).
+   * btrace-reflection}), with the class looked up by {@code
+   * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
    */
-  @MovedTo(extension = "btrace-reflection")
+  @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
   public static native Field field(String p0, String p1);
 
   /**
    * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
-   * btrace-reflection}).
+   * btrace-reflection}), with the class looked up by {@code
+   * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
    */
-  @MovedTo(extension = "btrace-reflection")
+  @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
   public static native Field field(String p0, String p1, boolean p2);
 
   /**
@@ -2274,16 +2276,18 @@ public final class BTraceUtils {
 
     /**
      * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
-     * btrace-reflection}).
+     * btrace-reflection}), with the class looked up by {@code
+     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
      */
-    @MovedTo(extension = "btrace-reflection")
+    @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
     public static native Field field(String p0, String p1);
 
     /**
      * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
-     * btrace-reflection}).
+     * btrace-reflection}), with the class looked up by {@code
+     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
      */
-    @MovedTo(extension = "btrace-reflection")
+    @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
     public static native Field field(String p0, String p1, boolean p2);
 
     /**

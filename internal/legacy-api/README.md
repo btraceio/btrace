@@ -8,7 +8,8 @@
   compiled class, after that original was deleted. Parameter names are `p0`, `p1`, ..., not the
   original names.
 - It keeps only the methods listed in `BTraceUtilsCallTable` (btrace-agent), all 533 of
-  them. The javadoc line and the `@MovedTo` extension id come from that table.
+  them. The javadoc line and the `@MovedTo` extension ids come from that table (a call through the
+  `classForName` adapter also names `btrace-classloader`).
 - The license header is the original file's GPLv2+CPE header, copied verbatim, because the
   signatures come from that file. The file is listed in `gradle/gpl-cpe-files.txt` and `NOTICE`.
 

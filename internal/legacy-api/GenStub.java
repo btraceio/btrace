@@ -58,7 +58,7 @@ public class GenStub {
           + "   * needs that extension.\n   */\n"
           + "  @Retention(RetentionPolicy.CLASS)\n"
           + "  @Target(ElementType.METHOD)\n"
-          + "  public @interface MovedTo {\n    /** The extension id. */\n    String extension();\n  }\n\n");
+          + "  public @interface MovedTo {\n    /** The extension ids: the one whose service replaces the method, then any it also calls. */\n    String[] extension();\n  }\n\n");
     } else {
       out.append("\n").append(ind).append("/** The nested class {@code BTraceUtils.").append(c.getName().substring(c.getName().lastIndexOf('.') + 1).replace('$', '.').substring("BTraceUtils.".length())).append("} of the old API. */\n");
       out.append(ind).append("public static final class ").append(c.getSimpleName()).append(" {\n");
@@ -78,7 +78,13 @@ public class GenStub {
       seen.add(key);
       out.append("\n").append(in).append("/** Rewritten to ").append(describe(mt.getName(), target)).append(". */\n");
       if (target.startsWith("svc:")) {
-        out.append(in).append("@MovedTo(extension = \"").append(services.get(target.split(":")[1])[1]).append("\")\n");
+        String ext = services.get(target.split(":")[1])[1];
+        // the classForName adapter also calls the btrace-classloader service
+        if (target.endsWith(":classForName")) {
+          out.append(in).append("@MovedTo(extension = {\"").append(ext).append("\", \"").append(services.get("ClassLoader")[1]).append("\"})\n");
+        } else {
+          out.append(in).append("@MovedTo(extension = \"").append(ext).append("\")\n");
+        }
       }
       out.append(in).append("public static native ");
       TypeVariable<Method>[] tps = mt.getTypeParameters();
