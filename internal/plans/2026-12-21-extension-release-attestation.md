@@ -146,6 +146,23 @@ lands, not written now.
   full license text and asks y/N; non-interactive runs need `--accept-license '<expression>'`.
 - BTrace's own extensions are published both to GitHub releases (attested) and to Maven Central.
 
+## Changed while building (2026-12-21)
+
+- Signer identity: `release.yml` runs on `workflow_dispatch`, so its Fulcio certificate names the
+  branch it was dispatched from, not the release tag (the cli/cli spike showed the same,
+  `@refs/heads/trunk`). Step 3 above therefore does not hold as written. BTrace's own zips must be
+  signed by `release.yml` from `main` or `release/X.Y._`; other repositories' zips by any of their
+  workflows from a branch or a tag. The attested SHA-256 ties an attestation to the zip; the tag
+  only selects the release.
+- `gh:<owner>/<repo>@<tag>/<extension-id>` selects `<id>-<version>-extension.zip`, since a BTrace
+  release attaches one zip per extension, and requires that id in the manifest.
+- Ids starting with `btrace-` without a GitHub source record install only from
+  `gh:btraceio/btrace` or an `io.btrace` coordinate unless `--replace-source` is given (the
+  "pinned from the start" rule above).
+- The investigation skills in btraceio/agent-plugins gained `btrace-extension-install`, which keeps
+  installing, license acceptance, `--trust-unverified`, `--replace-source`, the verifier download
+  and the policy change as questions for the user.
+
 ## Spike results (2026-12-21, step 0)
 
 - A public release asset (cli/cli v2.108.0) carries `digest: sha256:...` in the REST API,
