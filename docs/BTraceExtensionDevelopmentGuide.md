@@ -471,7 +471,7 @@ A new rule goes there and nowhere else.
 
 ## Publishing and Registry Listing
 
-If you want users to discover your extension through the public catalog, publish the extension artifacts to Maven Central first and then add the extension to the [BTrace extension registry](https://github.com/btraceio/btrace-extensions).
+Publish the extension where `btracex install` can check it: on Maven Central (below) or as an attested GitHub release ([Publishing on GitHub releases](#publishing-on-github-releases)). If you want users to discover it through the public catalog, add it to the [BTrace extension registry](https://github.com/btraceio/btrace-extensions) too.
 
 ### The Maven publication
 
@@ -511,6 +511,83 @@ signing {
 ```
 
 The extensions bundled with BTrace are published the same way, as `io.btrace:<id>:<version>`, by the release workflow; `gradle/extension-publishing.gradle` holds their POM metadata and signing, and `./gradlew verifyReleaseExtensionPublications` (part of `check`) validates the publications before every release.
+
+### Publishing on GitHub releases
+
+Maven Central limits deployments; a GitHub release is the other source `btracex install` checks.
+Users install from it with:
+
+```bash
+btracex install gh:example-org/my-extension@v1.2.0
+```
+
+`btracex` takes the release's `*-extension.zip` (or the asset or extension id named after the tag
+when a release attaches several) and installs it only when:
+
+- the download matches the SHA-256 GitHub publishes for the asset (or a `SHA256SUMS` asset lists);
+- the repository holds a GitHub artifact attestation (SLSA build provenance) whose subject is that
+  SHA-256;
+- the attestation is signed by a workflow of the same repository, run from a branch or a tag;
+- the API jar's manifest declares a license; for a license other than Apache-2.0, MIT,
+  BSD-2-Clause or BSD-3-Clause, the zip must also ship its license texts, which users are shown and
+  asked to accept.
+
+A zip uploaded by hand has no attestation, so users can install it only with `--trust-unverified`.
+Build and attest it in a workflow instead:
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write   # store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew build
+      - name: Checksums
+        working-directory: build/distributions
+        run: sha256sum *-extension.zip > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/distributions/*-extension.zip
+            build/distributions/SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            build/distributions/*-extension.zip build/distributions/SHA256SUMS
+```
+
+Before announcing a release, install it the way a user would:
+
+```bash
+gh attestation verify my-extension-1.2.0-extension.zip --repo example-org/my-extension
+btracex install gh:example-org/my-extension@v1.2.0 --dry-run
+btracex install gh:example-org/my-extension@v1.2.0
+```
+
+Keep releases in one repository: once a user has installed an extension from it, `btracex` refuses
+an update of that id from another repository unless they pass `--replace-source`.
+
+Set the license with `btraceExtension { license = '<SPDX expression>' }` and keep its `LICENSE` and
+`NOTICE` files in the project directory, which the plugin packages into both jars and the zip.
+A license outside the short list above is still installable; users only have to accept it, and
+scripts and agents have to pass `--accept-license '<expression>'`.
+
+BTrace's own extensions are attached to each BTrace release and attested by its release workflow:
+`btracex install gh:btraceio/btrace@v<version>/<extension-id>`.
 
 ### Registry entry
 
