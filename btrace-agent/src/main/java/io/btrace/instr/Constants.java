@@ -16,7 +16,6 @@
  */
 package io.btrace.instr;
 
-import io.btrace.core.ArgsMap;
 import io.btrace.core.LinkingFlag;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Duration;
@@ -69,15 +68,12 @@ public abstract class Constants {
   public static final Type ANYTYPE_TYPE = Type.getType(ANYTYPE_DESC);
 
   public static final String CLASS_DESC = "Ljava/lang/Class;";
-  public static final Type CLASS_TYPE = Type.getType(CLASS_DESC);
 
   public static final String STRING_INTERNAL = "java/lang/String";
   public static final String STRING_DESC = "L" + STRING_INTERNAL + ";";
   public static final Type STRING_TYPE = Type.getType(STRING_DESC);
 
   public static final String STRING_BUILDER_INTERNAL = "java/lang/StringBuilder";
-  public static final String STRING_BUILDER_DESC = "L" + STRING_BUILDER_INTERNAL + ";";
-  public static final Type STRING_BUILDER_TYPE = Type.getType(STRING_BUILDER_DESC);
 
   public static final String VOID_DESC = "V";
   public static final String BOOLEAN_DESC = "Z";
@@ -90,16 +86,11 @@ public abstract class Constants {
   public static final String BTRACERTACCESS_INTERNAL = "io/btrace/core/BTraceRuntimeAccess";
   public static final String BTRACERTACCESS_DESC = "L" + BTRACERTACCESS_INTERNAL + ";";
   public static final String BTRACERT_INTERNAL = "io/btrace/core/BTraceRuntime";
-  public static final String BTRACERT_DESC = "L" + BTRACERT_INTERNAL + ";";
-  public static final String BTRACERTIMPL_INTERNAL = "io/btrace/core/BTraceRuntime$Impl";
-  public static final String BTRACERTIMPL_DESC = "L" + BTRACERTIMPL_INTERNAL + ";";
   public static final String BTRACERTBRIDGE_INTERNAL = "io/btrace/core/BTraceRuntimeBridge";
   public static final String BTRACERTBRIDGE_DESC = "L" + BTRACERTBRIDGE_INTERNAL + ";";
-  public static final Type BTRACERT_TYPE = Type.getType(BTRACERT_DESC);
 
   public static final String THREAD_LOCAL_INTERNAL = "java/lang/ThreadLocal";
   public static final String THREAD_LOCAL_DESC = "L" + THREAD_LOCAL_INTERNAL + ";";
-  public static final Type THREAD_LOCAL_TYPE = Type.getType(ThreadLocal.class);
 
   public static final Type LINKING_FLAG_TYPE = Type.getType(LinkingFlag.class);
   public static final String LINKING_FLAG_INTERNAL = LINKING_FLAG_TYPE.getInternalName();
@@ -161,16 +152,8 @@ public abstract class Constants {
 
   public static final String DURATION_DESC = Type.getDescriptor(Duration.class);
 
-  public static final String ARGSMAP_DESC = Type.getDescriptor(ArgsMap.class);
-
   // class name pattern is specified with this pattern
   public static final Pattern REGEX_SPECIFIER = Pattern.compile("/.+/");
-
-  public static final String JAVA_LANG_THREAD_LOCAL = Type.getInternalName(ThreadLocal.class);
-  public static final String JAVA_LANG_THREAD_LOCAL_GET = "get";
-  public static final String JAVA_LANG_THREAD_LOCAL_GET_DESC = "()Ljava/lang/Object;";
-  public static final String JAVA_LANG_THREAD_LOCAL_SET = "set";
-  public static final String JAVA_LANG_THREAD_LOCAL_SET_DESC = "(Ljava/lang/Object;)V";
 
   public static final String NUMBER_INTERNAL = "java/lang/Number";
   public static final String INTEGER_BOXED_INTERNAL = "java/lang/Integer";
