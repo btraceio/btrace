@@ -66,7 +66,8 @@ public final class Main {
       case "install":
         if (args.length < 2) {
           err(
-              "Missing coordinate or path. Usage: btracex install <group:artifact:version|zip|url> [--repo <url> ...] [--id <extId>] [--dry-run]");
+              "Missing coordinate or path. Usage: btracex install <group:artifact:version|zip|url>"
+                  + " [--repo <url> ...] [--id <extId>] [--trust-unverified] [--dry-run]");
           System.exit(2);
         }
         runInstall(Arrays.copyOfRange(args, 1, args.length));
@@ -80,37 +81,46 @@ public final class Main {
   private static void runInstall(String[] args) throws Exception {
     String target = null;
     List<String> repos = new ArrayList<>();
-    String id = null;
-    boolean dryRun = false;
+    Installer.Options options = new Installer.Options();
     for (int i = 0; i < args.length; i++) {
       String a = args[i];
       if (a.equals("--repo") && i + 1 < args.length) {
         repos.add(args[++i]);
       } else if (a.equals("--id") && i + 1 < args.length) {
-        id = args[++i];
+        options.id = args[++i];
       } else if (a.equals("--dry-run")) {
-        dryRun = true;
+        options.dryRun = true;
+      } else if (a.equals("--trust-unverified")) {
+        options.trustUnverified = true;
       } else if (a.startsWith("--")) {
         err("Unknown option: " + a);
         usage();
+        System.exit(2);
         return;
       } else if (target == null) {
         target = a;
       } else {
         err("Unexpected argument: " + a);
         usage();
+        System.exit(2);
         return;
       }
     }
-    if (repos.isEmpty()) {
-      repos.add("https://repo1.maven.org/maven2");
+    if (!repos.isEmpty()) {
+      options.repos = repos;
     }
     if (target == null) {
       err("Missing coordinate or path");
       usage();
+      System.exit(2);
       return;
     }
-    Installer.install(target, repos, id, dryRun);
+    try {
+      Installer.install(target, options);
+    } catch (IllegalArgumentException | IOException e) {
+      err(e.getMessage());
+      System.exit(1);
+    }
   }
 
   private static void runPolicy(String[] args) throws IOException {
@@ -166,8 +176,8 @@ public final class Main {
             + "  btracex list [--json]\n"
             + "  btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]\n"
             + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]\n"
-            + "  btracex install <groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>]"
-            + " [--dry-run]\n");
+            + "  btracex install <groupId:artifactId:version|zip|https-url> [--repo <url> ...]"
+            + " [--id <extId>] [--trust-unverified] [--dry-run]\n");
   }
 
   private static void err(String s) {

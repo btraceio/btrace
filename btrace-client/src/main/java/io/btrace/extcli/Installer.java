@@ -16,221 +16,324 @@
  */
 package io.btrace.extcli;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
+import java.io.PrintStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Locale;
 
+/**
+ * {@code btracex install}: fetches an extension zip, checks it, and puts it into the extensions
+ * directory.
+ *
+ * <p>Sources and what is checked for each:
+ *
+ * <ul>
+ *   <li>{@code groupId:artifactId:version}: downloaded over https from each {@code --repo} in turn;
+ *       the zip must match the {@code .sha256} (or else {@code .sha1}) file published next to it.
+ *   <li>A local {@code .zip} or an https URL: nothing can be checked, so these need {@code
+ *       --trust-unverified}. Plain http is refused.
+ * </ul>
+ *
+ * <p>The extension's id comes from its manifest. It must equal {@code --id} and, for a coordinate,
+ * the artifactId. The zip is extracted into a staging directory beside the extensions directory and
+ * moved into place only when complete, so a failed install leaves an installed version as it was.
+ */
 final class Installer {
-  private Installer() {}
+  /** Command-line options of {@code btracex install}. */
+  static final class Options {
+    List<String> repos = Collections.singletonList("https://repo1.maven.org/maven2");
+    String id;
+    boolean dryRun;
+    boolean trustUnverified;
+  }
 
-  static void install(String target, List<String> repos, String id, boolean dryRun)
-      throws Exception {
-    Path zipPath;
-    String derivedId = id;
+  /** A downloaded or local zip, and what the request expects it to be. */
+  static final class Fetched {
+    final Path zip;
+    final String expectedId;
+    final String origin;
 
-    if (isUrl(target)) {
-      if (dryRun) {
-        System.out.println("[DRY-RUN] Would download: " + target);
-        return;
-      }
-      zipPath = downloadToTemp(target);
-      derivedId =
-          derivedId != null
-              ? derivedId
-              : deriveIdFromZipName(
-                  zipPath.getFileName() != null
-                      ? zipPath.getFileName().toString()
-                      : zipPath.toString());
-    } else if (target.endsWith(".zip") && Files.exists(Paths.get(target))) {
-      zipPath = Paths.get(target);
-      derivedId =
-          derivedId != null
-              ? derivedId
-              : deriveIdFromZipName(Paths.get(target).getFileName().toString());
-    } else if (target.contains(":")) {
-      // GAV coordinate: group:artifact:version
-      String[] parts = target.split(":");
-      if (parts.length != 3)
-        throw new IllegalArgumentException(
-            "Invalid coordinate. Expected groupId:artifactId:version");
-      String groupId = parts[0];
-      String artifactId = parts[1];
-      String version = parts[2];
-      if (derivedId == null) derivedId = artifactId;
-      List<String> candidates = new ArrayList<>();
-      String groupPath = groupId.replace('.', '/');
-      for (String repo : repos) {
-        String base = repo.endsWith("/") ? repo.substring(0, repo.length() - 1) : repo;
-        candidates.add(
-            base
-                + "/"
-                + groupPath
-                + "/"
-                + artifactId
-                + "/"
-                + version
-                + "/"
-                + artifactId
-                + "-"
-                + version
-                + "-extension.zip");
-        candidates.add(
-            base
-                + "/"
-                + groupPath
-                + "/"
-                + artifactId
-                + "/"
-                + version
-                + "/"
-                + artifactId
-                + "-"
-                + version
-                + ".zip");
-      }
-      if (dryRun) {
-        System.out.println("[DRY-RUN] Candidate URLs:");
-        for (String c : candidates) System.out.println("  " + c);
-        return;
-      }
-      zipPath = tryDownloadAny(candidates);
-      if (zipPath == null)
-        throw new IOException("Failed to download extension from provided repositories.");
-    } else {
-      throw new IllegalArgumentException(
-          "Unrecognised target: '"
-              + target
-              + "'. Expected a URL, .zip path, or groupId:artifactId:version coordinate.");
+    Fetched(Path zip, String expectedId, String origin) {
+      this.zip = zip;
+      this.expectedId = expectedId;
+      this.origin = origin;
     }
+  }
 
-    // Validate zip contains -api.jar and -impl.jar, and install
-    if (dryRun) {
-      System.out.println("[DRY-RUN] Would install zip: " + zipPath);
+  private final Fetcher fetcher;
+  private final Path extensionsRoot;
+  private final PrintStream out;
+  private final PrintStream err;
+
+  Installer(Fetcher fetcher, Path extensionsRoot, PrintStream out, PrintStream err) {
+    this.fetcher = fetcher;
+    this.extensionsRoot = extensionsRoot;
+    this.out = out;
+    this.err = err;
+  }
+
+  static void install(String target, Options options) throws Exception {
+    new Installer(new HttpsFetcher(), null, System.out, System.err).run(target, options);
+  }
+
+  void run(String target, Options o) throws Exception {
+    Fetched fetched = fetch(target, o);
+    if (fetched == null) {
+      return; // dry run
+    }
+    ExtensionArchive archive = ExtensionArchive.open(fetched.zip);
+    String expected = o.id != null ? o.id : fetched.expectedId;
+    if (expected != null && !expected.equals(archive.id)) {
+      throw new IOException(
+          "The zip from "
+              + fetched.origin
+              + " declares extension id '"
+              + archive.id
+              + "', not '"
+              + expected
+              + "'; nothing was installed");
+    }
+    Path dir = place(archive);
+    out.println(
+        "Installed extension '"
+            + archive.id
+            + "'"
+            + (archive.version != null ? " " + archive.version : "")
+            + " into: "
+            + dir);
+    printReport(archive.id, dir);
+  }
+
+  private Fetched fetch(String target, Options o) throws IOException {
+    String lower = target.toLowerCase(Locale.ROOT);
+    if (lower.startsWith("http://")) {
+      throw new IllegalArgumentException(
+          "Refusing " + target + ": btracex downloads over https only");
+    }
+    if (lower.startsWith("https://")) {
+      if (o.dryRun) {
+        out.println("[DRY-RUN] Would download: " + target + unverifiedNote(o));
+        return null;
+      }
+      requireTrust(target, "a plain URL", o);
+      return new Fetched(fetcher.download(target, null), null, target);
+    }
+    if (target.endsWith(".zip") && Files.exists(Paths.get(target))) {
+      if (o.dryRun) {
+        out.println("[DRY-RUN] Would install zip: " + target + unverifiedNote(o));
+        return null;
+      }
+      requireTrust(target, "a local zip", o);
+      return new Fetched(Paths.get(target), null, target);
+    }
+    if (target.contains(":")) {
+      return fetchCoordinate(target, o);
+    }
+    throw new IllegalArgumentException(
+        "Unrecognised target: '"
+            + target
+            + "'. Expected an https URL, .zip path, or groupId:artifactId:version coordinate.");
+  }
+
+  private Fetched fetchCoordinate(String target, Options o) throws IOException {
+    String[] parts = target.split(":");
+    if (parts.length != 3) {
+      throw new IllegalArgumentException("Invalid coordinate. Expected groupId:artifactId:version");
+    }
+    String groupPath = parts[0].replace('.', '/');
+    String artifactId = parts[1];
+    String version = parts[2];
+    List<String> candidates = new ArrayList<>();
+    for (String repo : o.repos) {
+      String base = repo.endsWith("/") ? repo.substring(0, repo.length() - 1) : repo;
+      String dir = base + "/" + groupPath + "/" + artifactId + "/" + version + "/";
+      candidates.add(dir + artifactId + "-" + version + "-extension.zip");
+      candidates.add(dir + artifactId + "-" + version + ".zip");
+    }
+    if (o.dryRun) {
+      out.println("[DRY-RUN] Candidate URLs (each checked against its .sha256 or .sha1):");
+      for (String c : candidates) {
+        out.println("  " + c);
+      }
+      return null;
+    }
+    List<String> failures = new ArrayList<>();
+    for (String url : candidates) {
+      Path zip;
+      try {
+        zip = fetcher.download(url, null);
+      } catch (IOException e) {
+        failures.add(url + ": " + e.getMessage());
+        continue;
+      }
+      checkPublishedChecksum(url, zip, o);
+      return new Fetched(zip, artifactId, url);
+    }
+    StringBuilder msg = new StringBuilder("Could not download ").append(target).append(". Tried:");
+    for (String f : failures) {
+      msg.append("\n  ").append(f);
+    }
+    throw new IOException(msg.toString());
+  }
+
+  /** Compares the zip with the checksum file the repository publishes next to it. */
+  private void checkPublishedChecksum(String url, Path zip, Options o) throws IOException {
+    String[][] kinds = {{".sha256", "SHA-256"}, {".sha1", "SHA-1"}};
+    for (String[] kind : kinds) {
+      String published = fetcher.text(url + kind[0], null);
+      if (published == null) {
+        continue;
+      }
+      String expected = firstToken(published);
+      String actual = HttpsFetcher.digest(zip, kind[1]);
+      if (!actual.equalsIgnoreCase(expected)) {
+        throw new IOException(
+            kind[1]
+                + " of "
+                + url
+                + " is "
+                + actual
+                + " but the repository publishes "
+                + expected
+                + "; nothing was installed");
+      }
+      out.println("Checked " + kind[1] + " against " + url + kind[0]);
       return;
     }
-    installZip(zipPath, derivedId);
-  }
-
-  private static boolean isUrl(String s) {
-    return s.startsWith("http://") || s.startsWith("https://");
-  }
-
-  private static Path downloadToTemp(String url) throws IOException {
-    HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-    conn.setConnectTimeout(10000);
-    conn.setReadTimeout(20000);
-    conn.setInstanceFollowRedirects(true);
-    int code = conn.getResponseCode();
-    if (code != 200) throw new IOException("HTTP " + code + " for " + url);
-    Path tmp = Files.createTempFile("btracex-download-", ".zip");
-    try (InputStream in = new BufferedInputStream(conn.getInputStream())) {
-      Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+    if (!o.trustUnverified) {
+      throw new IOException(
+          "The repository publishes no .sha256 or .sha1 for "
+              + url
+              + ", so the download cannot be checked. Pass --trust-unverified to install it"
+              + " anyway.");
     }
-    tmp.toFile().deleteOnExit();
-    return tmp;
+    err.println("Warning: no checksum published for " + url + "; installed unverified");
   }
 
-  private static Path tryDownloadAny(List<String> urls) {
-    for (String u : urls) {
-      try {
-        return downloadToTemp(u);
-      } catch (IOException ignored) {
-      }
+  private static String firstToken(String s) {
+    String t = s.trim();
+    int sp = t.indexOf(' ');
+    return sp < 0 ? t : t.substring(0, sp);
+  }
+
+  private static void requireTrust(String target, String what, Options o) {
+    if (!o.trustUnverified) {
+      throw new IllegalArgumentException(
+          target
+              + " is "
+              + what
+              + ": btracex cannot check where it came from or that it is intact. Pass"
+              + " --trust-unverified to install it anyway, or install from a Maven coordinate.");
     }
-    return null;
   }
 
-  private static String deriveIdFromZipName(String name) {
-    if (name == null) return "extension";
-    // <id>-<version>-extension.zip or <id>-<version>.zip -> <id>
-    String base = name;
-    if (base.endsWith("-extension.zip"))
-      base = base.substring(0, base.length() - "-extension.zip".length());
-    else if (base.endsWith(".zip")) base = base.substring(0, base.length() - ".zip".length());
-    int idx = base.lastIndexOf('-');
-    return idx > 0 ? base.substring(0, idx) : base;
+  private static String unverifiedNote(Options o) {
+    return o.trustUnverified ? " (unverified)" : " (needs --trust-unverified)";
   }
 
-  private static void installZip(Path zipPath, String id) throws IOException {
-    if (id == null || id.isEmpty())
-      id =
-          deriveIdFromZipName(
-              zipPath.getFileName() != null
-                  ? zipPath.getFileName().toString()
-                  : zipPath.toString());
-    Path targetRoot = getExtensionsRoot();
-    Path targetDir = targetRoot.resolve(id);
-    Files.createDirectories(targetDir);
-
-    try (FileSystem fs = FileSystems.newFileSystem(zipPath, (ClassLoader) null)) {
-      Path root = fs.getPath("/");
-      // Validate presence of -api.jar and -impl.jar
-      boolean hasApi = false, hasImpl = false;
-      try (Stream<Path> s = Files.walk(root)) {
-        for (Path p : (Iterable<Path>) s::iterator) {
-          if (p.getFileName() == null) continue;
-          String fn = p.getFileName().toString();
-          if (fn.endsWith("-api.jar")) hasApi = true;
-          if (fn.endsWith("-impl.jar")) hasImpl = true;
-        }
-      }
-      if (!hasApi || !hasImpl)
-        throw new IOException("Invalid extension zip; missing -api.jar or -impl.jar");
-      // Copy all contents
-      try (Stream<Path> s = Files.walk(root)) {
-        for (Path p : (Iterable<Path>) s::iterator) {
-          if (Files.isDirectory(p)) continue;
-          Path rel = root.relativize(p);
-          Path dest = targetDir.resolve(rel.toString());
-          Files.createDirectories(dest.getParent());
-          Files.copy(p, dest, StandardCopyOption.REPLACE_EXISTING);
-        }
-      }
-    }
-    System.out.println("Installed extension '" + id + "' into: " + targetDir);
+  /** Extracts into a staging directory and swaps it with any installed version. */
+  private Path place(ExtensionArchive archive) throws IOException {
+    Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
+    Files.createDirectories(root);
+    Path work = root.resolveSibling(".btracex-work");
+    Files.createDirectories(work);
+    Path staging = Files.createTempDirectory(work, archive.id + "-new-");
+    Path target = root.resolve(archive.id);
+    Path old = null;
     try {
-      ExtensionReport rep = ExtensionInspector.inspect(targetDir);
-      System.out.println(rep.toString());
-      System.out.println();
-      System.out.println(
-          "Hint: To enable/disable this extension for implementations, edit your policy:");
-      System.out.println("  btracex policy edit --home");
-      System.out.println("Or set explicitly:");
-      System.out.println(
-          "  btracex policy set --allowExtensions "
-              + id
-              + " --policy-file ~/.btrace/permissions.properties");
-      if (rep.privileged) {
-        System.out.println();
-        System.out.println(
-            "Note: This extension requires privileged permissions. You can allow all privileged extensions with:");
-        System.out.println(
-            "  btracex policy set --allowPrivileged true --policy-file ~/.btrace/permissions.properties");
+      archive.extractTo(staging);
+      if (Files.exists(target)) {
+        old = work.resolve(archive.id + "-old-" + Long.toHexString(System.nanoTime()));
+        Files.move(target, old);
       }
-    } catch (Exception ignored) {
+      try {
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(staging, target);
+      }
+    } catch (IOException | RuntimeException e) {
+      if (old != null && !Files.exists(target)) {
+        Files.move(old, target);
+        old = null;
+      }
+      throw e;
+    } finally {
+      deleteTree(staging);
+      if (old != null) {
+        deleteTree(old);
+      }
+    }
+    return target;
+  }
+
+  private void printReport(String id, Path dir) {
+    ExtensionReport rep;
+    try {
+      rep = ExtensionInspector.inspect(dir);
+    } catch (IOException | RuntimeException e) {
+      err.println("Note: could not inspect the installed extension: " + e);
+      return;
+    }
+    out.println(rep);
+    out.println();
+    out.println("Hint: To enable/disable this extension for implementations, edit your policy:");
+    out.println("  btracex policy edit --home");
+    out.println("Or set explicitly:");
+    out.println(
+        "  btracex policy set --allowExtensions "
+            + id
+            + " --policy-file ~/.btrace/permissions.properties");
+    if (rep.privileged) {
+      out.println();
+      out.println(
+          "Note: This extension requires privileged permissions. You can allow all privileged"
+              + " extensions with:");
+      out.println(
+          "  btracex policy set --allowPrivileged true --policy-file"
+              + " ~/.btrace/permissions.properties");
     }
   }
 
-  private static Path getExtensionsRoot() throws IOException {
+  static Path defaultExtensionsRoot() {
     String home = System.getenv("BTRACE_HOME");
     if (home != null && !home.isEmpty()) {
-      Path p = Paths.get(home, "extensions");
-      Files.createDirectories(p);
-      return p;
+      return Paths.get(home, "extensions");
     }
-    Path user = Paths.get(System.getProperty("user.home"), ".btrace", "extensions");
-    Files.createDirectories(user);
-    return user;
+    return Paths.get(System.getProperty("user.home"), ".btrace", "extensions");
+  }
+
+  static void deleteTree(Path dir) throws IOException {
+    if (!Files.exists(dir)) {
+      return;
+    }
+    Files.walkFileTree(
+        dir,
+        new SimpleFileVisitor<Path>() {
+          @Override
+          public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
+              throws IOException {
+            Files.delete(file);
+            return FileVisitResult.CONTINUE;
+          }
+
+          @Override
+          public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException {
+            if (e != null) {
+              throw e;
+            }
+            Files.delete(d);
+            return FileVisitResult.CONTINUE;
+          }
+        });
   }
 }

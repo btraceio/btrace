@@ -16,112 +16,297 @@
  */
 package io.btrace.extcli;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
-import org.junit.jupiter.api.AfterEach;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class InstallerTest {
+  private static final String REPO = "https://repo.example.com/maven2";
+  private static final String ZIP_URL =
+      REPO + "/org/example/test-ext/1.0.0/test-ext-1.0.0-extension.zip";
 
   @TempDir Path tempDir;
 
-  private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
-  private final PrintStream originalOut = System.out;
+  private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+  private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+  private final FakeFetcher fetcher = new FakeFetcher();
+  private Path root;
+  private Installer installer;
 
   @BeforeEach
-  void setUpStreams() {
-    System.setOut(new PrintStream(outContent));
+  void setUp() {
+    root = tempDir.resolve("home/extensions");
+    installer =
+        new Installer(fetcher, root, new PrintStream(out, true), new PrintStream(err, true));
   }
 
-  @AfterEach
-  void restoreStreams() {
-    System.setOut(originalOut);
+  private static Installer.Options options() {
+    Installer.Options o = new Installer.Options();
+    o.repos = Collections.singletonList(REPO);
+    return o;
+  }
+
+  private static Installer.Options trusted() {
+    Installer.Options o = options();
+    o.trustUnverified = true;
+    return o;
+  }
+
+  private Path zip(String name, String id) throws IOException {
+    Path zip = tempDir.resolve(name);
+    TestExtensionBuilder.createExtensionZip(id, "1.0.0", zip, false);
+    return zip;
+  }
+
+  private String output() {
+    return new String(out.toByteArray(), StandardCharsets.UTF_8);
   }
 
   @Test
-  void dryRunFromLocalZip() throws Exception {
-    Path zipFile = tempDir.resolve("test-ext.zip");
-    TestExtensionBuilder.createExtensionZip("test-ext", "1.0.0", zipFile, false);
-
-    Installer.install(zipFile.toString(), Collections.emptyList(), null, true);
-
-    String output = outContent.toString();
-    assertTrue(output.contains("[DRY-RUN]"), "Should indicate dry-run mode");
-    assertTrue(output.contains("Would install"), "Should show install action");
+  void dryRunFromLocalZipSaysItNeedsTrust() throws Exception {
+    Installer.Options o = options();
+    o.dryRun = true;
+    installer.run(zip("test-ext.zip", "test-ext").toString(), o);
+    assertTrue(output().contains("[DRY-RUN] Would install zip"), output());
+    assertTrue(output().contains("needs --trust-unverified"), output());
+    assertFalse(Files.exists(root.resolve("test-ext")));
   }
 
   @Test
   void dryRunFromUrl() throws Exception {
-    Installer.install("https://example.com/test-ext.zip", Collections.emptyList(), null, true);
-
-    String output = outContent.toString();
-    assertTrue(output.contains("[DRY-RUN]"), "Should indicate dry-run mode");
-    assertTrue(output.contains("Would download"), "Should show download action");
+    Installer.Options o = options();
+    o.dryRun = true;
+    installer.run("https://example.com/test-ext.zip", o);
+    assertTrue(output().contains("[DRY-RUN] Would download"), output());
   }
 
   @Test
-  void dryRunFromMavenGav() throws Exception {
-    List<String> repos = List.of("https://repo1.maven.org/maven2");
-    Installer.install("org.example:test-ext:1.0.0", repos, null, true);
-
-    String output = outContent.toString();
-    assertTrue(output.contains("[DRY-RUN]"), "Should indicate dry-run mode");
-    assertTrue(output.contains("Candidate URLs"), "Should show candidate Maven URLs");
+  void dryRunListsEveryRepositoryCandidate() throws Exception {
+    Installer.Options o = options();
+    o.dryRun = true;
+    o.repos = Arrays.asList("https://repo1.example.com", "https://repo2.example.com");
+    installer.run("com.example:test:1.0", o);
+    assertTrue(output().contains("Candidate URLs"), output());
+    assertTrue(output().contains("repo1.example.com"), output());
+    assertTrue(output().contains("repo2.example.com"), output());
   }
 
   @Test
-  void dryRunWithCustomId() throws Exception {
-    Path zipFile = tempDir.resolve("test.zip");
-    TestExtensionBuilder.createExtensionZip("test-ext", "1.0.0", zipFile, false);
-
-    Installer.install(zipFile.toString(), Collections.emptyList(), "custom-id", true);
-
-    String output = outContent.toString();
-    assertTrue(output.contains("[DRY-RUN]"), "Should indicate dry-run mode");
-  }
-
-  @Test
-  void invalidGavCoordinateThrowsException() {
+  void invalidCoordinateIsRejected() {
     assertThrows(
-        IllegalArgumentException.class,
-        () -> Installer.install("invalid:coordinate", Collections.emptyList(), null, true),
-        "Should reject invalid GAV coordinate");
+        IllegalArgumentException.class, () -> installer.run("invalid:coordinate", options()));
   }
 
   @Test
-  void unrecognizedInputThrowsException() {
+  void unrecognisedTargetIsRejected() {
     assertThrows(
-        IllegalArgumentException.class,
-        () -> Installer.install("not-a-valid-input", Collections.emptyList(), null, true),
-        "Should reject unrecognized input");
+        IllegalArgumentException.class, () -> installer.run("not-a-valid-input", options()));
   }
 
   @Test
-  void multipleReposInDryRun() throws Exception {
-    List<String> repos = List.of("https://repo1.example.com", "https://repo2.example.com");
-    Installer.install("com.example:test:1.0", repos, null, true);
+  void plainHttpIsRefused() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> installer.run("http://example.com/x-1.0-extension.zip", trusted()));
+    assertTrue(e.getMessage().contains("https only"), e.getMessage());
+  }
 
-    String output = outContent.toString();
+  @Test
+  void localZipNeedsTrustUnverified() throws Exception {
+    Path zip = zip("test-ext-1.0.0-extension.zip", "test-ext");
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class, () -> installer.run(zip.toString(), options()));
+    assertTrue(e.getMessage().contains("--trust-unverified"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void plainUrlNeedsTrustUnverified() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> installer.run("https://example.com/test-ext-1.0.0-extension.zip", options()));
+    assertTrue(e.getMessage().contains("--trust-unverified"), e.getMessage());
+  }
+
+  @Test
+  void trustedLocalZipIsInstalledUnderItsManifestId() throws Exception {
+    // the file name suggests another id; the manifest decides
+    Path zip = zip("something-else-9.9-extension.zip", "test-ext");
+    installer.run(zip.toString(), trusted());
+    Path dir = root.resolve("test-ext");
+    assertTrue(Files.exists(dir.resolve("test-ext-1.0.0-api.jar")));
+    assertTrue(Files.exists(dir.resolve("test-ext-1.0.0-impl.jar")));
+    assertFalse(Files.exists(root.resolve("something-else")));
+    assertWorkDirEmpty();
+  }
+
+  @Test
+  void idOptionMustMatchTheManifest() throws Exception {
+    Path zip = zip("test-ext.zip", "test-ext");
+    Installer.Options o = trusted();
+    o.id = "other";
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), o));
     assertTrue(
-        output.contains("repo1.example.com") && output.contains("repo2.example.com"),
-        "Should show all candidate repositories");
+        e.getMessage().contains("declares extension id 'test-ext', not 'other'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+    assertFalse(Files.exists(root.resolve("other")));
   }
 
   @Test
-  void derivesIdFromZipFilename() throws Exception {
-    Path zipFile = tempDir.resolve("my-extension-1.2.3.zip");
-    TestExtensionBuilder.createExtensionZip("my-ext", "1.2.3", zipFile, false);
+  void entryEscapingTheDirectoryIsRefused() throws Exception {
+    Path zip = tempDir.resolve("evil.zip");
+    Map<String, String> extra = new HashMap<>();
+    extra.put("../../evil.txt", "x");
+    TestExtensionBuilder.createExtensionZip("test-ext", "1.0.0", zip, false, null, extra);
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("Unsafe zip entry name"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+    assertFalse(Files.exists(tempDir.resolve("evil.txt")));
+    assertFalse(Files.exists(tempDir.resolve("home/evil.txt")));
+  }
 
-    Installer.install(zipFile.toString(), Collections.emptyList(), null, true);
+  @Test
+  void secondApiJarIsRefused() throws Exception {
+    Path zip = tempDir.resolve("two.zip");
+    Map<String, String> extra = new HashMap<>();
+    extra.put("other-api.jar", "x");
+    TestExtensionBuilder.createExtensionZip("test-ext", "1.0.0", zip, false, null, extra);
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("more than one *-api.jar"), e.getMessage());
+  }
 
-    String output = outContent.toString();
-    assertTrue(output.contains("[DRY-RUN]"), "Should complete dry-run");
+  @Test
+  void reinstallReplacesTheWholeDirectory() throws Exception {
+    Path dir = root.resolve("test-ext");
+    Files.createDirectories(dir);
+    Files.write(dir.resolve("stale.jar"), new byte[] {1});
+    installer.run(zip("test-ext.zip", "test-ext").toString(), trusted());
+    assertFalse(Files.exists(dir.resolve("stale.jar")));
+    assertTrue(Files.exists(dir.resolve("test-ext-1.0.0-api.jar")));
+    assertWorkDirEmpty();
+  }
+
+  @Test
+  void coordinateIsCheckedAgainstPublishedSha256() throws Exception {
+    Path zip = zip("dl.zip", "test-ext");
+    fetcher.files.put(ZIP_URL, zip);
+    fetcher.texts.put(ZIP_URL + ".sha256", HttpsFetcher.digest(zip, "SHA-256") + "  x.zip\n");
+    installer.run("org.example:test-ext:1.0.0", options());
+    assertTrue(Files.exists(root.resolve("test-ext/test-ext-1.0.0-api.jar")));
+    assertTrue(output().contains("Checked SHA-256"), output());
+  }
+
+  @Test
+  void sha1IsUsedWhenNoSha256IsPublished() throws Exception {
+    Path zip = zip("dl.zip", "test-ext");
+    fetcher.files.put(ZIP_URL, zip);
+    fetcher.texts.put(ZIP_URL + ".sha1", HttpsFetcher.digest(zip, "SHA-1"));
+    installer.run("org.example:test-ext:1.0.0", options());
+    assertTrue(output().contains("Checked SHA-1"), output());
+  }
+
+  @Test
+  void checksumMismatchInstallsNothing() throws Exception {
+    Path zip = zip("dl.zip", "test-ext");
+    fetcher.files.put(ZIP_URL, zip);
+    fetcher.texts.put(ZIP_URL + ".sha256", repeat('0', 64));
+    IOException e =
+        assertThrows(
+            IOException.class, () -> installer.run("org.example:test-ext:1.0.0", options()));
+    assertTrue(e.getMessage().contains("but the repository publishes"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void missingChecksumNeedsTrustUnverified() throws Exception {
+    fetcher.files.put(ZIP_URL, zip("dl.zip", "test-ext"));
+    IOException e =
+        assertThrows(
+            IOException.class, () -> installer.run("org.example:test-ext:1.0.0", options()));
+    assertTrue(e.getMessage().contains("--trust-unverified"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+    installer.run("org.example:test-ext:1.0.0", trusted());
+    assertTrue(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void artifactIdMustMatchTheManifestId() throws Exception {
+    Path zip = zip("dl.zip", "another-id");
+    fetcher.files.put(ZIP_URL, zip);
+    fetcher.texts.put(ZIP_URL + ".sha256", HttpsFetcher.digest(zip, "SHA-256"));
+    IOException e =
+        assertThrows(
+            IOException.class, () -> installer.run("org.example:test-ext:1.0.0", options()));
+    assertTrue(e.getMessage().contains("declares extension id 'another-id'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("another-id")));
+  }
+
+  @Test
+  void everyFailedCandidateIsReported() {
+    IOException e =
+        assertThrows(
+            IOException.class, () -> installer.run("org.example:test-ext:1.0.0", options()));
+    assertTrue(e.getMessage().contains("test-ext-1.0.0-extension.zip: HTTP 404"), e.getMessage());
+    assertTrue(e.getMessage().contains("test-ext-1.0.0.zip: HTTP 404"), e.getMessage());
+  }
+
+  private void assertWorkDirEmpty() throws IOException {
+    Path work = root.resolveSibling(".btracex-work");
+    try (Stream<Path> s = Files.list(work)) {
+      assertEquals(0, s.count(), "staging or old copies left in " + work);
+    }
+  }
+
+  private static String repeat(char c, int n) {
+    char[] cs = new char[n];
+    Arrays.fill(cs, c);
+    return new String(cs);
+  }
+
+  /** Serves files and texts from maps; everything else is a 404. */
+  static final class FakeFetcher implements Fetcher {
+    final Map<String, Path> files = new HashMap<>();
+    final Map<String, String> texts = new HashMap<>();
+    final Map<String, Map<String, String>> seenHeaders = new HashMap<>();
+
+    @Override
+    public Path download(String url, Map<String, String> headers) throws IOException {
+      HttpsFetcher.requireHttps(url);
+      seenHeaders.put(url, headers);
+      Path p = files.get(url);
+      if (p == null) {
+        throw new IOException("HTTP 404 for " + url);
+      }
+      Path copy = Files.createTempFile("fake-dl-", ".zip");
+      Files.copy(p, copy, StandardCopyOption.REPLACE_EXISTING);
+      return copy;
+    }
+
+    @Override
+    public String text(String url, Map<String, String> headers) throws IOException {
+      HttpsFetcher.requireHttps(url);
+      seenHeaders.put(url, headers);
+      return texts.get(url);
+    }
   }
 }
