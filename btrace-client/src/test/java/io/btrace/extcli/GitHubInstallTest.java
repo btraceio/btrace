@@ -329,6 +329,65 @@ class GitHubInstallTest {
   }
 
   @Test
+  void btraceIdsComeOnlyFromBTrace() throws Exception {
+    Path btraceZip = tempDir.resolve("btrace-jmx-1.0.0-extension.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "btrace-jmx", "1.0.0", btraceZip, false, "Apache-2.0", Collections.emptyMap());
+    sha = HttpsFetcher.digest(btraceZip, "SHA-256");
+    String name = btraceZip.getFileName().toString();
+    fetcher.files.put(DL + name, btraceZip);
+    fetcher.texts.put(RELEASE, "{\"assets\":[" + asset(name, sha) + "]}");
+    attestations(bundle(GitHubSource.SLSA_PROVENANCE, sha));
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () -> installer().run("gh:acme/ext@v1.0.0/btrace-jmx", new Installer.Options()));
+    assertTrue(e.getMessage().contains("are BTrace's"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("btrace-jmx")));
+
+    IOException local =
+        assertThrows(IOException.class, () -> installer().run(btraceZip.toString(), trusted()));
+    assertTrue(
+        local.getMessage().contains("gh:btraceio/btrace@<tag>/btrace-jmx"), local.getMessage());
+
+    Installer.Options replace = trusted();
+    replace.replaceSource = true;
+    installer().run(btraceZip.toString(), replace);
+    assertTrue(Files.exists(root.resolve("btrace-jmx")));
+  }
+
+  @Test
+  void btraceIdsInstallFromBTraceSources() throws Exception {
+    Path btraceZip = tempDir.resolve("btrace-jmx-1.0.0-extension.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "btrace-jmx", "1.0.0", btraceZip, false, "Apache-2.0", Collections.emptyMap());
+    sha = HttpsFetcher.digest(btraceZip, "SHA-256");
+    String name = btraceZip.getFileName().toString();
+    String btraceRelease = API + "/repos/btraceio/btrace/releases/tags/v1.0.0";
+    fetcher.files.put(DL + name, btraceZip);
+    fetcher.texts.put(btraceRelease, "{\"assets\":[" + asset(name, sha) + "]}");
+    fetcher.texts.put(
+        API + "/repos/btraceio/btrace/attestations/sha256:" + sha + "?predicate_type=provenance",
+        "{\"attestations\":[{\"bundle\":" + bundle(GitHubSource.SLSA_PROVENANCE, sha) + "}]}");
+    installer().run("gh:btraceio/btrace@v1.0.0/btrace-jmx", new Installer.Options());
+    assertEquals(
+        "gh:btraceio/btrace@v1.0.0/" + name,
+        SourceRecord.read(root.resolve("btrace-jmx")).getProperty(SourceRecord.ORIGIN));
+
+    String maven = "https://repo.example.com/m2/io/btrace/btrace-jmx/1.0.0/btrace-jmx-1.0.0";
+    fetcher.files.put(maven + "-extension.zip", btraceZip);
+    fetcher.texts.put(maven + "-extension.zip.sha256", sha);
+    Installer.Options o = new Installer.Options();
+    o.repos = Collections.singletonList("https://repo.example.com/m2");
+    root.resolve("btrace-jmx").resolve(SourceRecord.FILE).toFile().delete();
+    installer().run("io.btrace:btrace-jmx:1.0.0", o);
+    assertTrue(
+        SourceRecord.read(root.resolve("btrace-jmx"))
+            .getProperty(SourceRecord.ORIGIN)
+            .startsWith(maven));
+  }
+
+  @Test
   void dryRunNamesTheReleaseAndSigner() throws Exception {
     Installer.Options o = new Installer.Options();
     o.dryRun = true;
@@ -460,6 +519,13 @@ class GitHubInstallTest {
     assertFalse(GitHubSource.isProvenanceFor(release, digest));
     assertFalse(GitHubSource.isProvenanceFor("{\"x\":1}", digest));
     assertFalse(GitHubSource.isProvenanceFor("not json", digest));
+  }
+
+  @Test
+  void jsonRoundTrip() {
+    String text = "{\"a\":\"line1\\nline2\\t\\\"q\\\" \\\\ \\u0001\",\"n\":[1,2.5,true,null]}";
+    Object parsed = Json.parse(text);
+    assertEquals(parsed, Json.parse(ExtensionReport.toJson(parsed)));
   }
 
   @Test

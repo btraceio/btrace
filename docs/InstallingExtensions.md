@@ -86,7 +86,9 @@ never to download hosts.
 ### Where an extension came from
 
 Once an extension is installed from a GitHub repository, `btracex install` replaces it only with a
-zip from the same repository. To move it to another source, pass `--replace-source`.
+zip from the same repository. Extension ids starting with `btrace-` are BTrace's: they install only
+from `gh:btraceio/btrace` or an `io.btrace` Maven coordinate, so a zip from elsewhere cannot replace
+an extension BTrace ships. To install from another source anyway, pass `--replace-source`.
 
 ## Licenses
 

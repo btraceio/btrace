@@ -131,8 +131,7 @@ final class ExtensionReport {
 
   static String toJson(Object o) {
     if (o == null) return "null";
-    if (o instanceof String)
-      return '"' + ((String) o).replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    if (o instanceof String) return quote((String) o);
     if (o instanceof Boolean || o instanceof Number) return String.valueOf(o);
     if (o instanceof Map) {
       StringBuilder sb = new StringBuilder();
@@ -157,5 +156,27 @@ final class ExtensionReport {
       return sb.append(']').toString();
     }
     return toJson(String.valueOf(o));
+  }
+
+  /** A JSON string literal: quotes, backslashes and control characters escaped. */
+  private static String quote(String s) {
+    StringBuilder sb = new StringBuilder(s.length() + 2).append('"');
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c == '"' || c == '\\') {
+        sb.append('\\').append(c);
+      } else if (c == '\n') {
+        sb.append("\\n");
+      } else if (c == '\r') {
+        sb.append("\\r");
+      } else if (c == '\t') {
+        sb.append("\\t");
+      } else if (c < 0x20) {
+        sb.append(String.format("\\u%04x", (int) c));
+      } else {
+        sb.append(c);
+      }
+    }
+    return sb.append('"').toString();
   }
 }

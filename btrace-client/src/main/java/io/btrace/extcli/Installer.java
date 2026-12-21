@@ -41,13 +41,14 @@ import java.util.Properties;
  * <p>Sources and what is checked for each:
  *
  * <ul>
- *   <li>{@code gh:<owner>/<repo>@<tag>[/<asset>]}: the release's extension zip, which must match
- *       the digest GitHub publishes for it and carry a GitHub artifact attestation (SLSA build
- *       provenance) signed by a workflow of that repository run for that tag; for BTrace's own
- *       repository, by its release workflow. The attestation is checked in process with the
- *       installed {@link VerifierBundle}, or else with the {@code gh} CLI; with neither, the
- *       install is refused. An extension installed from a GitHub repository is only replaced from
- *       the same repository, unless {@code --replace-source} is given.
+ *   <li>{@code gh:<owner>/<repo>@<tag>[/<asset or id>]}: the release's extension zip, which must
+ *       match the digest GitHub publishes for it and carry a GitHub artifact attestation (SLSA
+ *       build provenance) signed by a workflow of that repository ({@link
+ *       GitHubSource#identityRegex}). The attestation is checked in process with the installed
+ *       {@link VerifierBundle}, or else with the {@code gh} CLI; with neither, the install is
+ *       refused. An extension installed from a GitHub repository is only replaced from the same
+ *       repository, and an id starting with {@code btrace-} only from {@code gh:btraceio/btrace} or
+ *       an {@code io.btrace} coordinate, unless {@code --replace-source} is given.
  *   <li>{@code groupId:artifactId:version}: downloaded over https from each {@code --repo} in turn;
  *       the zip must match the {@code .sha256} (or else {@code .sha1}) file published next to it.
  *   <li>A local {@code .zip} or an https URL: nothing can be checked, so these need {@code
@@ -64,6 +65,9 @@ import java.util.Properties;
  */
 final class Installer {
   static final String UNVERIFIED = "nothing (--trust-unverified)";
+  static final String BTRACE_ID_PREFIX = "btrace-";
+  static final String BTRACE_SOURCE = "gh:" + GitHubSource.BTRACE_REPO;
+  static final String BTRACE_GROUP = "io.btrace";
 
   /** Command-line options of {@code btracex install}. */
   static final class Options {
@@ -154,7 +158,7 @@ final class Installer {
               + expected
               + "'; nothing was installed");
     }
-    checkSource(archive.id, fetched.origin, o);
+    checkSource(archive.id, target, fetched.origin, o);
     String accepted = LicenseGate.check(archive, o.acceptLicense, prompt, out);
     Properties record = new Properties();
     record.setProperty(SourceRecord.ORIGIN, fetched.origin);
@@ -291,14 +295,42 @@ final class Installer {
 
   /**
    * Refuses to replace an extension installed from one GitHub repository with one from anywhere
-   * else, unless {@code --replace-source} is given.
+   * else, unless {@code --replace-source} is given. Ids starting with {@code btrace-} are BTrace's:
+   * unless a record says otherwise, they come only from {@code gh:btraceio/btrace} or an {@code
+   * io.btrace} Maven coordinate, so a zip from elsewhere cannot replace one shipped with BTrace.
    */
-  private void checkSource(String id, String origin, Options o) throws IOException {
+  private void checkSource(String id, String target, String origin, Options o) throws IOException {
+    if (o.replaceSource) {
+      return;
+    }
     Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
     Properties existing = SourceRecord.read(root.resolve(id));
     String before =
         existing != null ? sourceRepository(existing.getProperty(SourceRecord.ORIGIN)) : null;
-    if (before == null || o.replaceSource || before.equals(sourceRepository(origin))) {
+    String now = sourceRepository(origin);
+    if (before == null && id.startsWith(BTRACE_ID_PREFIX)) {
+      if (BTRACE_SOURCE.equals(now) || target.startsWith(BTRACE_GROUP + ":")) {
+        return;
+      }
+      throw new IOException(
+          "Extension ids starting with '"
+              + BTRACE_ID_PREFIX
+              + "' are BTrace's, but '"
+              + id
+              + "' comes from "
+              + origin
+              + ". Install it from "
+              + BTRACE_SOURCE
+              + "@<tag>/"
+              + id
+              + " or "
+              + BTRACE_GROUP
+              + ":"
+              + id
+              + ":<version>, or pass --replace-source to take it from here; nothing was"
+              + " installed");
+    }
+    if (before == null || before.equals(now)) {
       return;
     }
     throw new IOException(
