@@ -87,7 +87,7 @@ class Issue884PublishedFatAgentE2ETest {
       harness.timeout = 30_000L;
       harness.testDynamic(
           "resources.Main",
-          "btrace/OnTimerTest.java",
+          "btrace/FatAgentTimerTest.java",
           null,
           Completion.untilContains("timer"),
           (stdout, stderr, retcode, jfrFile) -> {
