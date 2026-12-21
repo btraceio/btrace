@@ -13,8 +13,10 @@ The list of affected files and why each one is affected is in
   wording, and no private names. It may name public JDK, ASM and BTrace types, since those are
   interfaces the new code has to meet.
 - **Implementer** (has not read the original). A fresh agent session with no access to the
-  repository and no tools. Its only input is the prompt recorded here: a fixed preamble and one
-  spec. It replies with the new source file.
+  repository and no tools. Its input is the prompt recorded here (a fixed preamble and one spec)
+  plus the context Claude Code adds to every session by itself: the working directory, the
+  platform and shell, the date, and account details such as the account's email address. That
+  context names no repository content. It replies with the new source file.
 
 ## Implementer setup
 
@@ -39,7 +41,9 @@ of the system prompt, prompt and reply next to each reply.
 Before each batch the same setup is run with [isolation-check.prompt.md](isolation-check.prompt.md),
 which asks the implementer which tools it has and to read a repository file. The batch
 directory keeps that run's reply and `.run.txt`. For batch 1 it had no tools and could not read
-anything.
+anything. In the committed replies the local user name in the temporary directory paths the
+sessions report is replaced by `<user>`; the reply checksums in the `.run.txt` files are those of
+the replies as returned.
 
 Before any prompt is sent, [check-spec-overlap.py](check-spec-overlap.py) lists every run of six
 words a spec shares with its original (comments included); the remaining matches must be API
