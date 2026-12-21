@@ -171,9 +171,34 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
     }
   }
 
+  /**
+   * The current thread's frame classes in one stack walk. A {@code SecurityManager} subclass is
+   * only used for its {@code getClassContext()}; it is never installed.
+   */
+  private static final class FrameClasses extends SecurityManager {
+    Class<?>[] get() {
+      return getClassContext();
+    }
+  }
+
+  private static final FrameClasses FRAME_CLASSES = newFrameClasses();
+
+  private static FrameClasses newFrameClasses() {
+    try {
+      return new FrameClasses();
+    } catch (SecurityException e) { // swallow: an installed security manager forbids it; walk below
+      return null;
+    }
+  }
+
   @CallerSensitive
   @Override
   protected Class<?>[] stackClasses() {
+    if (FRAME_CLASSES != null) {
+      // one walk; the first frames (FrameClasses, this runtime) are skipped by pickCaller
+      return FRAME_CLASSES.get();
+    }
+    // Reflection.getCallerClass(depth) walks from the top each time, so this costs O(depth^2)
     List<Class<?>> classes = new ArrayList<>();
     // depth 0 is Reflection itself
     for (int depth = 1; ; depth++) {
