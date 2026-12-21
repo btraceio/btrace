@@ -218,19 +218,28 @@ The two `Missing nullability` lines are warnings, not failures: `validateService
 ## Step 5 — Install it
 
 ```sh
-btracex install build/distributions/order-counter-3.0.0-extension.zip
+btracex install build/distributions/order-counter-3.0.0-extension.zip --trust-unverified
 ```
+
+`--trust-unverified` says you know where this zip came from: you just built it. `btracex` cannot
+check a local file, so it refuses one without the flag; a zip from a GitHub release or a Maven
+repository is checked instead (see [Installing Extensions](../InstallingExtensions.md)).
 
 **You should see** (paths will differ if `BTRACE_HOME` isn't set — it then installs to
 `~/.btrace/extensions/order-counter` instead):
 
 ```
-Installed extension 'order-counter' into: /opt/btrace-3.0.0/extensions/order-counter
+License: Apache-2.0
+Installed extension 'order-counter' 3.0.0 into: /opt/btrace-3.0.0/extensions/order-counter
 Extension: order-counter
 Version  : 3.0.0
+License  : Apache-2.0
 Privileged: true
 Required : [THREADS]
 Services : com.example.orderstats.OrderCounterService
+Source   : /home/you/order-counter/build/distributions/order-counter-3.0.0-extension.zip
+Checked  : nothing (--trust-unverified)
+Accepted : shown
 
 Hint: To enable/disable this extension for implementations, edit your policy:
   btracex policy edit --home
@@ -246,8 +255,9 @@ Note: This extension requires privileged permissions. You can allow all privileg
 > status 2. Use `btracex policy set` as shown on the next line.
 
 > **What just happened?** `btracex install` (`io.btrace.extcli.Installer`) recognized the path as
-> a local `.zip`, derived the id `order-counter` from the filename, and copied both jars into a
-> per-extension subdirectory under your extensions root — the same layout `btracex list` showed
+> a local `.zip`, read the id `order-counter` and the license `Apache-2.0` (the plugin's default)
+> from the API jar's manifest, recorded where the zip came from in `.btracex-source`, and copied
+> both jars into a per-extension subdirectory under your extensions root — the same layout `btracex list` showed
 > for `btrace-metrics` in Tutorial 4 (`.../extensions/btrace-metrics`, a directory, not a bare
 > jar). It then ran the same inspection `btracex inspect` runs and printed the report immediately.
 >

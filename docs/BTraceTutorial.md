@@ -1788,7 +1788,7 @@ public class LlmTrace {
 }
 ```
 
-`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install <zip>`). It needs no privileged permission. The script also reads the response fields through `btrace-reflection`, which is privileged, so the permission policy must allow that extension first:
+`btrace-llm-trace` ships in the distribution's `extensions/` directory and the agent discovers it automatically (a third-party package would go in with `btracex install`, see [Installing Extensions](InstallingExtensions.md)). It needs no privileged permission. The script also reads the response fields through `btrace-reflection`, which is privileged, so the permission policy must allow that extension first:
 
 ```bash
 btracex policy set --allowExtensions btrace-reflection
@@ -2023,7 +2023,7 @@ btrace <PID> OnnxTrace.java
 
 #### Using multiple AI extensions together
 
-All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install <zip>` for a third-party one). None of the four needs a privileged permission, so no policy change is needed, unless the script also reads fields through `btrace-reflection` as the examples above do; then allow that extension with `btracex policy set --allowExtensions btrace-reflection`:
+All four extensions can be combined in a single script. They are all bundled, so nothing has to be copied — the agent discovers every extension under `$BTRACE_HOME/extensions/` automatically (use `btracex list` to see them, and `btracex install` for a third-party one, see [Installing Extensions](InstallingExtensions.md)). None of the four needs a privileged permission, so no policy change is needed, unless the script also reads fields through `btrace-reflection` as the examples above do; then allow that extension with `btracex policy set --allowExtensions btrace-reflection`:
 
 ```bash
 btracex list

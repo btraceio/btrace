@@ -26,10 +26,13 @@ This document describes the design for BTrace extension storage and loading mech
 >   `--ext` option.
 > - **Extension API:** `Extension` has `initialize(ExtensionContext)` and `close()`, not
 >   `onStart(BTraceRuntime)`. Build with the `io.btrace.extension` plugin and install with
->   `btracex install`; see the [Extension Development Guide](../BTraceExtensionDevelopmentGuide.md).
+>   `btracex install`; see the [Extension Development Guide](../BTraceExtensionDevelopmentGuide.md)
+  and [Installing Extensions](../InstallingExtensions.md).
 > - **Security:** linking is gated by the permission policy
 >   ([PermissionPolicy.md](../PermissionPolicy.md)); JAR signature checks, a `SecurityManager`
->   sandbox and per-extension resource limits are not implemented.
+>   sandbox and per-extension resource limits are not implemented. `btracex install` checks where a
+>   zip came from (GitHub attestation or published checksum) before installing it; the agent does
+>   not check anything when it loads an installed extension.
 
 ## Current State
 

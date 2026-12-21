@@ -190,9 +190,13 @@ See the [Tutorial](docs/BTraceTutorial.md) for detailed documentation.
 Extensions CLI: use `btracex` to inspect and manage extensions and the simplified permission policy:
 - `btracex inspect <zip|dir>` prints extension id, version, services, and whether it’s privileged.
 - `btracex policy print|set [--policy-file <path>|--home|--classpath <outDir>]` edits `allowExtensions`, `denyExtensions`, `allowPrivileged`.
-- `btracex list` shows installed extensions; `btracex install` accepts a local extension package or
-  Maven coordinates. BTrace-built packages are supplied in the distribution's `extensions/`
-  directory and are also published to Maven Central as `io.btrace:<extension-id>:<version>`.
+- `btracex list` shows installed extensions; `btracex install` installs one from a GitHub release
+  (`gh:<owner>/<repo>@<tag>/<extension-id>`, checked against its build provenance attestation), a
+  Maven coordinate (checked against its published checksum) or, with `--trust-unverified`, a local
+  zip. It shows the extension's license first, and asks you to accept any license other than
+  Apache-2.0, MIT or BSD. BTrace-built packages are supplied in the distribution's `extensions/`
+  directory, attached to each GitHub release, and published to Maven Central as
+  `io.btrace:<extension-id>:<version>`. See [Installing Extensions](docs/InstallingExtensions.md).
 
 Note: Extension “required permissions” are informational and help operators assess risk. Implementation linking is controlled by per‑extension allow/deny lists and the `allowPrivileged` flag. When an extension is blocked, a plain `@Injected` field fails the probe deployment fast; only `@Injected(optional = true)` falls back, and the fallback is a throwing stub by default (`mode = SHIM` or `-Dbtrace.extension.shimMode=shim` selects a no-op shim).
 

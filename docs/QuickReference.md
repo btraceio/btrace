@@ -548,7 +548,8 @@ btracex inspect [<path|dir|zip|id>] [--json]   # no args opens the interactive r
 btracex list [--json]
 btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]
 btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]
-btracex install <groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>] [--dry-run]
+btracex install <gh:owner/repo@tag[/asset|/extId]|groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--replace-source] [--dry-run]
+btracex verifier status|install [--from <zip|url>]   # the GitHub attestation verifier (Java 11+)
 ```
 
 **Examples:**
@@ -559,9 +560,15 @@ btracex inspect my-extension.zip
 # List installed extensions
 btracex list
 
-# Install a BTrace-built extension package from the distribution's extensions/ directory
-btracex install /path/to/btrace-statsd-3.0.0-extension.zip
+# Install an extension from a BTrace GitHub release, checked against its attestation
+btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd
+
+# Install a zip you built yourself (nothing can be checked, so say so)
+btracex install /path/to/my-extension-1.0.0-extension.zip --trust-unverified
 ```
+
+See [Installing Extensions](InstallingExtensions.md) for what each source checks and how licenses
+are accepted.
 
 ### btracep
 Probe inspector: prints details of a compiled BTrace probe (handlers, required permissions, bytecode).

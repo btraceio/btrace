@@ -484,7 +484,7 @@ The plugin applies `maven-publish` and creates a publication named `mavenExtensi
 | `<artifactId>-<version>-javadoc.jar` | API javadoc |
 | `<artifactId>-<version>-extension.zip` | API and impl jars; what `btracex install <groupId>:<artifactId>:<version>` downloads |
 
-Name the Gradle project after the extension `id`: `btracex install` derives the installed extension id from the artifact name.
+Name the Gradle project after the extension `id`: `btracex install <groupId>:<artifactId>:<version>` installs the zip only when the artifactId equals the `BTrace-Extension-Id` in its manifest. Publish a `.sha256` next to the zip (Maven Central does); without a checksum, users need `--trust-unverified`.
 
 Maven Central also requires POM metadata the plugin cannot know, and signatures on every file. Add them to the same publication:
 
@@ -583,8 +583,8 @@ Build artifacts:
 - Impl JAR: `build/libs/<name>-<version>-impl.jar`
 - ZIP: `build/distributions/<name>-<version>-extension.zip`
 
-Install with `btracex install <zip>` (or a Maven coordinate for a published
-extension), or by copying the ZIP contents (API + Impl) into a per-extension subdirectory of an
+Install with `btracex install <zip> --trust-unverified` (or a `gh:` target or Maven coordinate for
+a published extension; see [Installing Extensions](InstallingExtensions.md)), or by copying the ZIP contents (API + Impl) into a per-extension subdirectory of an
 extensions directory:
 
 ```bash
