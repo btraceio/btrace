@@ -85,8 +85,9 @@ class CoreSmallClassesCharacterizationTest {
   @Test
   void messagesReadTheCoreBundle() {
     assertEquals(
-        "btrace probe methods must return void", Messages.get("return.type.should.be.void"));
-    assertEquals("@BTrace annotation is missing", Messages.get("not.a.btrace.program"));
+        "probe handler methods must be declared void", Messages.get("return.type.should.be.void"));
+    assertEquals(
+        "the script class must have the @BTrace annotation", Messages.get("not.a.btrace.program"));
     assertThrows(MissingResourceException.class, () -> Messages.get("no.such.key.anywhere"));
     assertThrows(MissingResourceException.class, () -> Messages.format("no.such.key.anywhere"));
   }

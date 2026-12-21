@@ -27,7 +27,7 @@ headless Claude Code session (`claude -p`) with:
 | `--strict-mcp-config` (no `--mcp-config`) | no MCP servers | no connector tools either |
 | `--setting-sources ""` | no user, project or local settings | no hooks, permissions or plugins from settings |
 | `--no-session-persistence` | session not saved | nothing to resume or reuse |
-| `--system-prompt` | [implementer-system-prompt.md](implementer-system-prompt.md) | replaces the default system prompt |
+| `--system-prompt` | [implementer-system-prompt.md](implementer-system-prompt.md), or for message text [implementer-system-prompt-text.md](implementer-system-prompt-text.md) (`CLEANROOM_SYSTEM_PROMPT`, from batch 15) | replaces the default system prompt |
 | working directory | a new empty temporary directory, deleted afterwards | no repository, `CLAUDE.md` or project memory nearby |
 | stdin | `/dev/null` | the prompt argument is the only input |
 | model | `claude-opus-5-5` unless `CLEANROOM_MODEL` is set | |
@@ -110,3 +110,4 @@ The original and the rewrite must pass the same tests:
 | 12 | The javac plug-in that runs the source rules, the class-declaration and assignment rules and their error form, the short-syntax field copy, and the `btracec` command line (`io.btrace.compiler.Verifier`, `ScriptClassRules`, `ShortSyntaxFields`, `BtracecCommand`) | [compiler-rules/](compiler-rules/) |
 | 13 | Agent option-string parsing, the `btrace` client's option reading, command printer and Ctrl-C menu, and reading a compiled script (`io.btrace.agent.AgentArgsParser`, `io.btrace.client.ClientOptions`, `ClientConsole`, `ScriptBytes`) | [cli-args/](cli-args/) |
 | 14 | Speculative output buffers and script output file paths of the script runtime, and the message command (`io.btrace.runtime.SpeculativeQueueManager`, `ScriptOutputPaths`, `io.btrace.core.comm.MessageCommand`) | [runtime-output/](runtime-output/) |
+| 15 | Wording of the verifier's error messages and of the usage lines blame credits to Sun (`messages.properties`, keys unchanged) | [messages/](messages/) |

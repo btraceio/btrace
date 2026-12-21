@@ -473,7 +473,7 @@ form (`"status": "preparation_required"`).
 - `-o <file>` - Output to file (disables console output)
 - `-u` - Run in trusted/unsafe mode, required to deploy a `@BTrace(trusted = true)` script; refused when the target JVM has a [probe budget](GettingStarted.md#probe-budgets)
 - `-d <path>` - Dump instrumented classes to specified path
-- `-cp <path>` / `-classpath <path>` - User class files and annotation processors path
+- `-cp <path>` / `-classpath <path>` - Class path for compiling the script (default: the current directory)
 - `-p <port>` - Port for btrace agent listener (default: 2020)
 - `-host <host>` - Connect to an already running agent on the given host without attaching (default: localhost). Skips Attach API discovery, so it cannot authenticate to a 3.0 prepared endpoint; use it only for 2.x agents or endpoints opened by a previous dynamic attach
 - `-statsd <host[:port]>` - StatSD server configuration

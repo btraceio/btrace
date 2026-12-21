@@ -1,0 +1,11 @@
+Original at HEAD (38a1600d): btrace-core/src/main/resources/io/btrace/core/messages.properties,
+copied with a dummy package line in front so that the checker reads it. The only shared run is the
+agent usage synopsis line, which the spec quotes as context; that line is not one of the
+Sun-matched lines and stays as it is.
+
+messages: 5 shared 6-word runs
+    btrace jar arguments main class application
+    jar arguments main class application arguments
+    java javaagent btrace jar arguments main
+    javaagent btrace jar arguments main class
+    usage java javaagent btrace jar arguments
