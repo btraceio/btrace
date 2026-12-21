@@ -33,9 +33,10 @@ package io.btrace.instr;
  *
  * <p>The target's descriptor is the call's own, with {@code java.lang.reflect.Field} replaced by
  * {@code io.btrace.reflection.FieldRef}. An adapter changes that: {@code push0} passes 0 as the
- * only argument, {@code swap} swaps the two arguments, {@code i2l} widens an {@code int} result to
- * {@code long}, {@code classForName} resolves the leading class name argument to a {@code Class}
- * first, and an adapter starting with {@code (} is the target's descriptor.
+ * only argument, {@code pushM1} passes -1, {@code swap} swaps the two arguments, {@code i2l} widens
+ * an {@code int} result to {@code long}, {@code classForName} resolves the leading class name
+ * argument to a {@code Class} first, and an adapter starting with {@code (} is the target's
+ * descriptor.
  */
 final class BTraceUtilsCallTable {
   /** Short service names used in {@link #ENTRIES}: name, service interface, extension id. */
@@ -312,7 +313,7 @@ final class BTraceUtilsCallTable {
     "$Threads deadlocks(Z)V svc:Threads",
     "$Threads holdsLock(Ljava/lang/Object;)Z svc:Stack",
     "$Threads isInteruppted()Z svc:Stack",
-    "$Threads jstack()V core:printStack",
+    "$Threads jstack()V svc:Stack:jstack:pushM1",
     "$Threads jstack(I)V svc:Stack",
     "$Threads jstack(Ljava/lang/Throwable;)V svc:Stack",
     "$Threads jstack(Ljava/lang/Throwable;I)V svc:Stack",
@@ -320,7 +321,7 @@ final class BTraceUtilsCallTable {
     "$Threads jstackAll(I)V svc:Threads",
     "$Threads jstackAllStr()Ljava/lang/String; svc:Threads",
     "$Threads jstackAllStr(I)Ljava/lang/String; svc:Threads",
-    "$Threads jstackStr()Ljava/lang/String; core:stackTrace",
+    "$Threads jstackStr()Ljava/lang/String; svc:Stack:jstackStr:pushM1",
     "$Threads jstackStr(I)Ljava/lang/String; svc:Stack",
     "$Threads jstackStr(Ljava/lang/Throwable;)Ljava/lang/String; svc:Stack",
     "$Threads jstackStr(Ljava/lang/Throwable;I)Ljava/lang/String; svc:Stack",
@@ -449,7 +450,7 @@ final class BTraceUtilsCallTable {
     "- isNaN(D)Z svc:Numbers",
     "- isNaN(F)Z svc:Numbers",
     "- isPrimitive(Ljava/lang/Class;)Z svc:ClassInfo",
-    "- jstack()V core:printStack",
+    "- jstack()V svc:Stack:jstack:pushM1",
     "- jstack(I)V svc:Stack",
     "- jstack(Ljava/lang/Throwable;)V svc:Stack",
     "- jstack(Ljava/lang/Throwable;I)V svc:Stack",
@@ -457,7 +458,7 @@ final class BTraceUtilsCallTable {
     "- jstackAll(I)V svc:Threads",
     "- jstackAllStr()Ljava/lang/String; svc:Threads",
     "- jstackAllStr(I)Ljava/lang/String; svc:Threads",
-    "- jstackStr()Ljava/lang/String; core:stackTrace",
+    "- jstackStr()Ljava/lang/String; svc:Stack:jstackStr:pushM1",
     "- jstackStr(I)Ljava/lang/String; svc:Stack",
     "- jstackStr(Ljava/lang/Throwable;)Ljava/lang/String; svc:Stack",
     "- jstackStr(Ljava/lang/Throwable;I)Ljava/lang/String; svc:Stack",

@@ -163,7 +163,7 @@ final class BTraceUtilsCalls {
       if (adapter.startsWith("(")) {
         desc = adapter;
         adapter = "";
-      } else if ("push0".equals(adapter)) {
+      } else if ("push0".equals(adapter) || "pushM1".equals(adapter)) {
         desc = "(I)" + Type.getReturnType(desc).getDescriptor();
       } else if ("i2l".equals(adapter)) {
         desc = desc.substring(0, desc.indexOf(')') + 1) + "I";
@@ -378,6 +378,9 @@ final class BTraceUtilsCalls {
       switch (t.adapter) {
         case "push0":
           it.add(new InsnNode(Opcodes.ICONST_0));
+          break;
+        case "pushM1":
+          it.add(new InsnNode(Opcodes.ICONST_M1));
           break;
         case "swap":
           it.add(new InsnNode(Opcodes.SWAP));

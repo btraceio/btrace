@@ -792,7 +792,10 @@ public final class BTraceUtils {
   @MovedTo(extension = "btrace-utils")
   public static native boolean isPrimitive(Class<?> p0);
 
-  /** Rewritten to {@code io.btrace.BTrace.printStack}. */
+  /**
+   * Rewritten to {@code io.btrace.utils.StackService.jstack} (extension {@code btrace-utils}).
+   */
+  @MovedTo(extension = "btrace-utils")
   public static native void jstack();
 
   /** Rewritten to {@code io.btrace.utils.StackService.jstack} (extension {@code btrace-utils}). */
@@ -835,7 +838,10 @@ public final class BTraceUtils {
   @MovedTo(extension = "btrace-threads")
   public static native String jstackAllStr(int p0);
 
-  /** Rewritten to {@code io.btrace.BTrace.stackTrace}. */
+  /**
+   * Rewritten to {@code io.btrace.utils.StackService.jstackStr} (extension {@code btrace-utils}).
+   */
+  @MovedTo(extension = "btrace-utils")
   public static native String jstackStr();
 
   /**
@@ -3182,7 +3188,10 @@ public final class BTraceUtils {
     @MovedTo(extension = "btrace-utils")
     public static native boolean isInteruppted();
 
-    /** Rewritten to {@code io.btrace.BTrace.printStack}. */
+    /**
+     * Rewritten to {@code io.btrace.utils.StackService.jstack} (extension {@code btrace-utils}).
+     */
+    @MovedTo(extension = "btrace-utils")
     public static native void jstack();
 
     /**
@@ -3231,7 +3240,10 @@ public final class BTraceUtils {
     @MovedTo(extension = "btrace-threads")
     public static native String jstackAllStr(int p0);
 
-    /** Rewritten to {@code io.btrace.BTrace.stackTrace}. */
+    /**
+     * Rewritten to {@code io.btrace.utils.StackService.jstackStr} (extension {@code btrace-utils}).
+     */
+    @MovedTo(extension = "btrace-utils")
     public static native String jstackStr();
 
     /**

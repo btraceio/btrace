@@ -101,7 +101,8 @@ class BTraceUtilsCallsTest {
         rewrite(
             ALL,
             mv -> {
-              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "$length", "()I", false);
+              mv.visitInsn(Opcodes.POP);
               mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "exit", "()V", false);
               mv.visitLdcInsn("a.*");
               mv.visitLdcInsn("abc");
@@ -114,11 +115,35 @@ class BTraceUtilsCallsTest {
               mv.visitInsn(Opcodes.POP);
             });
     List<AbstractInsnNode> insns = code(run);
-    assertCore(insns.get(0), "printStack", "()V");
-    assertEquals(Opcodes.ICONST_0, insns.get(1).getOpcode());
-    assertCore(insns.get(2), "exit", "(I)V");
-    assertEquals(Opcodes.SWAP, insns.get(5).getOpcode());
-    assertCore(insns.get(6), "matches", "(Ljava/lang/String;Ljava/lang/String;)Z");
+    assertCore(insns.get(0), "$length", "()I");
+    assertEquals(Opcodes.ICONST_0, insns.get(2).getOpcode());
+    assertCore(insns.get(3), "exit", "(I)V");
+    assertEquals(Opcodes.SWAP, insns.get(6).getOpcode());
+    assertCore(insns.get(7), "matches", "(Ljava/lang/String;Ljava/lang/String;)Z");
+    assertTrue(utilsCalls(run).isEmpty());
+  }
+
+  @Test
+  void jstackWithoutAFrameCountPrintsAllFramesLikeJstackOfMinusOne() {
+    MethodNode run =
+        rewrite(
+            ALL,
+            mv -> {
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS + "$Threads",
+                  "jstackStr",
+                  "()Ljava/lang/String;",
+                  false);
+              mv.visitInsn(Opcodes.POP);
+            });
+    List<AbstractInsnNode> insns = code(run);
+    assertEquals(Opcodes.ICONST_M1, insns.get(0).getOpcode());
+    assertService(insns.get(1), "io.btrace.utils.StackService", "jstack", "(I)V");
+    assertEquals(Opcodes.ICONST_M1, insns.get(2).getOpcode());
+    assertService(
+        insns.get(3), "io.btrace.utils.StackService", "jstackStr", "(I)Ljava/lang/String;");
     assertTrue(utilsCalls(run).isEmpty());
   }
 
@@ -154,7 +179,7 @@ class BTraceUtilsCallsTest {
                       mv.visitInsn(Opcodes.ACONST_NULL);
                       mv.visitMethodInsn(
                           Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
-                      mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+                      mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "exit", "()V", false);
                     }));
     // core DSL targets need no extension; the message names each missing one and its methods
     assertTrue(e.getMessage().endsWith("test.Probe needs btrace-utils (printMap)"), e.getMessage());
@@ -250,7 +275,7 @@ class BTraceUtilsCallsTest {
               mv.visitInsn(Opcodes.ACONST_NULL);
               mv.visitMethodInsn(
                   Opcodes.INVOKESTATIC, UTILS, "printMap", "(Ljava/util/Map;)V", false);
-              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "jstack", "()V", false);
+              mv.visitMethodInsn(Opcodes.INVOKESTATIC, UTILS, "exit", "()V", false);
             });
     BTraceUtilsCalls.rewrite(cn, NONE, false);
     List<MethodInsnNode> left = utilsCalls(method(cn, "run"));
