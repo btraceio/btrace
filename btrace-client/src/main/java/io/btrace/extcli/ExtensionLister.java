@@ -45,12 +45,14 @@ final class ExtensionLister {
             item.put("path", d.getAbsolutePath());
             item.put("ok", r.ok);
             item.put("id", r.id);
+            item.put("license", r.license);
             item.put("privileged", r.privileged);
             items.add(Collections.unmodifiableMap(item));
           } else
             System.out.println(
                 (r.ok ? r.id : d.getName())
                     + (r.privileged ? " [PRIV]" : "")
+                    + (r.ok && r.license != null ? " (" + r.license + ")" : "")
                     + " - "
                     + d.getAbsolutePath());
         } catch (IOException e) {

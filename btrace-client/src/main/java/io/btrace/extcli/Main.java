@@ -67,7 +67,8 @@ public final class Main {
         if (args.length < 2) {
           err(
               "Missing coordinate or path. Usage: btracex install <group:artifact:version|zip|url>"
-                  + " [--repo <url> ...] [--id <extId>] [--trust-unverified] [--dry-run]");
+                  + " [--repo <url> ...] [--id <extId>] [--trust-unverified]"
+                  + " [--accept-license <spdx>] [--dry-run]");
           System.exit(2);
         }
         runInstall(Arrays.copyOfRange(args, 1, args.length));
@@ -92,6 +93,8 @@ public final class Main {
         options.dryRun = true;
       } else if (a.equals("--trust-unverified")) {
         options.trustUnverified = true;
+      } else if (a.equals("--accept-license") && i + 1 < args.length) {
+        options.acceptLicense = args[++i];
       } else if (a.startsWith("--")) {
         err("Unknown option: " + a);
         usage();
@@ -177,7 +180,7 @@ public final class Main {
             + "  btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]\n"
             + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]\n"
             + "  btracex install <groupId:artifactId:version|zip|https-url> [--repo <url> ...]"
-            + " [--id <extId>] [--trust-unverified] [--dry-run]\n");
+            + " [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--dry-run]\n");
   }
 
   private static void err(String s) {

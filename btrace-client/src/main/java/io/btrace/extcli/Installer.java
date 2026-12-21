@@ -16,6 +16,7 @@
  */
 package io.btrace.extcli;
 
+import java.io.Console;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -26,10 +27,12 @@ import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 /**
  * {@code btracex install}: fetches an extension zip, checks it, and puts it into the extensions
@@ -44,17 +47,24 @@ import java.util.Locale;
  *       --trust-unverified}. Plain http is refused.
  * </ul>
  *
+ * <p>The extension's declared license is shown, and accepted as {@link LicenseGate} decides, before
+ * anything is written. What was fetched, how it was checked and how the license was accepted is
+ * recorded in the extension's {@link SourceRecord}.
+ *
  * <p>The extension's id comes from its manifest. It must equal {@code --id} and, for a coordinate,
  * the artifactId. The zip is extracted into a staging directory beside the extensions directory and
  * moved into place only when complete, so a failed install leaves an installed version as it was.
  */
 final class Installer {
+  static final String UNVERIFIED = "nothing (--trust-unverified)";
+
   /** Command-line options of {@code btracex install}. */
   static final class Options {
     List<String> repos = Collections.singletonList("https://repo1.maven.org/maven2");
     String id;
     boolean dryRun;
     boolean trustUnverified;
+    String acceptLicense;
   }
 
   /** A downloaded or local zip, and what the request expects it to be. */
@@ -63,10 +73,14 @@ final class Installer {
     final String expectedId;
     final String origin;
 
-    Fetched(Path zip, String expectedId, String origin) {
+    /** What was checked, as recorded in {@code .btracex-source}. */
+    final String verified;
+
+    Fetched(Path zip, String expectedId, String origin, String verified) {
       this.zip = zip;
       this.expectedId = expectedId;
       this.origin = origin;
+      this.verified = verified;
     }
   }
 
@@ -74,16 +88,36 @@ final class Installer {
   private final Path extensionsRoot;
   private final PrintStream out;
   private final PrintStream err;
+  private final LicenseGate.Prompt prompt;
 
-  Installer(Fetcher fetcher, Path extensionsRoot, PrintStream out, PrintStream err) {
+  Installer(
+      Fetcher fetcher,
+      Path extensionsRoot,
+      PrintStream out,
+      PrintStream err,
+      LicenseGate.Prompt prompt) {
     this.fetcher = fetcher;
     this.extensionsRoot = extensionsRoot;
     this.out = out;
     this.err = err;
+    this.prompt = prompt;
   }
 
   static void install(String target, Options options) throws Exception {
-    new Installer(new HttpsFetcher(), null, System.out, System.err).run(target, options);
+    new Installer(new HttpsFetcher(), null, System.out, System.err, consolePrompt())
+        .run(target, options);
+  }
+
+  /** A prompt on the console, or {@code null} when there is none (a pipe, a script, CI). */
+  private static LicenseGate.Prompt consolePrompt() {
+    Console console = System.console();
+    if (console == null) {
+      return null;
+    }
+    return question -> {
+      String answer = console.readLine("%s", question);
+      return answer != null && answer.trim().toLowerCase(Locale.ROOT).startsWith("y");
+    };
   }
 
   void run(String target, Options o) throws Exception {
@@ -103,7 +137,15 @@ final class Installer {
               + expected
               + "'; nothing was installed");
     }
-    Path dir = place(archive);
+    String accepted = LicenseGate.check(archive, o.acceptLicense, prompt, out);
+    Properties record = new Properties();
+    record.setProperty(SourceRecord.ORIGIN, fetched.origin);
+    record.setProperty(SourceRecord.SHA256, HttpsFetcher.digest(fetched.zip, "SHA-256"));
+    record.setProperty(SourceRecord.VERIFIED, fetched.verified);
+    record.setProperty(SourceRecord.LICENSE, archive.license);
+    record.setProperty(SourceRecord.LICENSE_ACCEPTED, accepted);
+    record.setProperty(SourceRecord.INSTALLED, Instant.now().toString());
+    Path dir = place(archive, record);
     out.println(
         "Installed extension '"
             + archive.id
@@ -126,7 +168,7 @@ final class Installer {
         return null;
       }
       requireTrust(target, "a plain URL", o);
-      return new Fetched(fetcher.download(target, null), null, target);
+      return new Fetched(fetcher.download(target, null), null, target, UNVERIFIED);
     }
     if (target.endsWith(".zip") && Files.exists(Paths.get(target))) {
       if (o.dryRun) {
@@ -134,7 +176,8 @@ final class Installer {
         return null;
       }
       requireTrust(target, "a local zip", o);
-      return new Fetched(Paths.get(target), null, target);
+      return new Fetched(
+          Paths.get(target), null, Paths.get(target).toAbsolutePath().toString(), UNVERIFIED);
     }
     if (target.contains(":")) {
       return fetchCoordinate(target, o);
@@ -176,8 +219,8 @@ final class Installer {
         failures.add(url + ": " + e.getMessage());
         continue;
       }
-      checkPublishedChecksum(url, zip, o);
-      return new Fetched(zip, artifactId, url);
+      String verified = checkPublishedChecksum(url, zip, o);
+      return new Fetched(zip, artifactId, url, verified);
     }
     StringBuilder msg = new StringBuilder("Could not download ").append(target).append(". Tried:");
     for (String f : failures) {
@@ -187,7 +230,7 @@ final class Installer {
   }
 
   /** Compares the zip with the checksum file the repository publishes next to it. */
-  private void checkPublishedChecksum(String url, Path zip, Options o) throws IOException {
+  private String checkPublishedChecksum(String url, Path zip, Options o) throws IOException {
     String[][] kinds = {{".sha256", "SHA-256"}, {".sha1", "SHA-1"}};
     for (String[] kind : kinds) {
       String published = fetcher.text(url + kind[0], null);
@@ -208,7 +251,7 @@ final class Installer {
                 + "; nothing was installed");
       }
       out.println("Checked " + kind[1] + " against " + url + kind[0]);
-      return;
+      return kind[1] + " published by the repository";
     }
     if (!o.trustUnverified) {
       throw new IOException(
@@ -218,6 +261,7 @@ final class Installer {
               + " anyway.");
     }
     err.println("Warning: no checksum published for " + url + "; installed unverified");
+    return UNVERIFIED;
   }
 
   private static String firstToken(String s) {
@@ -242,7 +286,7 @@ final class Installer {
   }
 
   /** Extracts into a staging directory and swaps it with any installed version. */
-  private Path place(ExtensionArchive archive) throws IOException {
+  private Path place(ExtensionArchive archive, Properties record) throws IOException {
     Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
     Files.createDirectories(root);
     Path work = root.resolveSibling(".btracex-work");
@@ -252,6 +296,7 @@ final class Installer {
     Path old = null;
     try {
       archive.extractTo(staging);
+      SourceRecord.write(staging, record);
       if (Files.exists(target)) {
         old = work.resolve(archive.id + "-old-" + Long.toHexString(System.nanoTime()));
         Files.move(target, old);

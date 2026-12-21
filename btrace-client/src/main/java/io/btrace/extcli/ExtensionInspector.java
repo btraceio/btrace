@@ -43,7 +43,7 @@ final class ExtensionInspector {
         String n = dir.getFileName() != null ? dir.getFileName().toString() : dir.toString();
         id = stripVersionFromName(n);
       }
-      return inspectJars(id, api, impl);
+      return inspectJars(id, api, impl, SourceRecord.read(dir));
     } else if (input.toString().endsWith(".zip")) {
       // Derive id from zip file name first; will prefer manifest id if available later
       String fileName =
@@ -64,7 +64,7 @@ final class ExtensionInspector {
         impl.toFile().deleteOnExit();
         String manifestId = readIdFromJar(api);
         if (manifestId != null && !manifestId.isEmpty()) id = manifestId;
-        return inspectJars(id, api, impl);
+        return inspectJars(id, api, impl, null);
       }
     } else {
       return ExtensionReport.error("Invalid input: not a directory or zip: " + input);
@@ -81,7 +81,8 @@ final class ExtensionInspector {
     }
   }
 
-  private static ExtensionReport inspectJars(String id, Path api, Path impl) throws IOException {
+  private static ExtensionReport inspectJars(String id, Path api, Path impl, Properties source)
+      throws IOException {
     Set<String> services = readServices(api);
     String version = readVersionFromJar(api);
     if (version == null || version.isEmpty()) {
@@ -137,7 +138,12 @@ final class ExtensionInspector {
         /* skip unknown names */
       }
     }
-    return ExtensionReport.ok(id, version, privileged, services, requiredPerms);
+    Attributes apiAttrs = mainAttributes(api);
+    String license = apiAttrs != null ? apiAttrs.getValue("BTrace-Extension-License") : null;
+    if (license != null && license.trim().isEmpty()) {
+      license = null;
+    }
+    return ExtensionReport.ok(id, version, privileged, services, requiredPerms, license, source);
   }
 
   /**

@@ -28,10 +28,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,11 @@ class InstallerTest {
   private final ByteArrayOutputStream out = new ByteArrayOutputStream();
   private final ByteArrayOutputStream err = new ByteArrayOutputStream();
   private final FakeFetcher fetcher = new FakeFetcher();
+  private final List<String> prompts = new ArrayList<>();
+
+  /** The prompt's answer; {@code null} fails the test if a prompt is shown. */
+  private Boolean answer;
+
   private Path root;
   private Installer installer;
 
@@ -54,7 +62,18 @@ class InstallerTest {
   void setUp() {
     root = tempDir.resolve("home/extensions");
     installer =
-        new Installer(fetcher, root, new PrintStream(out, true), new PrintStream(err, true));
+        new Installer(
+            fetcher,
+            root,
+            new PrintStream(out, true),
+            new PrintStream(err, true),
+            q -> {
+              prompts.add(q);
+              if (answer == null) {
+                throw new AssertionError("unexpected prompt: " + q);
+              }
+              return answer;
+            });
   }
 
   private static Installer.Options options() {
@@ -70,9 +89,25 @@ class InstallerTest {
   }
 
   private Path zip(String name, String id) throws IOException {
+    return zip(name, id, "Apache-2.0", Collections.emptyMap());
+  }
+
+  private Path zip(String name, String id, String license, Map<String, String> extra)
+      throws IOException {
     Path zip = tempDir.resolve(name);
-    TestExtensionBuilder.createExtensionZip(id, "1.0.0", zip, false);
+    TestExtensionBuilder.createExtensionZip(id, "1.0.0", zip, false, license, extra);
     return zip;
+  }
+
+  private static final String GPL = "GPL-2.0-only WITH Classpath-exception-2.0";
+
+  private Path gplZip(boolean withText) throws IOException {
+    Map<String, String> extra = new HashMap<>();
+    if (withText) {
+      extra.put("LICENSE", "GNU GENERAL PUBLIC LICENSE text");
+      extra.put("NOTICE", "notice text");
+    }
+    return zip("gpl.zip", "test-ext", GPL, extra);
   }
 
   private String output() {
@@ -268,6 +303,107 @@ class InstallerTest {
             IOException.class, () -> installer.run("org.example:test-ext:1.0.0", options()));
     assertTrue(e.getMessage().contains("test-ext-1.0.0-extension.zip: HTTP 404"), e.getMessage());
     assertTrue(e.getMessage().contains("test-ext-1.0.0.zip: HTTP 404"), e.getMessage());
+  }
+
+  @Test
+  void extensionWithoutLicenseIsRefused() throws Exception {
+    Path zip = zip("nolicense.zip", "test-ext", null, Collections.emptyMap());
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("declares no license"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void shownOnlyLicenseIsShownAndRecorded() throws Exception {
+    Path zip = zip("test-ext.zip", "test-ext");
+    installer.run(zip.toString(), trusted());
+    assertTrue(output().contains("License: Apache-2.0"), output());
+    assertTrue(prompts.isEmpty(), prompts.toString());
+    Properties rec = SourceRecord.read(root.resolve("test-ext"));
+    assertEquals("Apache-2.0", rec.getProperty(SourceRecord.LICENSE));
+    assertEquals(LicenseGate.SHOWN, rec.getProperty(SourceRecord.LICENSE_ACCEPTED));
+    assertEquals(Installer.UNVERIFIED, rec.getProperty(SourceRecord.VERIFIED));
+    assertEquals(HttpsFetcher.digest(zip, "SHA-256"), rec.getProperty(SourceRecord.SHA256));
+    assertEquals(zip.toAbsolutePath().toString(), rec.getProperty(SourceRecord.ORIGIN));
+  }
+
+  @Test
+  void otherLicenseShowsItsTextsAndIsInstalledWhenAccepted() throws Exception {
+    answer = true;
+    installer.run(gplZip(true).toString(), trusted());
+    assertEquals(1, prompts.size());
+    assertTrue(prompts.get(0).contains(GPL), prompts.get(0));
+    assertTrue(output().contains("GNU GENERAL PUBLIC LICENSE text"), output());
+    assertTrue(output().contains("notice text"), output());
+    assertEquals(
+        LicenseGate.PROMPT,
+        SourceRecord.read(root.resolve("test-ext")).getProperty(SourceRecord.LICENSE_ACCEPTED));
+  }
+
+  @Test
+  void declinedLicenseInstallsNothing() throws Exception {
+    answer = false;
+    Path zip = gplZip(true);
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("not accepted"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void otherLicenseWithoutAPromptNeedsAcceptLicense() throws Exception {
+    Installer noPrompt =
+        new Installer(fetcher, root, new PrintStream(out, true), new PrintStream(err, true), null);
+    Path zip = gplZip(true);
+    IOException e = assertThrows(IOException.class, () -> noPrompt.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("--accept-license '" + GPL + "'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+    Installer.Options o = trusted();
+    o.acceptLicense = GPL;
+    noPrompt.run(zip.toString(), o);
+    assertEquals(
+        LicenseGate.OPTION,
+        SourceRecord.read(root.resolve("test-ext")).getProperty(SourceRecord.LICENSE_ACCEPTED));
+  }
+
+  @Test
+  void acceptLicenseMustMatchTheDeclaredExpression() throws Exception {
+    Path zip = gplZip(true);
+    Installer.Options o = trusted();
+    o.acceptLicense = "GPL-2.0-only";
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), o));
+    assertTrue(e.getMessage().contains("does not match the declared license"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void otherLicenseWithoutTextIsRefused() throws Exception {
+    Path zip = gplZip(false);
+    Installer.Options o = trusted();
+    o.acceptLicense = GPL;
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), o));
+    assertTrue(e.getMessage().contains("ships no LICENSE text"), e.getMessage());
+  }
+
+  @Test
+  void shownOnlyCoversJustTheListedIdentifiers() {
+    assertTrue(LicenseGate.shownOnly("Apache-2.0"));
+    assertTrue(LicenseGate.shownOnly("apache-2.0"));
+    assertTrue(LicenseGate.shownOnly("(MIT OR BSD-3-Clause) AND BSD-2-Clause"));
+    assertFalse(LicenseGate.shownOnly(GPL));
+    assertFalse(LicenseGate.shownOnly("Apache-2.0+"));
+    assertFalse(LicenseGate.shownOnly("LicenseRef-Proprietary"));
+    assertFalse(LicenseGate.shownOnly("MIT WITH Some-exception"));
+    assertFalse(LicenseGate.shownOnly("AND"));
+  }
+
+  @Test
+  void inspectShowsTheLicenseAndTheSource() throws Exception {
+    installer.run(zip("test-ext.zip", "test-ext").toString(), trusted());
+    ExtensionReport r = ExtensionInspector.inspect(root.resolve("test-ext"));
+    assertEquals("Apache-2.0", r.license);
+    assertTrue(r.toString().contains("License  : Apache-2.0"), r.toString());
+    assertTrue(r.toString().contains("Accepted : " + LicenseGate.SHOWN), r.toString());
+    assertTrue(r.toJson().contains("\"license\":\"Apache-2.0\""), r.toJson());
   }
 
   private void assertWorkDirEmpty() throws IOException {

@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,6 +35,12 @@ final class ExtensionReport {
   final Set<String> services;
   final List<String> requiredPermNames;
 
+  /** Declared SPDX expression, or {@code null}. */
+  final String license;
+
+  /** The extension's {@code .btracex-source}, or {@code null} when btracex did not install it. */
+  final Properties source;
+
   private ExtensionReport(
       boolean ok,
       String message,
@@ -41,7 +48,9 @@ final class ExtensionReport {
       String version,
       boolean privileged,
       Set<String> services,
-      List<String> requiredPermNames) {
+      List<String> requiredPermNames,
+      String license,
+      Properties source) {
     this.ok = ok;
     this.message = message;
     this.id = id;
@@ -50,6 +59,8 @@ final class ExtensionReport {
     this.services = services;
     this.requiredPermNames =
         requiredPermNames != null ? requiredPermNames : Collections.emptyList();
+    this.license = license;
+    this.source = source;
   }
 
   static ExtensionReport ok(
@@ -58,25 +69,43 @@ final class ExtensionReport {
       boolean privileged,
       Set<String> services,
       List<String> requiredPermNames) {
-    return new ExtensionReport(true, "", id, version, privileged, services, requiredPermNames);
+    return ok(id, version, privileged, services, requiredPermNames, null, null);
+  }
+
+  static ExtensionReport ok(
+      String id,
+      String version,
+      boolean privileged,
+      Set<String> services,
+      List<String> requiredPermNames,
+      String license,
+      Properties source) {
+    return new ExtensionReport(
+        true, "", id, version, privileged, services, requiredPermNames, license, source);
   }
 
   static ExtensionReport error(String msg) {
     return new ExtensionReport(
-        false, msg, "", "", false, Collections.emptySet(), Collections.emptyList());
+        false, msg, "", "", false, Collections.emptySet(), Collections.emptyList(), null, null);
   }
 
   public String toString() {
     if (!ok) return "ERROR: " + message;
     LinkedHashSet<String> permNames = new LinkedHashSet<>(requiredPermNames);
     String perms = permNames.stream().sorted().collect(Collectors.joining(","));
-    return String.join(
-        "\n",
-        "Extension: " + id,
-        "Version  : " + (version == null ? "" : version),
-        "Privileged: " + privileged,
-        "Required : [" + perms + "]",
-        "Services : " + (services.isEmpty() ? "(none)" : String.join(",", services)));
+    List<String> lines = new ArrayList<>();
+    lines.add("Extension: " + id);
+    lines.add("Version  : " + (version == null ? "" : version));
+    lines.add("License  : " + (license == null ? "(not declared)" : license));
+    lines.add("Privileged: " + privileged);
+    lines.add("Required : [" + perms + "]");
+    lines.add("Services : " + (services.isEmpty() ? "(none)" : String.join(",", services)));
+    if (source != null) {
+      lines.add("Source   : " + source.getProperty(SourceRecord.ORIGIN, ""));
+      lines.add("Checked  : " + source.getProperty(SourceRecord.VERIFIED, ""));
+      lines.add("Accepted : " + source.getProperty(SourceRecord.LICENSE_ACCEPTED, ""));
+    }
+    return String.join("\n", lines);
   }
 
   public String toJson() {
@@ -85,10 +114,18 @@ final class ExtensionReport {
     if (!ok) obj.put("error", message);
     obj.put("id", id);
     obj.put("version", version);
+    obj.put("license", license);
     obj.put("privileged", privileged);
     obj.put("services", new ArrayList<>(services));
     LinkedHashSet<String> pset = new LinkedHashSet<>(requiredPermNames);
     obj.put("requiredPermissions", new ArrayList<>(pset));
+    if (source != null) {
+      Map<String, Object> src = new LinkedHashMap<>();
+      for (String k : source.stringPropertyNames()) {
+        src.put(k, source.getProperty(k));
+      }
+      obj.put("source", src);
+    }
     return toJson(obj);
   }
 
