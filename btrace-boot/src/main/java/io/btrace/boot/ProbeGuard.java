@@ -55,8 +55,8 @@ final class ProbeGuard {
     try {
       m.invoke(null);
       return true;
-    } catch (ReflectiveOperationException | RuntimeException e) {
-      return false; // swallow: without the flag the read goes ahead unguarded, as before
+    } catch (ReflectiveOperationException | RuntimeException e) { // swallow: read unguarded
+      return false;
     }
   }
 
@@ -64,8 +64,8 @@ final class ProbeGuard {
   static void exit() {
     try {
       reset.invoke(null);
-    } catch (ReflectiveOperationException | RuntimeException e) {
-      // swallow: nothing more can be done; the flag only suppresses probes on this thread
+    } catch (ReflectiveOperationException | RuntimeException e) { // swallow: nothing to undo
+      // the flag only suppresses probes on this thread
     }
   }
 
