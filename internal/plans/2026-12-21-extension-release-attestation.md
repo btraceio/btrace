@@ -1,6 +1,7 @@
 # Plan: extensions from attested GitHub release artifacts
 
-Status: proposal, nothing implemented. Written 2026-12-21.
+Status: approved 2026-12-21 with the decisions below; being implemented on btraceutils-split.
+Written 2026-12-21.
 
 ## Goal
 
@@ -132,14 +133,35 @@ the first delivery.
 Steps 1 and 2 are independent and useful alone. Release-notes entries are listed per step when it
 lands, not written now.
 
-## Open questions for me
+## Decisions (2026-12-21)
 
-- Does the client keep its Java 8 baseline for `btracex`, or may install verification require a
-  newer Java?
-- Should `--trust-unverified` exist at all for plain URLs, or should those go away?
-- License allowlist: OSI-approved only, or a shorter explicit list?
-- Keep publishing BTrace's own extensions to Maven Central in parallel, or move them to GitHub
-  Releases only?
+- Attestation checks: in-process with sigstore-java on Java 11+, the `gh` CLI otherwise, refused
+  when neither can run unless `--trust-unverified` (option C). `btracex` itself keeps Java 8.
+- The in-process verifier ships as a separate `btrace-verify-<version>.zip` attached to each GitHub
+  release, not in the distribution. `btracex verifier install` downloads it once and checks it
+  against a SHA-256 built into the distribution, which anchors it in the already-trusted download.
+- `--trust-unverified` stays, for local zips and plain https URLs; the refusal message names it.
+- Licenses that install after being shown, without a prompt: `Apache-2.0`, `MIT`,
+  `BSD-2-Clause`, `BSD-3-Clause`. Any other expression (the GPL+CPE extensions too) shows the
+  full license text and asks y/N; non-interactive runs need `--accept-license '<expression>'`.
+- BTrace's own extensions are published both to GitHub releases (attested) and to Maven Central.
+
+## Spike results (2026-12-21, step 0)
+
+- A public release asset (cli/cli v2.108.0) carries `digest: sha256:...` in the REST API,
+  unauthenticated.
+- `GET /repos/{owner}/{repo}/attestations/sha256:<hex>` answers unauthenticated for a public
+  repository (60 requests an hour without a token). Bundles are not inline: each entry has a
+  `bundle_url` to an `application/x-snappy` blob, raw (block) Snappy of a Sigstore bundle v0.3
+  JSON. The client decodes it with a small decoder of its own.
+- A release has several attestations per digest (here one `release/v0.2` and three SLSA
+  `provenance/v1`); the client takes the SLSA provenance ones.
+- sigstore-java 2.4.0 (Java 11) verified the provenance bundle against the asset digest with the
+  signer identity `https://github.com/cli/cli/.github/workflows/deployment.yml@refs/heads/trunk`
+  and issuer `https://token.actions.githubusercontent.com`, and refused a different signer and a
+  changed digest. Its runtime set is 42 jars / 35.4 MB; without `grpc-netty-shaded` and the
+  `com.google.oauth-client` group (only needed for signing) it still verifies, at 34 jars /
+  23.6 MB. The distribution is 4.4 MB, hence the separate verifier bundle.
 
 ## Not claimed
 
