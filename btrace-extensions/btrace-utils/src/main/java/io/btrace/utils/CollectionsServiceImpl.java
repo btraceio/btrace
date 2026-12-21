@@ -37,7 +37,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Collections, atomics and references for a probe's own data; only BTrace's own collections and JDK
- * classes are operated on, so no application code is run.
+ * classes are operated on, so no application code is run. Only BTrace's own maps and collections
+ * are changed: a JDK map or collection the probe got from the application is only read.
  */
 public final class CollectionsServiceImpl extends Extension implements CollectionsService {
 
@@ -65,6 +66,31 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
     }
     if (!(c instanceof BTraceCollection) && !isJdk(c)) {
       throw new IllegalArgumentException("unsupported collection: " + c.getClass().getName());
+    }
+    return c;
+  }
+
+  /** A map the probe may change: one created by {@link #newHashMap()} or {@link #newWeakMap()}. */
+  private static <M extends Map<?, ?>> M ownMap(M map) {
+    if (map == null) {
+      throw new IllegalArgumentException("map is null");
+    }
+    if (!(map instanceof BTraceMap)) {
+      throw new IllegalArgumentException(
+          "only maps from newHashMap() or newWeakMap() can be changed, not "
+              + map.getClass().getName());
+    }
+    return map;
+  }
+
+  /** A collection the probe may change: one created by {@link #newDeque()}. */
+  private static <C extends Collection<?>> C ownCollection(C c) {
+    if (c == null) {
+      throw new IllegalArgumentException("collection is null");
+    }
+    if (!(c instanceof BTraceCollection)) {
+      throw new IllegalArgumentException(
+          "only collections from newDeque() can be changed, not " + c.getClass().getName());
     }
     return c;
   }
@@ -186,17 +212,17 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <K, V> V put(Map<K, V> map, K key, V value) {
-    return checkMap(map).put(key, value);
+    return ownMap(map).put(key, value);
   }
 
   @Override
   public <K, V> V remove(Map<K, V> map, K key) {
-    return checkMap(map).remove(key);
+    return ownMap(map).remove(key);
   }
 
   @Override
   public <K, V> void clear(Map<K, V> map) {
-    checkMap(map).clear();
+    ownMap(map).clear();
   }
 
   @Override
@@ -212,14 +238,14 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
   @Override
   public <K, V> void putAll(Map<K, V> src, Map<K, V> dst) {
     checkMap(src);
-    checkMap(dst);
+    ownMap(dst);
     dst.putAll(src);
   }
 
   @Override
   public <K, V> void copy(Map<K, V> src, Map<K, V> dst) {
     checkMap(src);
-    checkMap(dst);
+    ownMap(dst);
     dst.clear();
     dst.putAll(src);
   }
@@ -229,7 +255,7 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
   @Override
   public <V> void copy(Collection<V> src, Collection<V> dst) {
     checkCollection(src);
-    checkCollection(dst);
+    ownCollection(dst);
     dst.clear();
     dst.addAll(src);
   }
@@ -279,12 +305,12 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <V> void push(Deque<V> d, V v) {
-    checkCollection(d).push(v);
+    ownCollection(d).push(v);
   }
 
   @Override
   public <V> void addLast(Deque<V> d, V v) {
-    checkCollection(d).addLast(v);
+    ownCollection(d).addLast(v);
   }
 
   @Override
@@ -304,17 +330,17 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <V> V poll(Deque<V> d) {
-    return checkCollection(d).poll();
+    return ownCollection(d).poll();
   }
 
   @Override
   public <V> V removeFirst(Deque<V> d) {
-    return checkCollection(d).removeFirst();
+    return ownCollection(d).removeFirst();
   }
 
   @Override
   public <V> V removeLast(Deque<V> d) {
-    return checkCollection(d).removeLast();
+    return ownCollection(d).removeLast();
   }
 
   // ---- AtomicInteger ----

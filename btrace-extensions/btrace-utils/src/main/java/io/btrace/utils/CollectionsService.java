@@ -33,7 +33,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Only BTrace's own collections (from this service) and JDK classes are accepted; anything else
  * is refused with {@link IllegalArgumentException}, so a probe never runs application code through
- * these methods.
+ * these methods. The methods that change a map or collection ({@code put}, {@code remove}, {@code
+ * clear}, the destination of {@code putAll} and {@code copy}, and the deque methods that add or
+ * remove) accept only BTrace's own: a JDK map or collection taken from the application is only
+ * read, never changed.
  */
 @ServiceDescriptor(permissions = {Permission.MESSAGING})
 public interface CollectionsService {

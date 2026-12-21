@@ -88,15 +88,44 @@ class CollectionsServiceImplTest {
     assertTrue(s.containsKey(m, "a"));
     assertTrue(s.containsValue(m, 1));
     assertEquals(1, s.size(m));
-    Map<String, Integer> jdk = new HashMap<>();
-    s.copy(m, jdk);
-    assertEquals(Collections.singletonMap("a", 1), jdk);
-    s.putAll(Collections.singletonMap("b", 2), jdk);
-    assertEquals(2, s.size(jdk));
+    Map<String, Integer> copy = s.newHashMap();
+    s.copy(m, copy);
+    assertEquals(1, s.size(copy));
+    s.putAll(Collections.singletonMap("b", 2), copy);
+    assertEquals(2, s.size(copy));
     assertEquals(Integer.valueOf(1), s.remove(m, "a"));
     assertTrue(s.isEmpty(m));
-    s.clear(jdk);
-    assertTrue(s.isEmpty(jdk));
+    s.clear(copy);
+    assertTrue(s.isEmpty(copy));
+    Map<String, Integer> jdk = new HashMap<>(Collections.singletonMap("j", 7));
+    assertEquals(Integer.valueOf(7), s.get(jdk, "j"));
+    assertEquals(1, s.size(jdk));
+    s.putAll(jdk, copy);
+    assertEquals(Integer.valueOf(7), s.get(copy, "j"));
+  }
+
+  @Test
+  void neverChangesJdkMapsOrCollectionsFromTheApplication() throws Exception {
+    CollectionsServiceImpl s = service();
+    Map<String, Integer> jdk = new HashMap<>(Collections.singletonMap("j", 7));
+    Map<String, Integer> own = s.newHashMap();
+    assertThrows(IllegalArgumentException.class, () -> s.put(jdk, "k", 1));
+    assertThrows(IllegalArgumentException.class, () -> s.remove(jdk, "j"));
+    assertThrows(IllegalArgumentException.class, () -> s.clear(jdk));
+    assertThrows(IllegalArgumentException.class, () -> s.putAll(own, jdk));
+    assertThrows(IllegalArgumentException.class, () -> s.copy(own, jdk));
+    assertEquals(Collections.singletonMap("j", 7), jdk);
+    List<String> list = new ArrayList<>(Arrays.asList("x"));
+    assertThrows(IllegalArgumentException.class, () -> s.copy(s.<String>newDeque(), list));
+    assertEquals(Arrays.asList("x"), list);
+    Deque<String> deque = new ArrayDeque<>(Arrays.asList("y"));
+    assertThrows(IllegalArgumentException.class, () -> s.push(deque, "a"));
+    assertThrows(IllegalArgumentException.class, () -> s.addLast(deque, "a"));
+    assertThrows(IllegalArgumentException.class, () -> s.poll(deque));
+    assertThrows(IllegalArgumentException.class, () -> s.removeFirst(deque));
+    assertThrows(IllegalArgumentException.class, () -> s.removeLast(deque));
+    assertEquals("y", s.peek(deque));
+    assertEquals(1, s.size(deque));
   }
 
   @Test
@@ -126,7 +155,7 @@ class CollectionsServiceImplTest {
   @Test
   void dequesAtomicsAndReferences() throws Exception {
     CollectionsServiceImpl s = service();
-    Deque<String> d = new ArrayDeque<>();
+    Deque<String> d = s.newDeque();
     s.push(d, "b");
     s.push(d, "a");
     s.addLast(d, "c");
