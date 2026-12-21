@@ -1,0 +1,10 @@
+started:        2026-12-21T09:44:25Z
+finished:       2026-12-21T09:44:42Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.qMYzWJs4Jj (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ compiler-rules/ShortSyntaxFields.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         compiler-rules/ShortSyntaxFields.prompt.md sha256=862e1115d3156cb5f76cda191c3ab1a7178354bd1a2433a2724053b9dac655e5
+reply:          compiler-rules/ShortSyntaxFields.output.md sha256=5e11b62e3a111a92372861e40015f0a3eaa59d9b79f754df9e6152fa709e267d

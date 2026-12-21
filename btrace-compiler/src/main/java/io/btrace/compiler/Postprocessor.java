@@ -17,13 +17,9 @@
 package io.btrace.compiler;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.Attribute;
 import org.objectweb.asm.ClassVisitor;
@@ -49,7 +45,7 @@ public class Postprocessor extends ClassVisitor {
               + "Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;",
           false);
 
-  private final List<FieldDescriptor> fields = new ArrayList<>();
+  private final ShortSyntaxFields shortSyntaxFields = new ShortSyntaxFields();
   private boolean shortSyntax = false;
   private String className = "";
 
@@ -124,121 +120,13 @@ public class Postprocessor extends ClassVisitor {
   public FieldVisitor visitField(
       int access, String name, String desc, String signature, Object value) {
     if (!shortSyntax) return super.visitField(access, name, desc, signature, value);
-
-    List<Attribute> attrs = new ArrayList<>();
-    return new FieldVisitor(Opcodes.ASM9) {
-      private final List<AnnotationDef> annotations = new ArrayList<>();
-
-      @Override
-      public AnnotationVisitor visitAnnotation(String type, boolean visible) {
-        AnnotationDef ad = new AnnotationDef(type);
-        annotations.add(ad);
-        return new AnnotationVisitor(Opcodes.ASM9, super.visitAnnotation(type, visible)) {
-          @Override
-          public void visit(String name, Object val) {
-            ad.addValue(name, val);
-            super.visit(name, val);
-          }
-        };
-      }
-
-      @Override
-      public void visitAttribute(Attribute atrbt) {
-        super.visitAttribute(atrbt);
-        attrs.add(atrbt);
-      }
-
-      @Override
-      public void visitEnd() {
-        FieldDescriptor fd =
-            new FieldDescriptor(access, name, desc, signature, value, attrs, annotations);
-        fields.add(fd);
-        super.visitEnd();
-      }
-    };
+    return shortSyntaxFields.capture(access, name, desc, signature, value);
   }
 
   @Override
   public void visitEnd() {
     if (shortSyntax) {
-      addFields();
-    }
-  }
-
-  private void addFields() {
-    for (FieldDescriptor fd : fields) {
-      String fieldName = fd.name;
-      int fieldAccess = fd.access;
-      String fieldDesc = fd.desc;
-      String fieldSignature = fd.signature;
-      Object fieldValue = fd.value;
-
-      fieldAccess &= ~Opcodes.ACC_PRIVATE;
-      fieldAccess &= ~Opcodes.ACC_PROTECTED;
-      fieldAccess |= Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC;
-
-      FieldVisitor fv =
-          super.visitField(fieldAccess, fieldName, fieldDesc, fieldSignature, fieldValue);
-
-      for (AnnotationDef ad : fd.annotations) {
-        AnnotationVisitor av = fv.visitAnnotation(ad.getType(), true);
-        for (Map.Entry<String, Object> attr : ad.getValues().entrySet()) {
-          av.visit(attr.getKey(), attr.getValue());
-        }
-      }
-
-      for (Attribute attr : fd.attributes) {
-        fv.visitAttribute(attr);
-      }
-      fv.visitEnd();
-    }
-  }
-
-  private static final class AnnotationDef {
-    private final String type;
-    private final Map<String, Object> values = new HashMap<>();
-
-    public AnnotationDef(String type) {
-      this.type = type;
-    }
-
-    public void addValue(String name, Object val) {
-      values.put(name, val);
-    }
-
-    public String getType() {
-      return type;
-    }
-
-    public Map<String, Object> getValues() {
-      return values;
-    }
-  }
-
-  private static class FieldDescriptor {
-    final int access;
-    final String name, desc, signature;
-    final Object value;
-    final List<Attribute> attributes;
-    final List<AnnotationDef> annotations;
-    int var = -1;
-    boolean initialized;
-
-    FieldDescriptor(
-        int acc,
-        String n,
-        String d,
-        String sig,
-        Object val,
-        List<Attribute> attrs,
-        List<AnnotationDef> annots) {
-      access = acc;
-      name = n;
-      desc = d;
-      signature = sig;
-      value = val;
-      attributes = attrs;
-      annotations = annots;
+      shortSyntaxFields.emitInto(cv);
     }
   }
 

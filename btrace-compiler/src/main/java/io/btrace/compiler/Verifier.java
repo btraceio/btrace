@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -30,10 +30,9 @@ import com.sun.source.util.TaskListener;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.Trees;
 import io.btrace.core.Messages;
-import io.btrace.core.annotations.BTrace;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Messager;
@@ -44,68 +43,137 @@ import javax.annotation.processing.SupportedSourceVersion;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
-import javax.tools.Diagnostic.Kind;
+import javax.tools.Diagnostic;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * An annotation processor that validates a BTrace program. Safety rules (such as no loops, no
- * new/throw etc.) are enforced. This uses javac's Tree API in addition to JSR 269.
- *
- * @author A. Sundararajan
+ * Javac plug-in that runs the BTrace safety rules on every analyzed script class and records the
+ * names of the classes it has seen.
  */
 @SupportedAnnotationTypes("*")
 @SupportedSourceVersion(SourceVersion.RELEASE_8)
 public class Verifier extends AbstractProcessor implements TaskListener {
+  private static final Logger log = LoggerFactory.getLogger(Verifier.class);
+
+  private static final String BTRACE_ANNOTATION = "io.btrace.core.annotations.BTrace";
+
   private final List<String> classNames = new ArrayList<>();
-  private final List<CompilationUnitTree> compUnits = new ArrayList<>();
-  private final AttributionTaskListener listener = new AttributionTaskListener();
+  private final Set<String> verified = new HashSet<>();
   private Trees treeUtils;
-  private ClassTree currentClass;
+  private CompilationUnitTree compilationUnit;
 
   @Override
-  public synchronized void init(ProcessingEnvironment pe) {
-    super.init(pe);
-    treeUtils = Trees.instance(pe);
-    JavacTask javacTask = JavacTask.instance(processingEnv);
-    javacTask.addTaskListener(listener);
+  public synchronized void init(ProcessingEnvironment env) {
+    super.init(env);
+    treeUtils = Trees.instance(env);
+    try {
+      JavacTask.instance(env)
+          .addTaskListener(
+              new TaskListener() {
+                @Override
+                public void started(TaskEvent e) {}
+
+                @Override
+                public void finished(TaskEvent e) {
+                  handleFinished(e);
+                }
+              });
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      log.warn("Unable to register task listener with javac", e);
+    }
   }
 
   @Override
-  public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
+  public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
     return true;
   }
 
   @Override
-  public void started(TaskEvent e) {
-    if (e.getKind() == TaskEvent.Kind.ENTER) {
-      CompilationUnitTree ct = e.getCompilationUnit();
-      if (ct != null) {
-        compUnits.add(ct);
+  public void started(TaskEvent e) {}
+
+  @Override
+  public void finished(TaskEvent e) {
+    handleFinished(e);
+  }
+
+  private synchronized void handleFinished(TaskEvent e) {
+    if (treeUtils == null || e.getKind() != TaskEvent.Kind.ANALYZE) {
+      return;
+    }
+    TypeElement typeElement = e.getTypeElement();
+    CompilationUnitTree unit = e.getCompilationUnit();
+    if (typeElement == null || unit == null) {
+      return;
+    }
+    for (Tree decl : unit.getTypeDecls()) {
+      if (decl.getKind() != Tree.Kind.CLASS) {
+        continue;
+      }
+      Element element = treeUtils.getElement(new TreePath(new TreePath(unit), decl));
+      if (typeElement.equals(element)) {
+        verify(unit, (ClassTree) decl, typeElement);
+        return;
       }
     }
   }
 
-  @Override
-  public void finished(TaskEvent e) {
-    if (e.getKind() != TaskEvent.Kind.ANALYZE) return;
-    if (processingEnv == null) {
+  private void verify(CompilationUnitTree unit, ClassTree classTree, TypeElement classElement) {
+    String name = className(classElement);
+    if (!verified.add(name)) {
       return;
     }
-    TypeElement elem = e.getTypeElement();
-    TreePath compilationRoot = new TreePath(e.getCompilationUnit());
-    for (Tree t : e.getCompilationUnit().getTypeDecls()) {
-      if (t.getKind() == Tree.Kind.CLASS) {
-        if (elem.equals(getTreeUtils().getElement(new TreePath(compilationRoot, t)))) {
-          currentClass = (ClassTree) t;
-          break;
+    compilationUnit = unit;
+    classNames.add(name);
+    if (isTrusted(classTree, classElement)) {
+      return;
+    }
+    classTree.accept(new VerifierVisitor(this, classElement), null);
+  }
+
+  private String className(TypeElement classElement) {
+    String simpleName = classElement.getSimpleName().toString();
+    PackageElement pkg = processingEnv.getElementUtils().getPackageOf(classElement);
+    if (pkg == null || pkg.isUnnamed()) {
+      return simpleName;
+    }
+    return pkg.getQualifiedName().toString() + "." + simpleName;
+  }
+
+  private boolean isTrusted(ClassTree classTree, Element classElement) {
+    boolean trusted = false;
+    for (AnnotationTree annotation : classTree.getModifiers().getAnnotations()) {
+      if (!BTRACE_ANNOTATION.equals(resolveAnnotationTypeName(annotation))) {
+        continue;
+      }
+      for (ExpressionTree argument : annotation.getArguments()) {
+        if (!(argument instanceof AssignmentTree)) {
+          continue;
+        }
+        AssignmentTree assignment = (AssignmentTree) argument;
+        ExpressionTree variable = assignment.getVariable();
+        if (!(variable instanceof IdentifierTree)) {
+          continue;
+        }
+        String key = ((IdentifierTree) variable).getName().toString();
+        if (!"trusted".equals(key) && !"unsafe".equals(key)) {
+          continue;
+        }
+        String value = assignment.getExpression().toString();
+        if ("true".equals(value)) {
+          trusted = true;
+        } else if (!"false".equals(value)) {
+          getMessager()
+              .printMessage(
+                  Diagnostic.Kind.WARNING, Messages.get("no.complex.unsafe.value"), classElement);
         }
       }
     }
-    if (currentClass != null) {
-      verify(currentClass, elem);
-    }
+    return trusted;
   }
 
   List<String> getClassNames() {
@@ -113,14 +181,7 @@ public class Verifier extends AbstractProcessor implements TaskListener {
   }
 
   CompilationUnitTree getCompilationUnit() {
-    for (CompilationUnitTree ct : compUnits) {
-      for (Tree clazz : ct.getTypeDecls()) {
-        if (clazz.equals(currentClass)) {
-          return ct;
-        }
-      }
-    }
-    return null;
+    return compilationUnit;
   }
 
   Trees getTreeUtils() {
@@ -129,10 +190,6 @@ public class Verifier extends AbstractProcessor implements TaskListener {
 
   SourcePositions getSourcePositions() {
     return treeUtils.getSourcePositions();
-  }
-
-  ProcessingEnvironment getProcessingEnvironment() {
-    return processingEnv;
   }
 
   Messager getMessager() {
@@ -147,95 +204,18 @@ public class Verifier extends AbstractProcessor implements TaskListener {
     return processingEnv.getTypeUtils();
   }
 
-  Locale getLocale() {
-    return processingEnv.getLocale();
-  }
-
-  /**
-   * Resolves the fully-qualified type name of an annotation in the current compilation unit.
-   * Returns {@code null} if the type cannot be resolved or is not an annotation type.
-   */
   String resolveAnnotationTypeName(AnnotationTree annotation) {
-    Trees treeApi = getTreeUtils();
-    Tree annotationTypeTree = annotation.getAnnotationType();
-    TreePath typePath = treeApi.getPath(getCompilationUnit(), annotationTypeTree);
-    Element resolved = treeApi.getElement(typePath);
-    if (resolved != null && resolved.getKind() == ElementKind.ANNOTATION_TYPE) {
-      return ((TypeElement) resolved).getQualifiedName().toString();
+    if (compilationUnit == null || treeUtils == null) {
+      return null;
     }
-    return null;
-  }
-
-  // verify each BTrace class
-  private void verify(ClassTree ct, Element topElement) {
-    currentClass = ct;
-    CompilationUnitTree cut = getCompilationUnit();
-    String className = ct.getSimpleName().toString();
-    ExpressionTree pkgName = cut.getPackageName();
-    if (pkgName != null) {
-      className = pkgName + "." + className;
+    TreePath path = TreePath.getPath(compilationUnit, annotation.getAnnotationType());
+    if (path == null) {
+      return null;
     }
-    classNames.add(className);
-    if (hasTrustedAnnotation(ct, topElement)) {
-      return;
+    Element element = treeUtils.getElement(path);
+    if (element == null || element.getKind() != ElementKind.ANNOTATION_TYPE) {
+      return null;
     }
-    ct.accept(new VerifierVisitor(this, topElement), null);
-  }
-
-  /** Detects if the class is annotated as @BTrace(trusted=true). */
-  private boolean hasTrustedAnnotation(ClassTree ct, Element topElement) {
-    for (AnnotationTree annotation : ct.getModifiers().getAnnotations()) {
-      String qualifiedName = resolveAnnotationTypeName(annotation);
-      if (!BTrace.class.getName().equals(qualifiedName)) {
-        continue;
-      }
-      // now we have @BTrace, look for unsafe = xxx or trusted = xxx
-      for (ExpressionTree attr : annotation.getArguments()) {
-        if (attr.getKind() != Tree.Kind.ASSIGNMENT) {
-          continue;
-        }
-        AssignmentTree assignment = (AssignmentTree) attr;
-        String attrName = ((IdentifierTree) assignment.getVariable()).getName().toString();
-        if (!"unsafe".equals(attrName) && !"trusted".equals(attrName)) {
-          continue;
-        }
-        // now rhs is the value of @BTrace.unsafe.
-        // The value can be complex (!!true, 1 == 2, etc.) - we support only booleans
-        String attrValue = assignment.getExpression().toString();
-        if ("true".equals(attrValue)) {
-          return true; // bingo!
-        } else if (!"false".equals(attrValue)) {
-          processingEnv
-              .getMessager()
-              .printMessage(Kind.WARNING, Messages.get("no.complex.unsafe.value"), topElement);
-        }
-      }
-    }
-    return false;
-  }
-
-  /** A task listener that invokes the processor whenever a class is fully analyzed. */
-  private final class AttributionTaskListener implements TaskListener {
-
-    @Override
-    public void finished(TaskEvent e) {
-      if (e.getKind() != TaskEvent.Kind.ANALYZE) return;
-      TypeElement elem = e.getTypeElement();
-      TreePath compilationRoot = new TreePath(e.getCompilationUnit());
-      for (Tree t : e.getCompilationUnit().getTypeDecls()) {
-        if (t.getKind() == Tree.Kind.CLASS) {
-          if (elem.equals(getTreeUtils().getElement(new TreePath(compilationRoot, t)))) {
-            currentClass = (ClassTree) t;
-            break;
-          }
-        }
-      }
-      if (currentClass != null) {
-        verify(currentClass, elem);
-      }
-    }
-
-    @Override
-    public void started(TaskEvent e) {}
+    return ((TypeElement) element).getQualifiedName().toString();
   }
 }

@@ -1,0 +1,10 @@
+started:        2026-12-21T09:44:25Z
+finished:       2026-12-21T09:44:56Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.LGULPPSacv (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ compiler-rules/Verifier.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         compiler-rules/Verifier.prompt.md sha256=0c1abd85086fe9d27be5ff7349ea92f118c2adb883307498b8f7c3b2386016f3
+reply:          compiler-rules/Verifier.output.md sha256=c2fcb7e0ea592f71240c2b6f4dc35207383a6b1e10139e462b2a480a9dc1a74e

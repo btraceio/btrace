@@ -30,7 +30,6 @@ import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
-import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ReturnTree;
@@ -40,11 +39,9 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
-import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import io.btrace.core.Messages;
-import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.OnError;
@@ -293,91 +290,30 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
 
   @Override
   public Void visitClass(ClassTree node, Void v) {
-    // check for local class
-    if (insideMethod) {
-      reportError("no.local.class", node);
-    }
-
-    // check for short BTrace syntax (inferring redundant access qualifiers)
-    Set<Modifier> mods = node.getModifiers().getFlags();
-    if (!mods.contains(Modifier.PRIVATE)
-        && !mods.contains(Modifier.PROTECTED)
-        && !mods.contains(Modifier.PUBLIC)) {
+    if (ScriptClassRules.usesShortSyntax(node)) {
       shortSyntax = true;
     }
-    // check for inner and nested class
-    List<? extends Tree> members = node.getMembers();
-    for (Tree m : members) {
-      if (m.getKind() == Tree.Kind.CLASS) {
-        reportError("no.nested.class", m);
-      }
-
-      if (m.getKind() == Tree.Kind.VARIABLE) {
-        VariableTree vt = (VariableTree) m;
-        boolean isStatic = isStatic(vt.getModifiers().getFlags());
-        if (shortSyntax) {
-          if (isStatic) {
-            reportError("no.static.variables", m);
-          }
-        } else {
-          if (!isStatic) {
-            reportError("no.instance.variables", m);
-          }
+    if (ScriptClassRules.checkDeclaration(node, insideMethod, shortSyntax, this::reportError)) {
+      String oldClassName = className;
+      try {
+        className = node.getSimpleName().toString();
+        btraceClass = (TypeElement) getElement(node);
+        fqn = btraceClass.asType().toString();
+        callGraph.clear();
+        handlerMethods.clear();
+        legacyExtensions.clear();
+        Void result = super.visitClass(node, v);
+        if (hasHandlerReachableCycle()) {
+          reportError("execution.loop.danger", node);
         }
-      }
-    }
-
-    // should extend java.lang.Object
-    Tree superClass = node.getExtendsClause();
-    if (superClass != null) {
-      String name = superClass.toString();
-      if (!name.equals("Object") && !name.equals("java.lang.Object")) {
-        reportError("object.superclass.required", superClass);
-      }
-    }
-
-    // should not implement interfaces
-    List<? extends Tree> interfaces = node.getImplementsClause();
-    if (interfaces != null && interfaces.size() > 0) {
-      reportError("no.interface.implementation", interfaces.get(0));
-    }
-
-    ModifiersTree mt = node.getModifiers();
-    if (!shortSyntax && !isPublic(mt.getFlags())) {
-      reportError("class.should.be.public", node);
-    }
-    List<? extends AnnotationTree> anno = mt.getAnnotations();
-    if (anno != null && !anno.isEmpty()) {
-      String btrace = BTrace.class.getName();
-      boolean isBTrace = false;
-      for (AnnotationTree at : anno) {
-        String name = at.getAnnotationType().toString();
-        if (name.equals(btrace) || name.equals("BTrace")) {
-          isBTrace = true;
+        if (!legacyExtensions.isEmpty()) {
+          warnLegacyExtensions(node);
         }
-      }
-      if (isBTrace) {
-        String oldClassName = className;
-        try {
-          className = node.getSimpleName().toString();
-          btraceClass = (TypeElement) getElement(node);
-          fqn = btraceClass.asType().toString();
-          callGraph.clear();
-          handlerMethods.clear();
-          legacyExtensions.clear();
-          Void result = super.visitClass(node, v);
-          if (hasHandlerReachableCycle()) {
-            reportError("execution.loop.danger", node);
-          }
-          if (!legacyExtensions.isEmpty()) {
-            warnLegacyExtensions(node);
-          }
-          return result;
-        } finally {
-          className = oldClassName;
-          btraceClass = null;
-          currentMethod = null;
-        }
+        return result;
+      } finally {
+        className = oldClassName;
+        btraceClass = null;
+        currentMethod = null;
       }
     }
     reportError("not.a.btrace.program", node);
@@ -757,30 +693,15 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   }
 
   private boolean isStatic(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.STATIC) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.STATIC);
   }
 
   private boolean isSynchronized(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.SYNCHRONIZED) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.SYNCHRONIZED);
   }
 
   private boolean isPublic(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.PUBLIC) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.PUBLIC);
   }
 
   private boolean isErrorHandler(MethodTree node) {
@@ -856,21 +777,8 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   }
 
   private void checkLValue(Tree variable) {
-    if (variable.getKind() == Tree.Kind.ARRAY_ACCESS) {
+    if (!ScriptClassRules.isAllowedAssignmentTarget(variable, className)) {
       reportError("no.assignment", variable);
-      return;
-    }
-
-    if (variable.getKind() != Tree.Kind.IDENTIFIER) {
-      if (className != null) {
-        String name = variable.toString();
-        name = name.substring(0, name.lastIndexOf('.'));
-        if (!className.equals(name)) {
-          reportError("no.assignment", variable);
-        }
-      } else {
-        reportError("no.assignment", variable);
-      }
     }
   }
 
@@ -916,18 +824,13 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   }
 
   private void reportError(String msg, Tree node) {
-    SourcePositions srcPos = verifier.getSourcePositions();
-    CompilationUnitTree compUnit = verifier.getCompilationUnit();
-    if (compUnit != null) {
-      long pos = srcPos.getStartPosition(compUnit, node);
-      long line = compUnit.getLineMap().getLineNumber(pos);
-      String name = compUnit.getSourceFile().getName();
-      Element e = getElement(node);
-      msg = String.format("%s:%d:%s [%s]", name, line, Messages.get(msg), e);
-      verifier.getMessager().printMessage(Diagnostic.Kind.ERROR, msg, e);
-    } else {
-      verifier.getMessager().printMessage(Diagnostic.Kind.ERROR, msg);
-    }
+    ScriptClassRules.reportError(
+        verifier.getMessager(),
+        verifier.getCompilationUnit(),
+        verifier.getSourcePositions(),
+        node,
+        () -> getElement(node),
+        msg);
   }
 
   private Element getElement(Tree t) {

@@ -34,6 +34,9 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 
 /**
  * Pins down the source-level rules of the script verifier (the javac processor {@code Verifier} and
@@ -344,6 +347,60 @@ class SourceRulesCharacterizationTest {
       assertFalse(
           (f.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) != 0, f.name + " " + f.access);
     }
+  }
+
+  private static String render(Object v) {
+    if (v instanceof AnnotationNode) {
+      AnnotationNode an = (AnnotationNode) v;
+      StringBuilder sb = new StringBuilder("@").append(an.desc).append("(");
+      if (an.values != null) {
+        for (int i = 0; i < an.values.size(); i += 2) {
+          sb.append(i == 0 ? "" : ", ").append(an.values.get(i)).append("=");
+          sb.append(render(an.values.get(i + 1)));
+        }
+      }
+      return sb.append(")").toString();
+    }
+    if (v instanceof List) {
+      StringBuilder sb = new StringBuilder("{");
+      for (Object o : (List<?>) v) {
+        sb.append(sb.length() == 1 ? "" : ", ").append(render(o));
+      }
+      return sb.append("}").toString();
+    }
+    if (v instanceof String[]) {
+      String[] e = (String[]) v;
+      return e[0] + "." + e[1];
+    }
+    return String.valueOf(v);
+  }
+
+  @Test
+  void shortSyntaxFieldsKeepEveryKindOfAnnotationValue() {
+    Result r =
+        compile(
+            "Probe.java",
+            "import io.btrace.core.jfr.JfrEvent;\n"
+                + "@BTrace class Probe {\n"
+                + "  @Event(name = \"E\", fields = {@Event.Field(type = Event.FieldType.INT, name = \"a\")})\n"
+                + "  JfrEvent.Factory factory;\n"
+                + "  @OnTimer(1000) void t() {}\n"
+                + "}\n");
+    assertAccepted(r);
+    ClassNode cn = new ClassNode();
+    new ClassReader(r.classes.get("Probe")).accept(cn, 0);
+    FieldNode fn = null;
+    for (FieldNode f : cn.fields) {
+      if (f.name.equals("factory")) {
+        fn = f;
+      }
+    }
+    assertNotNull(fn);
+    assertEquals(1, fn.visibleAnnotations.size());
+    assertEquals(
+        "@Lio/btrace/core/annotations/Event;(name=E, fields={@Lio/btrace/core/annotations/Event$Field;"
+            + "(type=Lio/btrace/core/annotations/Event$FieldType;.INT, name=a)})",
+        render(fn.visibleAnnotations.get(0)));
   }
 
   @Test

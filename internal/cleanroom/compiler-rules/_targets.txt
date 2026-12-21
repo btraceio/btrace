@@ -1,0 +1,4 @@
+btrace-compiler/src/main/java/io/btrace/compiler/Verifier.java
+btrace-compiler/src/main/java/io/btrace/compiler/ScriptClassRules.java
+btrace-compiler/src/main/java/io/btrace/compiler/ShortSyntaxFields.java
+btrace-compiler/src/main/java/io/btrace/compiler/BtracecCommand.java
