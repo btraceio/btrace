@@ -138,7 +138,7 @@ The `bootIncludes` filter closure defined in `btrace-dist/build.gradle` determin
 
 **Bootstrap inclusion criteria:**
 - `io/btrace/core/` — core API, including annotations and handlers (excluding `Messages`, `messages.properties`, `comm/`, and `extensions/`), and the runtime access classes `BTraceRuntimeAccess` and `LinkingFlag` that probes and instrumented classes link against
-- `io/btrace/runtime/` — selected runtime support classes only (`Indy*`, `ExtensionIndy`, `BTraceBootstrap`, `auxiliary/Auxiliary`)
+- `io/btrace/runtime/` — selected runtime support classes only (`Indy*`, `ExtensionIndy`, `ModuleExports` and `PrivilegedCalls`, which `ExtensionIndy` calls, `BTraceBootstrap`, `auxiliary/Auxiliary`)
 - `io/btrace/BTrace.class` — flat DSL entry class (needed by javac when compiling scripts)
 - `io/btrace/extension/ExtensionBridge.class` — extension bridge interface (referenced by `ExtensionIndy`)
 - `io/btrace/extension/RewrittenProbe.class` — marker annotation on rewritten `BTraceUtils` probes (read by `ExtensionIndy`)

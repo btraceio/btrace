@@ -30,6 +30,8 @@ io/btrace/runtime/BTraceBootstrap.class
 io/btrace/runtime/ExtensionIndy.class
 io/btrace/runtime/IndyDispatcher.class
 io/btrace/runtime/ModuleExports.class
+io/btrace/runtime/PrivilegedCalls.class
+io/btrace/runtime/PrivilegedCalls$UndeclaredThrowable.class
 io/btrace/runtime/auxiliary/Auxiliary.class
 
 # bootIncludes: extension bridge interface, referenced by ExtensionIndy

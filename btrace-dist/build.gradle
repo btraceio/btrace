@@ -213,6 +213,7 @@ task prepareAgentClassdata(type: Copy) {
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
         exclude 'io/btrace/runtime/ModuleExports*.class'
+        exclude 'io/btrace/runtime/PrivilegedCalls*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
         exclude 'io/btrace/extension/RewrittenProbe.class'
@@ -261,6 +262,7 @@ task prepareClientClassdata(type: Copy) {
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
         exclude 'io/btrace/runtime/ModuleExports*.class'
+        exclude 'io/btrace/runtime/PrivilegedCalls*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
         exclude 'io/btrace/extension/RewrittenProbe.class'
@@ -373,6 +375,10 @@ def bootIncludes = {
         }
         // ModuleExports opens JDK packages to an extension's loader; ExtensionIndy calls it
         if (it.path.startsWith('io/btrace/runtime/ModuleExports')) {
+            return true
+        }
+        // PrivilegedCalls wraps extension service calls; ExtensionIndy calls it under a security manager
+        if (it.path.startsWith('io/btrace/runtime/PrivilegedCalls')) {
             return true
         }
         // BTraceBootstrap is the BSM for flat DSL INVOKEDYNAMIC calls; must be visible
