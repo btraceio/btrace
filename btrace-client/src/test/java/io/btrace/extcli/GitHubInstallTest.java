@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -443,7 +444,7 @@ class GitHubInstallTest {
   @Test
   void corruptSnappyIsAnIoException() throws Exception {
     byte[] blob = resource("cli-2.108.0-release-attestation.snappy");
-    assertThrows(IOException.class, () -> Snappy.decompress(java.util.Arrays.copyOf(blob, 200)));
+    assertThrows(IOException.class, () -> Snappy.decompress(Arrays.copyOf(blob, 200)));
     assertThrows(IOException.class, () -> Snappy.decompress(new byte[] {(byte) 0x80}));
   }
 

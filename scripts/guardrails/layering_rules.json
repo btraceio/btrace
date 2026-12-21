@@ -170,6 +170,10 @@
     ],
     [
       "btrace-dist",
+      "btrace-verify"
+    ],
+    [
+      "btrace-dist",
       "btrace-boot"
     ],
     [
