@@ -1,0 +1,2 @@
+btrace-agent/src/main/java/io/btrace/instr/MethodVerifier.java
+btrace-agent/src/main/java/io/btrace/instr/PersistedProbeVerifier.java

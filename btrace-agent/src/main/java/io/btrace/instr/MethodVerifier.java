@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,119 +16,119 @@
  */
 package io.btrace.instr;
 
-import static org.objectweb.asm.Opcodes.*;
+import static org.objectweb.asm.Opcodes.AASTORE;
+import static org.objectweb.asm.Opcodes.ACC_PUBLIC;
+import static org.objectweb.asm.Opcodes.ACC_STATIC;
+import static org.objectweb.asm.Opcodes.ANEWARRAY;
+import static org.objectweb.asm.Opcodes.ATHROW;
+import static org.objectweb.asm.Opcodes.BASTORE;
+import static org.objectweb.asm.Opcodes.CASTORE;
+import static org.objectweb.asm.Opcodes.DASTORE;
+import static org.objectweb.asm.Opcodes.FASTORE;
+import static org.objectweb.asm.Opcodes.IASTORE;
+import static org.objectweb.asm.Opcodes.INVOKEINTERFACE;
+import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
+import static org.objectweb.asm.Opcodes.INVOKESTATIC;
+import static org.objectweb.asm.Opcodes.INVOKEVIRTUAL;
+import static org.objectweb.asm.Opcodes.LASTORE;
+import static org.objectweb.asm.Opcodes.MONITORENTER;
+import static org.objectweb.asm.Opcodes.MONITOREXIT;
+import static org.objectweb.asm.Opcodes.NEW;
+import static org.objectweb.asm.Opcodes.NEWARRAY;
+import static org.objectweb.asm.Opcodes.PUTFIELD;
+import static org.objectweb.asm.Opcodes.PUTSTATIC;
+import static org.objectweb.asm.Opcodes.RET;
+import static org.objectweb.asm.Opcodes.SASTORE;
 
+import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
-import io.btrace.core.extensions.Extension;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 
-/**
- * This class verifies that the BTrace "action" method is safe - boundedness and read-only rules are
- * checked such as no backward jumps (loops), no throw/new/invoke etc.
- *
- * @author A. Sundararajan
- */
+/** Verifies that a single probe method obeys the safety rules imposed on BTrace probes. */
 final class MethodVerifier extends StackTrackingMethodVisitor {
-  private static final Set<String> PRIMITIVE_WRAPPER_TYPES;
-  private static final Set<String> UNBOX_METHODS;
+  private static final String JFR_EVENT_INTERNAL = "io/btrace/core/jfr/JfrEvent";
 
-  static {
-    PRIMITIVE_WRAPPER_TYPES = new HashSet<>();
-    UNBOX_METHODS = new HashSet<>();
-
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Boolean");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Byte");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Character");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Short");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Integer");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Long");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Float");
-    PRIMITIVE_WRAPPER_TYPES.add("java/lang/Double");
-    UNBOX_METHODS.add("booleanValue");
-    UNBOX_METHODS.add("byteValue");
-    UNBOX_METHODS.add("charValue");
-    UNBOX_METHODS.add("shortValue");
-    UNBOX_METHODS.add("intValue");
-    UNBOX_METHODS.add("longValue");
-    UNBOX_METHODS.add("floatValue");
-    UNBOX_METHODS.add("doubleValue");
-  }
-
+  private final BTraceMethodNode node;
+  private final int access;
   private final String className;
   private final String methodName;
-  private final String methodDesc;
-  private final int access;
-  private final Map<Label, Label> labels;
-  private Object delayedClzLoad = null;
+  private final String desc;
+  private final Set<Label> labels = new HashSet<>();
+  private Object classConstant;
 
   public MethodVerifier(
-      BTraceMethodNode parent,
+      BTraceMethodNode node,
       int access,
       String className,
       String methodName,
       String desc,
       ClassLoader ctxClassLoader) {
-    super(parent, className, desc, ((access & ACC_STATIC) == ACC_STATIC));
+    super(node, className, desc, (access & ACC_STATIC) != 0);
+    this.node = node;
+    this.access = access;
     this.className = className;
     this.methodName = methodName;
-    methodDesc = desc;
-    this.access = access;
-    labels = new HashMap<>();
+    this.desc = desc;
   }
 
-  static boolean isPrimitiveWrapper(String type) {
-    return PRIMITIVE_WRAPPER_TYPES.contains(type);
+  static boolean isPrimitiveWrapper(String internalName) {
+    if (internalName == null) {
+      return false;
+    }
+    switch (internalName) {
+      case "java/lang/Boolean":
+      case "java/lang/Byte":
+      case "java/lang/Character":
+      case "java/lang/Short":
+      case "java/lang/Integer":
+      case "java/lang/Long":
+      case "java/lang/Float":
+      case "java/lang/Double":
+        return true;
+      default:
+        return false;
+    }
   }
 
   static boolean isUnboxMethod(String name) {
-    return UNBOX_METHODS.contains(name);
-  }
-
-  private BTraceMethodNode getParent() {
-    return (BTraceMethodNode) mv;
-  }
-
-  @Override
-  public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
-    Verifier.verifyHandlerSignature(desc, methodName, methodDesc);
-    return super.visitAnnotation(desc, visible);
-  }
-
-  @Override
-  public void visitEnd() {
-    super.visitEnd();
-    if (getParent().isBTraceHandler()) { // only btrace handlers are enforced to be public
-      if ((access & ACC_PUBLIC) == 0 && !methodName.equals(Constants.CLASS_INITIALIZER)) {
-        Verifier.reportError("method.should.be.public", methodName + methodDesc);
-      }
-      if (!Type.getReturnType(methodDesc).equals(Type.VOID_TYPE)) {
-        Verifier.reportError("return.type.should.be.void", methodName + methodDesc);
-      }
+    if (name == null) {
+      return false;
     }
-    validateSamplerLocation();
-    labels.clear();
+    switch (name) {
+      case "booleanValue":
+      case "byteValue":
+      case "charValue":
+      case "shortValue":
+      case "intValue":
+      case "longValue":
+      case "floatValue":
+      case "doubleValue":
+        return true;
+      default:
+        return false;
+    }
   }
 
   @Override
-  public void visitFieldInsn(int opcode, String owner, String name, String desc) {
+  public AnnotationVisitor visitAnnotation(String annotationDesc, boolean visible) {
+    Verifier.verifyHandlerSignature(annotationDesc, methodName, desc);
+    return super.visitAnnotation(annotationDesc, visible);
+  }
+
+  @Override
+  public void visitFieldInsn(int opcode, String owner, String name, String fieldDesc) {
     if (opcode == PUTFIELD) {
       Verifier.reportError("no.assignment");
+    } else if (opcode == PUTSTATIC && !className.equals(owner)) {
+      Verifier.reportError("no.assignment");
     }
-
-    if (opcode == PUTSTATIC) {
-      if (!owner.equals(className)) {
-        Verifier.reportError("no.assignment");
-      }
-    }
-    super.visitFieldInsn(opcode, owner, name, desc);
+    super.visitFieldInsn(opcode, owner, name, fieldDesc);
   }
 
   @Override
@@ -151,6 +151,8 @@ final class MethodVerifier extends StackTrackingMethodVisitor {
       case MONITOREXIT:
         Verifier.reportError("no.synchronized.blocks");
         break;
+      default:
+        break;
     }
     super.visitInsn(opcode);
   }
@@ -164,117 +166,39 @@ final class MethodVerifier extends StackTrackingMethodVisitor {
   }
 
   @Override
+  public void visitTypeInsn(int opcode, String type) {
+    if (opcode == ANEWARRAY) {
+      Verifier.reportError("no.array.creation", type);
+    } else if (opcode == NEW && !Constants.STRING_BUILDER_INTERNAL.equals(type)) {
+      Verifier.reportError("no.new.object", type);
+    }
+    super.visitTypeInsn(opcode, type);
+  }
+
+  @Override
+  public void visitMultiANewArrayInsn(String arrayDesc, int dims) {
+    Verifier.reportError("no.array.creation");
+    super.visitMultiANewArrayInsn(arrayDesc, dims);
+  }
+
+  @Override
+  public void visitLabel(Label label) {
+    labels.add(label);
+    super.visitLabel(label);
+  }
+
+  @Override
   public void visitJumpInsn(int opcode, Label label) {
-    if (labels.get(label) != null) {
+    if (labels.contains(label)) {
       Verifier.reportError("no.loops");
     }
     super.visitJumpInsn(opcode, label);
   }
 
   @Override
-  public void visitLabel(Label label) {
-    labels.put(label, label);
-    super.visitLabel(label);
-  }
-
-  @Override
-  public void visitLdcInsn(Object cst) {
-    if (cst instanceof Type) {
-      delayedClzLoad = cst;
-    }
-    super.visitLdcInsn(cst);
-  }
-
-  @Override
-  public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-    if (!isJfrEventType(owner)) {
-      switch (opcode) {
-        case INVOKEVIRTUAL:
-          if (isPrimitiveWrapper(owner) && isUnboxMethod(name)) {
-            // allow primitive type unbox methods.
-            // These calls are generated by javac for auto-unboxing
-            // and can't be caught by source AST analyzer as well.
-          } else if (owner.equals(Type.getInternalName(StringBuilder.class))) {
-            // allow string concatenation via StringBuilder
-          } else {
-            List<StackItem> args = getMethodParams(desc, false);
-            // Allow calls on service targets or service-derived types (return types from services)
-            // This makes the verifier cooperate with the extension system automatically
-            if (!isServiceTarget(args.get(0)) && !getParent().isServiceType(owner)) {
-              Verifier.reportError("no.method.calls", owner + "." + name + desc);
-            }
-          }
-          break;
-        case INVOKEINTERFACE:
-          // Allow interface calls on service-derived types
-          if (!getParent().isServiceType(owner)) {
-            Verifier.reportError("no.method.calls", owner + "." + name + desc);
-          }
-          break;
-        case INVOKESPECIAL:
-          if (owner.equals(Constants.OBJECT_INTERNAL) && name.equals(Constants.CONSTRUCTOR)) {
-            // allow object initializer
-          } else if (owner.equals(Type.getInternalName(StringBuilder.class))) {
-            // allow string concatenation via StringBuilder
-          } else {
-            Verifier.reportError("no.method.calls", owner + "." + name + desc);
-          }
-          break;
-        case INVOKESTATIC:
-          if (!owner.equals(Constants.BTRACE_UTILS)
-              && !owner.startsWith(Constants.BTRACE_UTILS + "$")
-              && !owner.equals(Constants.BTRACE_DSL)
-              && !owner.equals(className)) {
-            if ("valueOf".equals(name) && isPrimitiveWrapper(owner)) {
-              // allow primitive wrapper boxing methods.
-              // These calls are generated by javac for autoboxing
-              // and can't be caught sourc AST analyzer as well.
-            } else {
-              Verifier.reportError("no.method.calls", owner + "." + name + desc);
-            }
-          }
-          break;
-      }
-    }
-    if (delayedClzLoad != null) {
-      Verifier.reportError("no.class.literals", delayedClzLoad.toString());
-    }
-    super.visitMethodInsn(opcode, owner, name, desc, itf);
-  }
-
-  @Override
-  public void visitInvokeDynamicInsn(String name, String desc, Handle bsm, Object... bsmArgs) {
-    String owner = bsm.getOwner();
-    if (!Constants.BTRACE_BOOTSTRAP.equals(owner) && !Constants.INDY_DISPATCHER.equals(owner)) {
-      Verifier.reportError("no.method.calls", name + desc + " [bootstrap: " + owner + "]");
-    }
-    super.visitInvokeDynamicInsn(name, desc, bsm, bsmArgs);
-  }
-
-  @Override
-  public void visitMultiANewArrayInsn(String desc, int dims) {
-    Verifier.reportError("no.array.creation");
-  }
-
-  @Override
   public void visitTryCatchBlock(Label start, Label end, Label handler, String type) {
     Verifier.reportError("no.catch");
-  }
-
-  @Override
-  public void visitTypeInsn(int opcode, String desc) {
-    if (opcode == ANEWARRAY) {
-      Verifier.reportError("no.array.creation", desc);
-    }
-    if (opcode == NEW) {
-      // allow StringBuilder creation for string concatenation
-      if (desc.equals(Type.getInternalName(StringBuilder.class))) {
-        super.visitTypeInsn(NEW, desc);
-        return;
-      }
-      Verifier.reportError("no.new.object", desc);
-    }
-    super.visitTypeInsn(opcode, desc);
+    super.visitTryCatchBlock(start, end, handler, type);
   }
 
   @Override
@@ -285,67 +209,132 @@ final class MethodVerifier extends StackTrackingMethodVisitor {
     super.visitVarInsn(opcode, var);
   }
 
-  private boolean isServiceTarget(StackItem si) {
-    if (si instanceof ResultItem) {
-      ResultItem ri = (ResultItem) si;
-      if (ri.getOwner().equals(className) && getParent().isFieldInjected(ri.getName())) {
-        return true;
-      }
+  @Override
+  public void visitLdcInsn(Object value) {
+    if (value instanceof Type) {
+      classConstant = value;
     }
-    for (StackItem p : si.getParents()) {
-      if (isServiceTarget(p)) {
-        return true;
-      }
-    }
-    return false;
+    super.visitLdcInsn(value);
   }
 
-  private boolean isExtensionTarget(StackItem si) {
-    if (si instanceof ResultItem) {
-      ResultItem ri = (ResultItem) si;
-      if (ri.getOwner().equals(Type.getInternalName(Extension.class))) {
-        return true;
-      } else if (ri.getOwner().equals(className) && getParent().isFieldInjected(ri.getName())) {
-        return true;
-      }
-    }
-    for (StackItem p : si.getParents()) {
-      if (isExtensionTarget(p)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private void validateSamplerLocation() {
-    BTraceMethodNode mn = getParent();
-    // if not sampled just return
-    if (!mn.isSampled()) return;
-
-    OnMethod om = mn.getOnMethod();
-    if (om == null && mn.isSampled()) {
-      Verifier.reportError("sampler.invalid.location", methodName + methodDesc);
-      return;
-    }
-    if (om != null && om.getSamplerKind() != Sampled.Sampler.None) {
-      switch (om.getLocation().getValue()) {
-        case ENTRY:
-        case RETURN:
-        case ERROR:
-        case CALL:
-          {
-            // ok
-            break;
+  @Override
+  public void visitMethodInsn(
+      int opcode, String owner, String name, String methodDesc, boolean isInterface) {
+    if (!JFR_EVENT_INTERNAL.equals(owner)) {
+      String detail = owner + "." + name + methodDesc;
+      switch (opcode) {
+        case INVOKEVIRTUAL:
+          if (!isAllowedVirtualCall(owner, name, methodDesc)) {
+            Verifier.reportError("no.method.calls", detail);
           }
+          break;
+        case INVOKEINTERFACE:
+          if (!node.isServiceType(owner)) {
+            Verifier.reportError("no.method.calls", detail);
+          }
+          break;
+        case INVOKESPECIAL:
+          boolean objectInit =
+              Constants.OBJECT_INTERNAL.equals(owner) && Constants.CONSTRUCTOR.equals(name);
+          if (!objectInit && !Constants.STRING_BUILDER_INTERNAL.equals(owner)) {
+            Verifier.reportError("no.method.calls", detail);
+          }
+          break;
+        case INVOKESTATIC:
+          if (!isAllowedStaticCall(owner, name)) {
+            Verifier.reportError("no.method.calls", detail);
+          }
+          break;
         default:
-          {
-            Verifier.reportError("sampler.invalid.location", methodName + methodDesc);
-          }
+          break;
       }
     }
+    if (classConstant != null) {
+      Verifier.reportError("no.class.literals", classConstant.toString());
+    }
+    super.visitMethodInsn(opcode, owner, name, methodDesc, isInterface);
   }
 
-  private boolean isJfrEventType(String typeName) {
-    return "io/btrace/core/jfr/JfrEvent".equals(typeName);
+  private boolean isAllowedVirtualCall(String owner, String name, String methodDesc) {
+    if (isPrimitiveWrapper(owner) && isUnboxMethod(name)) {
+      return true;
+    }
+    if (Constants.STRING_BUILDER_INTERNAL.equals(owner)) {
+      return true;
+    }
+    List<StackItem> params = getMethodParams(methodDesc, false);
+    if (params != null && !params.isEmpty()) {
+      if (isInjectedService(params.get(0), new HashSet<StackItem>())) {
+        return true;
+      }
+    }
+    return node.isServiceType(owner);
+  }
+
+  private boolean isAllowedStaticCall(String owner, String name) {
+    if (Constants.BTRACE_UTILS.equals(owner)
+        || owner.startsWith(Constants.BTRACE_UTILS + "$")
+        || Constants.BTRACE_DSL.equals(owner)
+        || className.equals(owner)) {
+      return true;
+    }
+    return isPrimitiveWrapper(owner) && "valueOf".equals(name);
+  }
+
+  private boolean isInjectedService(StackItem item, Set<StackItem> visited) {
+    if (item == null || !visited.add(item)) {
+      return false;
+    }
+    if (item instanceof ResultItem) {
+      ResultItem ri = (ResultItem) item;
+      if (className.equals(ri.getOwner()) && node.isFieldInjected(ri.getName())) {
+        return true;
+      }
+    }
+    Set<StackItem> parents = item.getParents();
+    if (parents != null) {
+      for (StackItem parent : parents) {
+        if (isInjectedService(parent, visited)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  @Override
+  public void visitInvokeDynamicInsn(String name, String indyDesc, Handle bsm, Object... bsmArgs) {
+    String bsmOwner = bsm.getOwner();
+    if (!Constants.BTRACE_BOOTSTRAP.equals(bsmOwner)
+        && !Constants.INDY_DISPATCHER.equals(bsmOwner)) {
+      Verifier.reportError("no.method.calls", name + indyDesc + " [bootstrap: " + bsmOwner + "]");
+    }
+    super.visitInvokeDynamicInsn(name, indyDesc, bsm, bsmArgs);
+  }
+
+  @Override
+  public void visitEnd() {
+    super.visitEnd();
+    if (node.isBTraceHandler()) {
+      if ((access & ACC_PUBLIC) == 0 && !Constants.CLASS_INITIALIZER.equals(methodName)) {
+        Verifier.reportError("method.should.be.public", methodName + desc);
+      }
+      if (!Type.VOID_TYPE.equals(Type.getReturnType(desc))) {
+        Verifier.reportError("return.type.should.be.void", methodName + desc);
+      }
+    }
+    if (node.isSampled()) {
+      OnMethod om = node.getOnMethod();
+      if (om == null) {
+        Verifier.reportError("sampler.invalid.location", methodName + desc);
+      } else if (om.getSamplerKind() != Sampled.Sampler.None) {
+        Location loc = om.getLocation();
+        Kind kind = loc != null ? loc.getValue() : null;
+        if (kind != Kind.ENTRY && kind != Kind.RETURN && kind != Kind.ERROR && kind != Kind.CALL) {
+          Verifier.reportError("sampler.invalid.location", methodName + desc);
+        }
+      }
+    }
+    labels.clear();
   }
 }

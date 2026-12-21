@@ -1,0 +1,10 @@
+started:        2026-12-21T08:02:29Z
+finished:       2026-12-21T08:03:12Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.ZIznjHioJO (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ verifiers/PersistedProbeVerifier.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         verifiers/PersistedProbeVerifier.prompt.md sha256=c8000c39463372e51a206911916f30297dcc34c61e105aa78677c26d96b12054
+reply:          verifiers/PersistedProbeVerifier.output.md sha256=eb5fe18be538dec63c448a37480ab4da3bbd7d98d8ce5674a45416513f871a42
