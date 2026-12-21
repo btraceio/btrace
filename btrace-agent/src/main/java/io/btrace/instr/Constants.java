@@ -155,7 +155,6 @@ public abstract class Constants {
   // class name pattern is specified with this pattern
   public static final Pattern REGEX_SPECIFIER = Pattern.compile("/.+/");
 
-  public static final String NUMBER_INTERNAL = "java/lang/Number";
   public static final String INTEGER_BOXED_INTERNAL = "java/lang/Integer";
   public static final String INTEGER_BOXED_DESC = "L" + INTEGER_BOXED_INTERNAL + ";";
   public static final String SHORT_BOXED_INTERNAL = "java/lang/Short";
@@ -173,33 +172,6 @@ public abstract class Constants {
   public static final String CHARACTER_BOXED_INTERNAL = "java/lang/Character";
   public static final String CHARACTER_BOXED_DESC = "L" + CHARACTER_BOXED_INTERNAL + ";";
 
-  public static final String BOX_VALUEOF = "valueOf";
-  public static final String BOX_BOOLEAN_DESC = "(" + BOOLEAN_DESC + ")" + BOOLEAN_BOXED_DESC;
-  public static final String BOX_CHARACTER_DESC = "(C)Ljava/lang/Character;";
-  public static final String BOX_BYTE_DESC = "(B)Ljava/lang/Byte;";
-  public static final String BOX_SHORT_DESC = "(S)Ljava/lang/Short;";
-  public static final String BOX_INTEGER_DESC = "(I)Ljava/lang/Integer;";
-  public static final String BOX_LONG_DESC = "(J)Ljava/lang/Long;";
-  public static final String BOX_FLOAT_DESC = "(F)Ljava/lang/Float;";
-  public static final String BOX_DOUBLE_DESC = "(D)Ljava/lang/Double;";
-
-  public static final String BOOLEAN_VALUE = "booleanValue";
-  public static final String CHAR_VALUE = "charValue";
-  public static final String BYTE_VALUE = "byteValue";
-  public static final String SHORT_VALUE = "shortValue";
-  public static final String INT_VALUE = "intValue";
-  public static final String LONG_VALUE = "longValue";
-  public static final String FLOAT_VALUE = "floatValue";
-  public static final String DOUBLE_VALUE = "doubleValue";
-
-  public static final String BOOLEAN_VALUE_DESC = "()Z";
-  public static final String CHAR_VALUE_DESC = "()C";
-  public static final String BYTE_VALUE_DESC = "()B";
-  public static final String SHORT_VALUE_DESC = "()S";
-  public static final String INT_VALUE_DESC = "()I";
-  public static final String LONG_VALUE_DESC = "()J";
-  public static final String FLOAT_VALUE_DESC = "()F";
-  public static final String DOUBLE_VALUE_DESC = "()D";
   public static final String EMBEDDED_BTRACE_SECTION_HEADER = "META-INF/btrace/";
 
   public static final String BTRACE_LEVEL_FLD = "$btrace$$level";

@@ -110,11 +110,9 @@ class ValueBytecodeCharacterizationTest {
 
   @Test
   void dupValueByDescriptor() {
-    for (String d : new String[] {"Z", "C", "B", "S", "I", "Ljava/lang/Object;", "[I"}) {
+    for (String d : new String[] {"Z", "C", "B", "S", "I", "F", "Ljava/lang/Object;", "[I"}) {
       assertEquals("DUP", emit(a -> a.dupValue(d)), d);
     }
-    // the original leaves float out of the descriptor form (the Type form handles it)
-    assertThrows(InstrumentationException.class, () -> emit(a -> a.dupValue("F")));
     assertEquals("DUP2", emit(a -> a.dupValue("J")));
     assertEquals("DUP2", emit(a -> a.dupValue("D")));
     assertThrows(InstrumentationException.class, () -> emit(a -> a.dupValue("V")));
