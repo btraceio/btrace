@@ -105,6 +105,17 @@ class ReflectionServiceImplTest {
   }
 
   @Test
+  void aMissingFieldIsNamedInTheError() throws Exception {
+    ReflectionServiceImpl s = service();
+    IllegalArgumentException byClass =
+        assertThrows(IllegalArgumentException.class, () -> s.field(Sub.class, "notThere"));
+    assertTrue(byClass.getMessage().contains("notThere"), byClass.getMessage());
+    IllegalArgumentException byInstance =
+        assertThrows(IllegalArgumentException.class, () -> s.getInt("notThere", new Sub()));
+    assertTrue(byInstance.getMessage().contains("notThere"), byInstance.getMessage());
+  }
+
+  @Test
   void printsFieldsWithoutRunningApplicationCode() throws Exception {
     ReflectionServiceImpl s = service();
     s.printFields(new Sub());
