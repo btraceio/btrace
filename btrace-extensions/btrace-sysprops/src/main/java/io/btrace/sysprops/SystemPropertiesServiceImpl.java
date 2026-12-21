@@ -82,11 +82,30 @@ public final class SystemPropertiesServiceImpl extends Extension
     return ManagementFactory.getRuntimeMXBean();
   }
 
+  /**
+   * Sends the entries as text. The map is locked while it is read: on JDK 8 {@code Properties} is a
+   * {@code Hashtable}, whose iterator fails if another thread changes it meanwhile.
+   */
+  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
   private void printMap(Map<?, ?> map) {
     Map<String, String> text = new HashMap<>();
-    for (Map.Entry<?, ?> e : map.entrySet()) {
-      text.put(String.valueOf(e.getKey()), String.valueOf(e.getValue()));
+    synchronized (map) {
+      for (Map.Entry<?, ?> e : map.entrySet()) {
+        text.put(asText(e.getKey()), asText(e.getValue()));
+      }
     }
     getContext().send(new StringMapDataCommand(null, text));
+  }
+
+  /**
+   * A key or value as text without running application code: {@code toString()} is called only on
+   * classes of the JDK (the bootstrap class loader); any other object becomes its class name and
+   * identity hash.
+   */
+  private static String asText(Object o) {
+    if (o == null || o.getClass().getClassLoader() == null) {
+      return String.valueOf(o);
+    }
+    return o.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(o));
   }
 }

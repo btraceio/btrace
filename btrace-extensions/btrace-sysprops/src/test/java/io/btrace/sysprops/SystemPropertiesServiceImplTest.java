@@ -17,6 +17,8 @@
 package io.btrace.sysprops;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.core.comm.StringMapDataCommand;
 import java.lang.management.ManagementFactory;
@@ -43,5 +45,33 @@ class SystemPropertiesServiceImplTest {
         System.getProperty("java.version"),
         ((StringMapDataCommand) ctx.sent.get(0)).getData().get("java.version"));
     assertEquals(String.valueOf(sp.vmArguments()), ctx.sent.get(1));
+  }
+
+  @Test
+  void printingPropertiesNeverRunsApplicationToString() throws Exception {
+    AppValue value = new AppValue();
+    System.getProperties().put("btrace.test.appValue", value);
+    try {
+      SystemPropertiesServiceImpl sp = new SystemPropertiesServiceImpl();
+      RecordingContext ctx = new RecordingContext();
+      sp.initialize(ctx);
+      sp.printProperties();
+      String text = ((StringMapDataCommand) ctx.sent.get(0)).getData().get("btrace.test.appValue");
+      assertFalse(value.called, "toString() of an application object was called");
+      assertTrue(text.startsWith(AppValue.class.getName() + "@"), text);
+    } finally {
+      System.getProperties().remove("btrace.test.appValue");
+    }
+  }
+
+  /** An application object whose toString() must not run inside a probe. */
+  private static final class AppValue {
+    boolean called;
+
+    @Override
+    public String toString() {
+      called = true;
+      return "app";
+    }
   }
 }
