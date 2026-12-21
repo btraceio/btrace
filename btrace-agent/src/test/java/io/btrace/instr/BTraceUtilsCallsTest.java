@@ -303,6 +303,119 @@ class BTraceUtilsCallsTest {
     assertEquals(1, marks);
   }
 
+  @Test
+  void aProbeUsingFieldOnlyDirectlyKeepsField() {
+    // a trusted probe: Probe.class.getDeclaredField("f"), no BTraceUtils reflection
+    ClassNode cn =
+        rewriteClass(
+            ALL,
+            mv -> {
+              mv.visitLdcInsn(Type.getObjectType("test/Probe"));
+              mv.visitLdcInsn("f");
+              mv.visitMethodInsn(
+                  Opcodes.INVOKEVIRTUAL,
+                  "java/lang/Class",
+                  "getDeclaredField",
+                  "(Ljava/lang/String;)" + FIELD_DESC,
+                  false);
+              mv.visitFieldInsn(Opcodes.PUTSTATIC, "test/Probe", "f", FIELD_DESC);
+            });
+    assertEquals(FIELD_DESC, field(cn, "f").desc);
+    MethodInsnNode call = (MethodInsnNode) code(method(cn, "run")).get(2);
+    assertEquals("(Ljava/lang/String;)" + FIELD_DESC, call.desc);
+    assertEquals(FIELD_DESC, ((FieldInsnNode) code(method(cn, "run")).get(3)).desc);
+  }
+
+  @Test
+  void aProbeUsingFieldBothThroughBTraceUtilsAndDirectlyIsRefused() {
+    VerifierException e =
+        assertThrows(
+            VerifierException.class,
+            () ->
+                rewriteClass(
+                    ALL,
+                    mv -> {
+                      mv.visitLdcInsn(Type.getObjectType("test/Probe"));
+                      mv.visitLdcInsn("f");
+                      mv.visitMethodInsn(
+                          Opcodes.INVOKESTATIC,
+                          UTILS,
+                          "field",
+                          "(Ljava/lang/Class;Ljava/lang/String;)" + FIELD_DESC,
+                          false);
+                      mv.visitInsn(Opcodes.ACONST_NULL);
+                      mv.visitMethodInsn(
+                          Opcodes.INVOKEVIRTUAL,
+                          "java/lang/reflect/Field",
+                          "get",
+                          "(Ljava/lang/Object;)Ljava/lang/Object;",
+                          false);
+                      mv.visitInsn(Opcodes.POP);
+                    }));
+    String call = "test.Probe: java.lang.reflect.Field.get(Ljava/lang/Object;)Ljava/lang/Object;";
+    assertTrue(e.getMessage().endsWith(call), e.getMessage());
+  }
+
+  @Test
+  void onlyAProbeCallingTheFieldMethodsOfBTraceUtilsRemapsField() {
+    ClassNode direct = build(mv -> {});
+    assertFalse(BTraceUtilsCalls.remapsFieldType(direct, ALL));
+    // a 1.x call before ProbeUpgradeVisitor_1_2 renamed its owner: decided on the next pass
+    ClassNode oneDotX =
+        build(
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  "com/sun/btrace/BTraceUtils",
+                  "get",
+                  "(" + FIELD_DESC + "Ljava/lang/Object;)Ljava/lang/Object;",
+                  false);
+              mv.visitInsn(Opcodes.POP);
+            });
+    assertFalse(BTraceUtilsCalls.remapsFieldType(oneDotX, ALL));
+    ClassNode legacy =
+        build(
+            mv -> {
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitInsn(Opcodes.ACONST_NULL);
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS,
+                  "get",
+                  "(" + FIELD_DESC + "Ljava/lang/Object;)Ljava/lang/Object;",
+                  false);
+              mv.visitInsn(Opcodes.POP);
+            });
+    assertTrue(BTraceUtilsCalls.remapsFieldType(legacy, ALL));
+    assertFalse(BTraceUtilsCalls.remapsFieldType(legacy, NONE), "extension not installed");
+  }
+
+  @Test
+  void aDataHolderFollowsTheDecisionOfItsFullClass() {
+    // a data holder class holds the Field-typed fields but none of the calls
+    ClassNode holder = build(mv -> {});
+    BTraceUtilsCalls.rewrite(holder, ALL, true);
+    assertEquals(FIELD_DESC, field(holder, "f").desc);
+    BTraceUtilsCalls.rewrite(holder, ALL, true, true);
+    assertEquals(FIELD_REF_DESC, field(holder, "f").desc);
+  }
+
+  @Test
+  void aPackedHelperTakingFieldIsFoundAfterTheRemap() {
+    Set<String> ids = new HashSet<>();
+    ids.add(CallGraph.methodId("read", "(" + FIELD_DESC + "Ljava/lang/Object;)Ljava/lang/Object;"));
+    assertTrue(
+        BTraceProbePersisted.inCallGraph(
+            ids, "read", "(" + FIELD_REF_DESC + "Ljava/lang/Object;)Ljava/lang/Object;"));
+    assertTrue(
+        BTraceProbePersisted.inCallGraph(
+            ids, "read", "(" + FIELD_DESC + "Ljava/lang/Object;)Ljava/lang/Object;"));
+    assertFalse(
+        BTraceProbePersisted.inCallGraph(ids, "read", "(Ljava/lang/Object;)Ljava/lang/Object;"));
+  }
+
   private static List<Class<?>> utilsClasses() {
     List<Class<?>> classes = new ArrayList<>();
     collect(BTraceUtils.class, classes);

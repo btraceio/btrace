@@ -128,9 +128,38 @@ final class LegacyExtensionUsageRewriter {
     if (bytes == null || bytes.length == 0) {
       return bytes;
     }
+    return rewrite(bytes, report, remapsFieldType(bytes));
+  }
+
+  /**
+   * Whether rewriting this probe class turns its {@code java.lang.reflect.Field} into {@code
+   * FieldRef} (see {@link BTraceUtilsCalls}). A persisted probe asks this of its full class and
+   * passes the answer to {@link #rewrite(byte[], boolean, boolean)} for both of its classes.
+   */
+  static boolean remapsFieldType(byte[] bytes) {
+    if (bytes == null || bytes.length == 0) {
+      return false;
+    }
+    ClassNode cn = new ClassNode(Opcodes.ASM9);
+    new ClassReader(bytes).accept(cn, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    return BTraceUtilsCalls.remapsFieldType(cn, BTraceUtilsCalls.INSTALLED);
+  }
+
+  /**
+   * Rewrites a probe class file with the {@code Field} decision made by the caller.
+   *
+   * @param report whether to log what is dropped
+   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from
+   *     {@link #remapsFieldType}
+   * @return the rewritten class bytes, or {@code bytes} itself when nothing needed rewriting
+   */
+  static byte[] rewrite(byte[] bytes, boolean report, boolean remapField) {
+    if (bytes == null || bytes.length == 0) {
+      return bytes;
+    }
     ClassNode cn = new ClassNode(Opcodes.ASM9);
     new ClassReader(bytes).accept(cn, 0);
-    if (!rewrite(cn, report)) {
+    if (!rewrite(cn, report, remapField)) {
       return bytes;
     }
     ClassWriter cw;
@@ -153,10 +182,10 @@ final class LegacyExtensionUsageRewriter {
    * @return whether anything was changed
    */
   static boolean rewrite(ClassNode cn) {
-    return rewrite(cn, true);
+    return rewrite(cn, true, BTraceUtilsCalls.remapsFieldType(cn, BTraceUtilsCalls.INSTALLED));
   }
 
-  private static boolean rewrite(ClassNode cn, boolean report) {
+  private static boolean rewrite(ClassNode cn, boolean report, boolean remapField) {
     refuseProfiler(cn);
     boolean changed = false;
     boolean dtraceCalls = false;
@@ -188,7 +217,9 @@ final class LegacyExtensionUsageRewriter {
       changed |= addStartActions(cn, clinit, report);
     }
     // the remaining BTraceUtils calls go to the core DSL and the extensions that replaced them
-    changed |= BTraceUtilsCalls.rewrite(cn, BTraceUtilsCalls.INSTALLED, BTraceUtilsCalls.inAgent());
+    changed |=
+        BTraceUtilsCalls.rewrite(
+            cn, BTraceUtilsCalls.INSTALLED, BTraceUtilsCalls.inAgent(), remapField);
     return changed;
   }
 

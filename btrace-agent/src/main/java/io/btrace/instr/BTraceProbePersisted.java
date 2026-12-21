@@ -45,6 +45,9 @@ import org.slf4j.LoggerFactory;
 
 public class BTraceProbePersisted implements BTraceProbe {
   private static final Logger log = LoggerFactory.getLogger(BTraceProbePersisted.class);
+  private static final String FIELD_DESC = "Ljava/lang/reflect/Field;";
+  // what the reflection extension makes of Field (see BTraceUtilsCalls)
+  private static final String FIELD_REF_DESC = "Lio/btrace/reflection/FieldRef;";
 
   static final int MAGIC = 0xbacecaca;
 
@@ -286,24 +289,33 @@ public class BTraceProbePersisted implements BTraceProbe {
     // 2.x packs reference org/openjdk/btrace; remap before the verifier sees the bytecode
     fullData = ProbePackageMigrator.migrate(fullData);
     // perf counters and @Property moved to extensions, DTrace was removed
-    fullData = LegacyExtensionUsageRewriter.rewrite(fullData);
+    rewriteLegacyUsage();
     if (fullData.length > 0 && isClassRenamed()) {
       fullData = ProbeRenameVisitor.rename(getClassName(), fullData);
     }
+    if (dataHolder.length > 0 && isClassRenamed()) {
+      dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
+    }
   }
 
+  /** Read before the full class, which decides how the data holder class is rewritten. */
   private void readDataHolderClass(DataInputStream dis) throws IOException {
     int holderLen = dis.readInt();
     dataHolder = new byte[holderLen];
     dis.readFully(dataHolder);
     dataHolder = ProbePackageMigrator.migrate(dataHolder);
-    if (dataHolder.length > 0) {
-      // the full class, rewritten next, reports what is dropped
-      dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false);
-    }
-    if (dataHolder.length > 0 && isClassRenamed()) {
-      dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
-    }
+  }
+
+  /**
+   * Rewrites the legacy usages of both classes of the probe. The full class decides whether {@code
+   * Field} becomes {@code FieldRef}, so that the data holder class, which may hold the fields but
+   * not the calls, agrees with it.
+   */
+  private void rewriteLegacyUsage() {
+    boolean remapField = LegacyExtensionUsageRewriter.remapsFieldType(fullData);
+    fullData = LegacyExtensionUsageRewriter.rewrite(fullData, true, remapField);
+    // the full class reports what is dropped
+    dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false, remapField);
   }
 
   private void readCallees(DataInputStream dis) throws IOException {
@@ -683,7 +695,7 @@ public class BTraceProbePersisted implements BTraceProbe {
             if (name.startsWith("<")) {
               return super.visitMethod(access, name, desc, sig, exceptions);
             }
-            if (keep.contains(id)) {
+            if (inCallGraph(keep, name, desc)) {
               // handlers are invoked with Object in place of AnyType
               boolean handler = roots.contains(id);
               return super.visitMethod(
@@ -702,6 +714,15 @@ public class BTraceProbePersisted implements BTraceProbe {
     dataHolder = cw.toByteArray();
   }
 
+  /**
+   * Whether a method of the rewritten full class is among the method ids of a pack's call graph.
+   * The call graph was written before {@code Field} became {@code FieldRef} in the descriptors.
+   */
+  static boolean inCallGraph(Set<String> ids, String name, String desc) {
+    return ids.contains(CallGraph.methodId(name, desc))
+        || ids.contains(CallGraph.methodId(name, desc.replace(FIELD_REF_DESC, FIELD_DESC)));
+  }
+
   private void upgradeBytecode() throws IOException {
     try {
       upgradeBytecode0();
@@ -715,14 +736,11 @@ public class BTraceProbePersisted implements BTraceProbe {
     // Upgrade com/sun/btrace → org/openjdk/btrace first, then migrate org/openjdk/btrace →
     // io/btrace so that probes compiled against either legacy namespace are fully remapped.
     fullData =
-        LegacyExtensionUsageRewriter.rewrite(
-            ProbePackageMigrator.migrate(
-                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData))));
+        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData)));
     dataHolder =
-        LegacyExtensionUsageRewriter.rewrite(
-            ProbePackageMigrator.migrate(
-                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder))),
-            false);
+        ProbePackageMigrator.migrate(
+            ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder)));
+    rewriteLegacyUsage();
   }
 
   private void verifyBytecode() throws VerifierException {

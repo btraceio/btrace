@@ -61,10 +61,14 @@ import org.slf4j.LoggerFactory;
  * refused, naming the extensions it needs. Outside the agent (the compiler writing a probe pack) no
  * extension is loaded; such calls stay, and the agent rewrites the pack again when it loads it.
  *
- * <p>When the reflection extension is installed, every {@code java.lang.reflect.Field} in the class
- * (fields, descriptors, frames, local variables) becomes {@code io.btrace.reflection.FieldRef}, the
- * type its service returns in place of {@code Field}. The decision depends on the installed
- * extensions only, so the probe class and its data holder class agree on the type of a field.
+ * <p>In a probe that calls a {@code BTraceUtils} method taking or returning {@code
+ * java.lang.reflect.Field}, every {@code Field} in the class (fields, descriptors, frames, local
+ * variables) becomes {@code io.btrace.reflection.FieldRef}, the type the reflection service returns
+ * in place of {@code Field}, when that extension is installed ({@link #remapsFieldType}). A probe
+ * that does not call those methods keeps {@code Field}, so a trusted probe can still use {@code
+ * java.lang.reflect} directly; one that does both is refused. A persisted probe makes the decision
+ * once, from its full class, and applies it to its data holder class too, so the two agree on the
+ * type of a field.
  */
 final class BTraceUtilsCalls {
   private static final Logger log = LoggerFactory.getLogger(BTraceUtilsCalls.class);
@@ -203,6 +207,22 @@ final class BTraceUtilsCalls {
    * @throws VerifierException if {@code refuse} is set and a call cannot be rewritten
    */
   static boolean rewrite(ClassNode cn, Predicate<String> installed, boolean refuse) {
+    return rewrite(cn, installed, refuse, remapsFieldType(cn, installed));
+  }
+
+  /**
+   * Rewrites the {@code BTraceUtils} calls of a probe class in place, as {@link #rewrite(ClassNode,
+   * Predicate, boolean)} does, with the {@code Field} decision made by the caller: a persisted
+   * probe makes it from its full class and applies it to its data holder class too.
+   *
+   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from
+   *     {@link #remapsFieldType}
+   */
+  static boolean rewrite(
+      ClassNode cn, Predicate<String> installed, boolean refuse, boolean remapField) {
+    if (remapField && refuse) {
+      refuseDirectFieldUse(cn);
+    }
     Map<String, Boolean> available = new HashMap<>();
     Predicate<String> isInstalled = service -> available.computeIfAbsent(service, installed::test);
     // extension id -> methods whose calls cannot be rewritten without it
@@ -214,7 +234,7 @@ final class BTraceUtilsCalls {
     if (changed) {
       markRewritten(cn);
     }
-    if (isInstalled.test(SERVICES.get("Reflection")[1])) {
+    if (remapField) {
       changed |= remapFieldType(cn);
     }
     if (!refuse) {
@@ -232,6 +252,66 @@ final class BTraceUtilsCalls {
     }
     refuseRemainingCalls(cn);
     return changed;
+  }
+
+  /**
+   * Whether {@code java.lang.reflect.Field} in the class becomes {@code FieldRef}: only when the
+   * class calls a {@code BTraceUtils} method that takes or returns {@code Field} and the reflection
+   * extension is installed. Call it before the class is rewritten; afterwards no such call is left.
+   */
+  static boolean remapsFieldType(ClassNode cn, Predicate<String> installed) {
+    return usesFieldApi(cn) && installed.test(SERVICES.get("Reflection")[1]);
+  }
+
+  /** Whether the class calls a {@code BTraceUtils} method that takes or returns {@code Field}. */
+  private static boolean usesFieldApi(ClassNode cn) {
+    for (MethodNode mn : cn.methods) {
+      for (AbstractInsnNode insn : mn.instructions) {
+        if (insn.getOpcode() == Opcodes.INVOKESTATIC) {
+          MethodInsnNode min = (MethodInsnNode) insn;
+          if (min.desc.contains(FIELD_DESC) && targetFor(min.owner, min.name, min.desc) != null) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Refuses a probe whose {@code Field} becomes {@code FieldRef} but that also passes a {@code
+   * Field} to, or takes one from, code other than its own and {@code BTraceUtils}: after the
+   * remap that code would get a {@code FieldRef}.
+   */
+  private static void refuseDirectFieldUse(ClassNode cn) {
+    for (MethodNode mn : cn.methods) {
+      for (AbstractInsnNode insn : mn.instructions) {
+        String owner;
+        String name;
+        String desc;
+        if (insn instanceof MethodInsnNode) {
+          MethodInsnNode min = (MethodInsnNode) insn;
+          owner = min.owner;
+          name = min.name;
+          desc = min.desc;
+        } else if (insn instanceof FieldInsnNode) {
+          FieldInsnNode fin = (FieldInsnNode) insn;
+          owner = fin.owner;
+          name = fin.name;
+          desc = fin.desc;
+        } else {
+          continue;
+        }
+        if (owner.equals(cn.name) || owner.startsWith(UTILS)) {
+          continue;
+        }
+        if (owner.equals(FIELD) || desc.contains(FIELD_DESC)) {
+          Verifier.reportError(
+              "btraceutils.field.mixed",
+              cn.name.replace('/', '.') + ": " + owner.replace('/', '.') + "." + name + desc);
+        }
+      }
+    }
   }
 
   /** Refuses a probe that still names {@code BTraceUtils}, which the agent does not ship. */
