@@ -164,10 +164,22 @@ public final class ExtensionIndy {
     if (drop > 0) {
       mh = MethodHandles.dropArguments(mh, 0, type.parameterList().subList(0, drop));
     }
+    if (securityManagerInstalled()) {
+      mh = PrivilegedCalls.wrap(mh);
+    }
     if (isLinkLogEnabled()) {
       logger.info("Linked call '{}.{}{}'", serviceClassName, methodName, target);
     }
     return new ConstantCallSite(mh.asType(type));
+  }
+
+  @SuppressWarnings("removal")
+  private static boolean securityManagerInstalled() {
+    try {
+      return System.getSecurityManager() != null;
+    } catch (Throwable t) { // swallow: a JDK without security managers has none installed
+      return false;
+    }
   }
 
   /** The service interface named {@code serviceClassName}, as seen by its implementation. */
