@@ -86,7 +86,7 @@ tasks.register('verifyReleaseExtensionPublications') {
             def p = project(path)
             def id = p.extensions.getByName('btraceExtension').id
             if (p.name != id) {
-                // btracex install derives the extension id from the artifact name
+                // btracex install requires a coordinate's artifactId to equal the manifest's extension id
                 failures << "${path}: artifactId '${p.name}' differs from extension id '${id}'"
             }
             def dir = releaseCheckRepo.get().dir("${p.group.toString().replace('.', '/')}/${p.name}/${p.version}").asFile

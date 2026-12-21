@@ -253,6 +253,43 @@ class GitHubInstallTest {
   }
 
   @Test
+  void extensionIdSelectsItsZip() throws Exception {
+    release(sha, "test-ext-two-1.0.0-extension.zip", "other-1.0.0-extension.zip");
+    attestations(bundle(GitHubSource.SLSA_PROVENANCE, sha));
+    installer().run("gh:acme/ext@v1.0.0/test-ext", new Installer.Options());
+    assertTrue(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void extensionIdMustMatchTheManifest() throws Exception {
+    String renamed = "other-1.0.0-extension.zip";
+    fetcher.files.put(DL + renamed, zip);
+    fetcher.texts.put(RELEASE, "{\"assets\":[" + asset(renamed, sha) + "]}");
+    attestations(bundle(GitHubSource.SLSA_PROVENANCE, sha));
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () -> installer().run("gh:acme/ext@v1.0.0/other", new Installer.Options()));
+    assertTrue(
+        e.getMessage().contains("declares extension id 'test-ext', not 'other'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+  }
+
+  @Test
+  void targetSelection() {
+    GitHubSource.Target llm = GitHubSource.Target.parse("gh:a/b@v1/btrace-llm");
+    assertTrue(llm.selects("btrace-llm-3.1.0-extension.zip"));
+    assertTrue(llm.selects("btrace-llm-3.1.0-RC1-extension.zip"));
+    assertFalse(llm.selects("btrace-llm-trace-3.1.0-extension.zip"));
+    assertFalse(llm.selects("btrace-llm-3.1.0.zip"));
+    assertEquals("btrace-llm", llm.extensionId());
+    GitHubSource.Target named = GitHubSource.Target.parse("gh:a/b@v1/x-extension.zip");
+    assertTrue(named.selects("x-extension.zip"));
+    assertNull(named.extensionId());
+    assertFalse(GitHubSource.Target.parse("gh:a/b@v1").selects("btrace-verify-3.1.0.zip"));
+  }
+
+  @Test
   void missingReleaseIsReported() {
     IOException e =
         assertThrows(
@@ -296,7 +333,7 @@ class GitHubInstallTest {
     o.dryRun = true;
     installer().run("gh:btraceio/btrace@v3.1.0", o);
     assertTrue(output().contains(API + "/repos/btraceio/btrace/releases/tags/v3.1.0"), output());
-    assertTrue(output().contains("release\\.yml"), output());
+    assertTrue(output().contains("release\\.yml@refs/heads/(main|release/"), output());
   }
 
   @Test
@@ -339,35 +376,42 @@ class GitHubInstallTest {
     Pattern btrace =
         Pattern.compile(
             GitHubSource.identityRegex(GitHubSource.Target.parse("gh:btraceio/btrace@v3.1.0")));
-    assertTrue(
-        btrace
-            .matcher(
-                "https://github.com/btraceio/btrace/.github/workflows/release.yml@refs/tags/v3.1.0")
-            .find());
-    assertFalse(
-        btrace
-            .matcher(
-                "https://github.com/btraceio/btrace/.github/workflows/other.yml@refs/tags/v3.1.0")
-            .find());
-    assertFalse(
-        btrace
-            .matcher(
-                "https://github.com/btraceio/btrace/.github/workflows/release.yml@refs/heads/main")
-            .find());
+    String wf = "https://github.com/btraceio/btrace/.github/workflows/";
+    for (String ok :
+        new String[] {"release.yml@refs/heads/main", "release.yml@refs/heads/release/3.1._"}) {
+      assertTrue(btrace.matcher(wf + ok).find(), ok);
+    }
+    for (String bad :
+        new String[] {
+          "other.yml@refs/heads/main",
+          "release.yml@refs/heads/feature",
+          "release.yml@refs/heads/main2",
+          "release.yml@refs/tags/v3.1.0",
+          "release.yml@refs/heads/release/3.1._x",
+          "releaseXyml@refs/heads/main"
+        }) {
+      assertFalse(btrace.matcher(wf + bad).find(), bad);
+    }
 
     Pattern other =
         Pattern.compile(GitHubSource.identityRegex(GitHubSource.Target.parse("gh:acme/ext@v1.0")));
-    assertTrue(
-        other
-            .matcher("https://github.com/acme/ext/.github/workflows/build.yml@refs/tags/v1.0")
-            .find());
+    String acme = "https://github.com/acme/ext/.github/workflows/";
+    for (String ok :
+        new String[] {
+          "build.yml@refs/tags/v1.0", "release.yaml@refs/heads/main", "r.yml@refs/heads/rel/1.x"
+        }) {
+      assertTrue(other.matcher(acme + ok).find(), ok);
+    }
     for (String san :
         new String[] {
-          "https://github.com/acme/ext/.github/workflows/build.yml@refs/tags/v1x0",
-          "https://github.com/acme/ext/.github/workflows/build.yml@refs/tags/v1.0.1",
           "https://github.com/acme/extra/.github/workflows/build.yml@refs/tags/v1.0",
-          "https://github.com/evil/x/.github/workflows/a.yml@refs/tags/v1.0#https://github.com/acme/ext/.github/workflows/build.yml@refs/tags/v1.0",
-          "https://github.com/acme/ext/.github/workflows/sub/../build.yml@refs/tags/v1.0"
+          "https://github.com/acmeXext/.github/workflows/build.yml@refs/tags/v1.0",
+          "https://github.com/evil/x/.github/workflows/a.yml@refs/tags/v1.0#"
+              + acme
+              + "b.yml@refs/tags/v1.0",
+          acme + "sub/build.yml@refs/tags/v1.0",
+          acme + "build.yml@refs/pull/1/merge",
+          acme + "build.yml"
         }) {
       assertFalse(other.matcher(san).find(), san);
     }

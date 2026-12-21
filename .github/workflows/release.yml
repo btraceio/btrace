@@ -1104,7 +1104,9 @@ jobs:
 
       - name: Build distribution packages from a clean tree
         run: |
-          ./gradlew clean :btrace-dist:build --no-daemon
+          # releaseAssets: the extension zips, the btrace-verify bundle whose SHA-256 this build's
+          # btracex pins, and SHA256SUMS, for the GitHub release (btracex install gh:...)
+          ./gradlew clean :btrace-dist:build :btrace-dist:releaseAssets --no-daemon
 
       - name: List artifacts
         run: |
@@ -1123,6 +1125,13 @@ jobs:
             btrace-dist/build/distributions/btrace-v${{ inputs.release_version }}-sdkman-bin.zip
             btrace-dist/build/distributions/*.deb
             btrace-dist/build/distributions/*.rpm
+
+      - name: Upload extension and verifier release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-assets
+          retention-days: 14
+          path: btrace-dist/build/release-assets/
 
   # ============================================================
   # Job 6b: Acquisition paths and first-trace release smoke tests
@@ -1261,6 +1270,11 @@ jobs:
     needs: [build-distributions, finalize-tag]
     runs-on: ubuntu-latest
     if: ${{ inputs.dry_run != true }}
+    permissions:
+      contents: write
+      # GitHub artifact attestations of the release assets (btracex install gh:... checks them)
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1273,6 +1287,19 @@ jobs:
         with:
           name: release-distributions
           path: distributions
+
+      - name: Download extension and verifier release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Check the release assets against their SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          test -f "btrace-verify-${RELEASE_VERSION}.zip"
+          ls *-extension.zip
 
       - name: Download Maven artifact
         run: |
@@ -1353,6 +1380,22 @@ jobs:
           fi
           cat release-body/generated.md >> release-body/body.md
 
+      # One SLSA build provenance attestation over every file the release attaches, signed for
+      # this workflow (release.yml) on the branch the release was dispatched from. btracex install
+      # gh:btraceio/btrace@<tag>/<extension> requires it for the extension zips; anyone can check a
+      # download with: gh attestation verify <file> --repo btraceio/btrace
+      - name: Attest the release assets
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/*.zip
+            release-assets/SHA256SUMS
+            distributions/btrace-v${{ inputs.release_version }}-bin.tar.gz
+            distributions/btrace-v${{ inputs.release_version }}-bin.zip
+            distributions/btrace-v${{ inputs.release_version }}-sdkman-bin.zip
+            distributions/*.deb
+            distributions/*.rpm
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         env:
@@ -1373,6 +1416,7 @@ jobs:
             distributions/*.deb
             distributions/*.rpm
             maven-artifacts/*
+            release-assets/*
 
       - name: Verify GitHub release assets
         env:
@@ -1390,6 +1434,22 @@ jobs:
           done
           grep -Fx "btrace_${RELEASE_VERSION}-1_all.deb" github-release-assets.log
           grep -Fx "btrace-${RELEASE_VERSION}-1.noarch.rpm" github-release-assets.log
+          for f in release-assets/*; do
+            grep -Fx "$(basename "$f")" github-release-assets.log
+          done
+
+      - name: Verify the attestation of a released extension zip and the verifier bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # What btracex checks, through the API as a user would get it
+          mkdir -p attestation-check
+          ext=$(ls release-assets/*-extension.zip | head -n 1)
+          for f in "$ext" "release-assets/btrace-verify-${RELEASE_VERSION}.zip"; do
+            gh release download "${RELEASE_TAG}" --pattern "$(basename "$f")" --dir attestation-check
+            gh attestation verify "attestation-check/$(basename "$f")" --repo "${{ github.repository }}" \
+              --signer-workflow "${{ github.repository }}/.github/workflows/release.yml"
+          done
 
   # ============================================================
   # Job 7b: Publish container images to GitHub Container Registry

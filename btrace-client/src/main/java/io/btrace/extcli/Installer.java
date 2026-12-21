@@ -274,7 +274,10 @@ final class Installer {
     }
     out.println("Verified the build provenance attestation (" + check.name() + ")");
     return new Fetched(
-        zip, null, origin, "GitHub attestation, " + check.name() + ", signer " + identity);
+        zip,
+        t.extensionId(),
+        origin,
+        "GitHub attestation, " + check.name() + ", signer " + identity);
   }
 
   private Fetched unattested(Path zip, String origin, String why, Options o) throws IOException {

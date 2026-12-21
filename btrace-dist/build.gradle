@@ -611,6 +611,14 @@ task copyExtensions(type: Sync) {
 }
 
 gradle.projectsEvaluated {
+    tasks.named('releaseAssets').configure { t ->
+        releaseExtensionProjects.each { extensionProjectPath ->
+            t.dependsOn("${extensionProjectPath}:packageExtension")
+            t.from(project(extensionProjectPath).layout.buildDirectory.dir('distributions')) {
+                include "*-${project.version}-extension.zip"
+            }
+        }
+    }
     tasks.named('copyExtensions').configure { t ->
         releaseExtensionProjects.each { extensionProjectPath ->
             def extensionProject = project(extensionProjectPath)
@@ -619,6 +627,53 @@ gradle.projectsEvaluated {
                 include "*-extension.zip"
             }
         }
+    }
+}
+
+// The files the release attaches to its GitHub release and attests (release.yml), so that
+// `btracex install gh:btraceio/btrace@v<version>` and `btracex verifier install` can fetch them:
+// each release extension zip, the attestation verifier bundle, and SHA256SUMS over all of them.
+// It fails when the verifier hash pinned in this build's btracex differs from the bundle shipped.
+def releaseAssetsDir = layout.buildDirectory.dir('release-assets')
+def verifierPin = project(':btrace-client').layout.buildDirectory.file(
+        'generated/verifier-pin/io/btrace/extcli/verifier.properties')
+task releaseAssets(type: Sync) {
+    group 'Distribution'
+    description 'Collects the extension zips, the verifier bundle and SHA256SUMS for the GitHub release'
+    dependsOn ':btrace-verify:btraceVerifyZip', ':btrace-client:generateVerifierPin'
+    into releaseAssetsDir
+    from(project(':btrace-verify').layout.buildDirectory.dir('verifier')) {
+        include "btrace-verify-${project.version}.zip"
+    }
+    doLast {
+        def dir = releaseAssetsDir.get().asFile
+        def sha = { File f ->
+            def md = java.security.MessageDigest.getInstance('SHA-256')
+            f.withInputStream { s ->
+                byte[] buf = new byte[65536]
+                int n
+                while ((n = s.read(buf)) > 0) {
+                    md.update(buf, 0, n)
+                }
+            }
+            md.digest().collect { String.format('%02x', it & 0xff) }.join()
+        }
+        def files = dir.listFiles().findAll { it.name != 'SHA256SUMS' }.sort { it.name }
+        def extensionCount = files.count { it.name.endsWith('-extension.zip') }
+        if (extensionCount != releaseExtensionProjects.size()) {
+            throw new GradleException("Expected ${releaseExtensionProjects.size()} extension zips, found ${extensionCount} in ${dir}")
+        }
+        def verifier = files.find { it.name == "btrace-verify-${project.version}.zip" }
+        if (verifier == null) {
+            throw new GradleException("No btrace-verify-${project.version}.zip in ${dir}")
+        }
+        def pin = new Properties()
+        verifierPin.get().asFile.withInputStream { pin.load(it) }
+        if (pin.getProperty('sha256') != sha(verifier) || pin.getProperty('asset') != verifier.name) {
+            throw new GradleException("btracex pins ${pin.getProperty('asset')} ${pin.getProperty('sha256')}, but the release ships ${verifier.name} ${sha(verifier)}")
+        }
+        new File(dir, 'SHA256SUMS').text = files.collect { "${sha(it)}  ${it.name}\n" }.join()
+        logger.lifecycle("[release] ${files.size()} release assets and SHA256SUMS in ${dir}")
     }
 }
 

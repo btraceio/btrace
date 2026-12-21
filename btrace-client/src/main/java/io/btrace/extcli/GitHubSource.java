@@ -55,7 +55,11 @@ final class GitHubSource {
     final String repo;
     final String tag;
 
-    /** The asset name, or {@code null} to take the release's only {@code *-extension.zip}. */
+    /**
+     * An asset name ending in {@code .zip}, an extension id (which selects {@code
+     * <id>-<version>-extension.zip}), or {@code null} to take the release's only {@code
+     * *-extension.zip}.
+     */
     final String asset;
 
     Target(String owner, String repo, String tag, String asset) {
@@ -67,6 +71,31 @@ final class GitHubSource {
 
     String repository() {
       return owner + "/" + repo;
+    }
+
+    /** The extension id the target names, or {@code null} when it names none. */
+    String extensionId() {
+      return asset != null && !asset.endsWith(".zip") ? asset : null;
+    }
+
+    /** Whether release asset {@code name} is what this target asks for. */
+    boolean selects(String name) {
+      String suffix = "-extension.zip";
+      if (name == null) {
+        return false;
+      }
+      if (asset == null) {
+        return name.endsWith(suffix);
+      }
+      if (asset.endsWith(".zip")) {
+        return asset.equals(name);
+      }
+      if (!name.startsWith(asset + "-") || !name.endsWith(suffix)) {
+        return false;
+      }
+      // btrace-llm must not select btrace-llm-trace-<version>-extension.zip
+      String version = name.substring(asset.length() + 1, name.length() - suffix.length());
+      return !version.isEmpty() && Character.isDigit(version.charAt(0));
     }
 
     static Target parse(String target) {
@@ -138,17 +167,23 @@ final class GitHubSource {
   }
 
   /**
-   * What the signing certificate's SAN must match for a release of {@code t}: for BTrace's own
-   * repository its release workflow, for any other a workflow of that repository; in both cases run
-   * for the release's tag. Anchored, since both verifiers search rather than match.
+   * What the signing certificate's SAN must match for a release of {@code t}.
+   *
+   * <p>For BTrace's own repository, its release workflow run from {@code main} or a {@code
+   * release/X.Y._} branch: releases are dispatched from those, so the certificate names the branch,
+   * not the tag. For any other repository, any workflow of that repository, run from a branch or a
+   * tag. The attestation's subject is the zip's SHA-256, which is what ties it to this download;
+   * the tag only selects the release. Anchored, since both verifiers search rather than match.
    */
   static String identityRegex(Target t) {
-    String ref = "@refs/tags/" + quote(t.tag);
     String repoUrl = quote("https://github.com/" + t.repository() + "/");
     if (t.repository().equalsIgnoreCase(BTRACE_REPO)) {
-      return "^" + repoUrl + quote(BTRACE_WORKFLOW) + ref + "$";
+      return "^"
+          + repoUrl
+          + quote(BTRACE_WORKFLOW)
+          + "@refs/heads/(main|release/[0-9]+\\.[0-9]+\\._)$";
     }
-    return "^" + repoUrl + "\\.github/workflows/[^/@]+" + ref + "$";
+    return "^" + repoUrl + "\\.github/workflows/[^/@]+@refs/(heads|tags)/[^@]+$";
   }
 
   /**
@@ -187,9 +222,7 @@ final class GitHubSource {
     List<String> zips = new ArrayList<>();
     for (Map<String, Object> a : assets) {
       String name = Json.string(a, "name");
-      if (t.asset != null
-          ? t.asset.equals(name)
-          : name != null && name.endsWith("-extension.zip")) {
+      if (t.selects(name)) {
         zips.add(name);
         chosen = a;
       }
@@ -197,7 +230,7 @@ final class GitHubSource {
     if (zips.isEmpty()) {
       throw new IOException(
           t.asset != null
-              ? "Release " + t.tag + " of " + t.repository() + " has no asset " + t.asset
+              ? "Release " + t.tag + " of " + t.repository() + " has no asset for " + t.asset
               : "Release " + t.tag + " of " + t.repository() + " has no *-extension.zip asset");
     }
     if (zips.size() > 1) {
