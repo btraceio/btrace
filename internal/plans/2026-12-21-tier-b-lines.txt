@@ -1,0 +1,569 @@
+# Output of 2026-12-21-tier-a-floor-lines.py at fa8ff604, the 25 tier B files
+
+## btrace-compiler/src/main/java/io/btrace/compiler/CompilerHelper.java: 17 of 200 counted lines; longest run 6 (lines 241-248)
+- field or local variable declaration: 2
+- control structure line: 5
+- statement: 10
+
+field or local variable declaration:
+      305  Map<String, byte[]> classBytes = manager.getClassBytes();
+      306  List<String> classNames = btraceVerifier.getClassNames();
+
+control structure line:
+      241  if (sourcePath != null) {
+      246  if (classPath != null) {
+      281  for (Diagnostic diagnostic : diagnostics.getDiagnostics()) {
+      307  for (String name : classNames) {
+      308  if (classBytes.containsKey(name)) {
+
+statement:
+      234  options.add("-Xlint:all");
+      235  options.add("-g:lines");
+      236  options.add("-deprecation");
+      242  options.add("-sourcepath");
+      243  options.add(sourcePath);
+      247  options.add("-classpath");
+      248  options.add(classPath);
+      270  task.setTaskListener(btraceVerifier);
+      274  processors.add(btraceVerifier);
+      275  task.setProcessors(processors);
+
+## btrace-agent/src/main/java/io/btrace/instr/Verifier.java: 16 of 86 counted lines; longest run 5 (lines 64-71)
+- method or constructor declaration: 2
+- field or local variable declaration: 2
+- one-word assignment: 1
+- call passed to super: 1
+- control structure line: 8
+- statement: 2
+
+method or constructor declaration:
+       71  public String getClassName() {
+      118  public void visit(String name, Object value) {
+
+field or local variable declaration:
+       38  private boolean seenBTrace;
+       64  String str = Messages.get(err);
+
+one-word assignment:
+      115  seenBTrace = true;
+
+call passed to super:
+      108  super.visit(version, access, name, signature, superName, interfaces);
+
+control structure line:
+       65  if (msg != null) {
+       97  if ((access & ACC_PUBLIC) == 0) {
+      104  if (interfaces != null && interfaces.length > 0) {
+      135  if (!seenBTrace) {
+      139  if ((access & ACC_STATIC) == 0) {
+      159  if (!seenBTrace) {
+      164  if ((access & ACC_SYNCHRONIZED) != 0) {
+      169  if ((access & ACC_STATIC) == 0) {
+
+statement:
+       66  str += ": " + msg;
+       68  throw new VerifierException(str);
+
+## btrace-agent/src/main/java/io/btrace/instr/ArrayAllocInstrumentor.java: 15 of 40 counted lines; longest run 4 (lines 45-48)
+- class declaration: 1
+- method or constructor declaration: 5
+- field or local variable declaration: 1
+- call passed to super: 3
+- control structure line: 4
+- statement: 1
+
+class declaration:
+       31  public class ArrayAllocInstrumentor extends MethodInstrumentor {
+
+method or constructor declaration:
+       45  public void visitIntInsn(int opcode, int operand) {
+       58  public void visitTypeInsn(int opcode, String desc) {
+       71  public void visitMultiANewArrayInsn(String desc, int dims) {
+       78  protected void onBeforeArrayNew(String desc, int dims) {
+       82  protected void onAfterArrayNew(String desc, int dims) {
+
+field or local variable declaration:
+       46  String desc = null;
+
+call passed to super:
+       51  super.visitIntInsn(opcode, operand);
+       64  super.visitTypeInsn(opcode, desc);
+       74  super.visitMultiANewArrayInsn(desc, dims);
+
+control structure line:
+       47  if (opcode == NEWARRAY) {
+       52  if (opcode == NEWARRAY) {
+       61  if (opcode == ANEWARRAY) {
+       65  if (opcode == ANEWARRAY) {
+
+statement:
+       48  desc = InstrumentUtils.arrayDescriptorFor(operand);
+
+## btrace-core/src/main/java/io/btrace/core/comm/InstrumentCommand.java: 14 of 42 counted lines; longest run 3 (lines 58-60)
+- return or throw of a single name: 1
+- class declaration: 1
+- method or constructor declaration: 4
+- field or local variable declaration: 2
+- control structure line: 1
+- statement: 5
+
+return or throw of a single name:
+       91  return args;
+
+class declaration:
+       25  public class InstrumentCommand extends Command {
+
+method or constructor declaration:
+       53  protected InstrumentCommand() {
+       58  protected void write(ObjectOutput out) throws IOException {
+       70  protected void read(ObjectInput in) throws IOException {
+       86  public byte[] getCode() {
+
+field or local variable declaration:
+       27  private byte[] code;
+       71  int len = in.readInt();
+
+control structure line:
+       79  for (int i = 0; i < len; i++) {
+
+statement:
+       59  out.writeInt(code.length);
+       60  out.write(code);
+       74  code = new byte[len];
+       75  in.readFully(code);
+       76  len = in.readInt();
+
+## btrace-agent/src/main/java/io/btrace/agent/RemoteClient.java: 13 of 342 counted lines; longest run 2 (lines 270-271)
+- case label: 1
+- class declaration: 1
+- method or constructor declaration: 1
+- field or local variable declaration: 1
+- one-word assignment: 2
+- control structure line: 3
+- statement: 4
+
+case label:
+      486  case Command.EXIT:
+
+class declaration:
+       68  class RemoteClient extends Client {
+
+method or constructor declaration:
+      446  public void onCommand(Command cmd) throws IOException {
+
+field or local variable declaration:
+      103  private volatile Socket sock;
+
+one-word assignment:
+      265  this.sock = sock;
+      280  this.sock = sock;
+
+control structure line:
+      270  if (btraceClazz == null) {
+      339  switch (cmd.getType()) {
+      485  switch (cmd.getType()) {
+
+statement:
+      271  throw new RuntimeException("can not load BTrace class");
+      316  BTraceRuntime.enter();
+      439  cmdHandler.setDaemon(true);
+      441  cmdHandler.start();
+
+## btrace-compiler/src/main/java/io/btrace/compiler/Compiler.java: 13 of 102 counted lines; longest run 4 (lines 149-154)
+- class declaration: 1
+- method or constructor declaration: 2
+- field or local variable declaration: 1
+- statement: 9
+
+class declaration:
+       42  public class Compiler {
+
+method or constructor declaration:
+       53  public Compiler() {
+       59  public static void main(String[] args) throws Exception {
+
+field or local variable declaration:
+      149  File[] files = new File[1];
+
+statement:
+      150  files[0] = file;
+      151  return compile(files, err, sourcePath, classPath);
+      154  public Map<String, byte[]> compile(
+      164  throw new RuntimeException(ioExp);
+      166  return compile(preprocessedCompUnits, err, sourcePath, classPath);
+      179  public Map<String, byte[]> compile(
+      199  public Map<String, byte[]> compile(
+      200  Iterable<? extends JavaFileObject> compUnits,
+      211  Iterable<? extends JavaFileObject> compUnits,
+
+## btrace-agent/src/main/java/io/btrace/agent/Client.java: 10 of 499 counted lines; longest run 2 (lines 820-821)
+- return or throw of a single name: 1
+- field or local variable declaration: 1
+- one-word assignment: 1
+- control structure line: 2
+- statement: 5
+
+return or throw of a single name:
+      785  return runtime;
+
+field or local variable declaration:
+      820  String cname = c.getName().replace('.', '/');
+
+one-word assignment:
+      139  this.inst = inst;
+
+control structure line:
+      103  static {
+      821  if (c.isInterface() || c.isPrimitive() || c.isArray()) {
+
+statement:
+      403  closeAll();
+      424  closeAll();
+      456  errorExit(th);
+      564  errorExit(th);
+      763  closeAll();
+
+## btrace-agent/src/main/java/io/btrace/instr/FieldAccessInstrumentor.java: 10 of 29 counted lines; longest run 7 (lines 57-66)
+- class declaration: 1
+- field or local variable declaration: 1
+- call passed to super: 2
+- control structure line: 2
+- statement: 4
+
+class declaration:
+       30  public class FieldAccessInstrumentor extends MethodInstrumentor {
+
+field or local variable declaration:
+       47  boolean get;
+
+call passed to super:
+       50  super.visitFieldInsn(opcode, owner, name, desc);
+       62  super.visitFieldInsn(opcode, owner, name, desc);
+
+control structure line:
+       57  if (get) {
+       63  if (get) {
+
+statement:
+       58  onBeforeGetField(opcode, owner, name, desc);
+       60  onBeforePutField(opcode, owner, name, desc);
+       64  onAfterGetField(opcode, owner, name, desc);
+       66  onAfterPutField(opcode, owner, name, desc);
+
+## btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryCommand.java: 10 of 67 counted lines; longest run 6 (lines 32-37)
+- field or local variable declaration: 10
+
+field or local variable declaration:
+       32  public static final byte ERROR = 0;
+       33  public static final byte EVENT = 1;
+       34  public static final byte EXIT = 2;
+       35  public static final byte INSTRUMENT = 3;
+       36  public static final byte MESSAGE = 4;
+       37  public static final byte RENAME = 5;
+       39  public static final byte NUMBER_MAP = 7;
+       40  public static final byte STRING_MAP = 8;
+       41  public static final byte NUMBER = 9;
+       42  public static final byte GRID_DATA = 10;
+
+## btrace-agent/src/main/java/io/btrace/instr/LineNumberInstrumentor.java: 9 of 79 counted lines; longest run 2 (lines 73-75)
+- class declaration: 1
+- method or constructor declaration: 3
+- field or local variable declaration: 1
+- one-word assignment: 1
+- call passed to super: 1
+- control structure line: 1
+- statement: 1
+
+class declaration:
+       31  public class LineNumberInstrumentor extends MethodInstrumentor {
+
+method or constructor declaration:
+       49  public void visitLineNumber(int line, Label start) {
+      161  protected void onBeforeLine(int line) {
+      165  protected void onAfterLine(int line) {
+
+field or local variable declaration:
+       34  private int lastLine;
+
+one-word assignment:
+       75  lastLine = line;
+
+call passed to super:
+       56  super.visitLineNumber(line, start);
+
+control structure line:
+       66  if (lastLine != 0) {
+
+statement:
+       73  onBeforeLine(line);
+
+## btrace-core/src/main/java/io/btrace/core/BTraceRuntime.java: 9 of 115 counted lines; longest run 7 (lines 130-137)
+- method or constructor declaration: 1
+- control structure line: 2
+- statement: 6
+
+method or constructor declaration:
+      116  public static void handleException(Throwable th) {
+
+control structure line:
+      130  if (obj1 instanceof String) {
+      133  if (obj2 == null || obj2.getClass().getClassLoader() == null) {
+
+statement:
+       44  LINE_SEPARATOR = System.getProperty("line.separator");
+      131  return obj1.equals(obj2);
+      132  } else if (obj1.getClass().getClassLoader() == null) {
+      134  return obj1.equals(obj2);
+      135  } // else fall through..
+      137  return obj1 == obj2;
+
+## btrace-core/src/main/java/io/btrace/core/comm/ErrorCommand.java: 9 of 45 counted lines; longest run 3 (lines 44-49)
+- return or throw of a single name: 1
+- method or constructor declaration: 5
+- field or local variable declaration: 1
+- one-word assignment: 1
+- statement: 1
+
+return or throw of a single name:
+       86  return cause;
+
+method or constructor declaration:
+       30  public ErrorCommand(Throwable cause) {
+       44  protected ErrorCommand() {
+       49  protected void write(ObjectOutput out) throws IOException {
+       56  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+       85  public Throwable getCause() {
+
+field or local variable declaration:
+       28  private Throwable cause;
+
+one-word assignment:
+       32  this.cause = cause;
+
+statement:
+       45  this(null);
+
+## btrace-agent/src/main/java/io/btrace/instr/InstrumentingMethodVisitor.java: 8 of 1082 counted lines; longest run 4 (lines 1573-1580)
+- method or constructor declaration: 5
+- control structure line: 3
+
+method or constructor declaration:
+      332  public void visitJumpInsn(int opcode, Label label) {
+      575  public void visitIntInsn(int opcode, int operand) {
+     1078  public void visitIincInsn(int var, int increment) {
+     1173  public void visitMaxs(int maxStack, int maxLocals) {
+     1573  public boolean equals(Object obj) {
+
+control structure line:
+     1574  if (this == obj) {
+     1577  if (obj == null) {
+     1580  if (getClass() != obj.getClass()) {
+
+## btrace-agent/src/main/java/io/btrace/instr/ErrorReturnInstrumentor.java: 7 of 28 counted lines; longest run 3 (lines 62-64)
+- method or constructor declaration: 2
+- call passed to super: 1
+- statement: 4
+
+method or constructor declaration:
+       58  public void visitMaxs(int maxStack, int maxLocals) {
+       73  protected void onErrorReturn() {
+
+call passed to super:
+       64  super.visitMaxs(maxStack, maxLocals);
+
+statement:
+       53  visitLabel(start);
+       60  visitLabel(end);
+       62  onErrorReturn();
+       63  visitInsn(ATHROW);
+
+## btrace-agent/src/main/java/io/btrace/instr/ThrowInstrumentor.java: 7 of 18 counted lines; longest run 6 (lines 44-52)
+- class declaration: 1
+- method or constructor declaration: 2
+- call passed to super: 1
+- control structure line: 1
+- statement: 2
+
+class declaration:
+       30  public class ThrowInstrumentor extends MethodInstrumentor {
+
+method or constructor declaration:
+       44  public void visitInsn(int opcode) {
+       51  protected void onThrow() {
+
+call passed to super:
+       48  super.visitInsn(opcode);
+
+control structure line:
+       45  if (opcode == ATHROW) {
+
+statement:
+       46  onThrow();
+       52  visitInsn(DUP);
+
+## btrace-compiler/src/main/java/io/btrace/compiler/Postprocessor.java: 7 of 399 counted lines; longest run 2 (lines 196-197)
+- method or constructor declaration: 6
+- control structure line: 1
+
+method or constructor declaration:
+      156  public void visitVarInsn(int opcode, int var) {
+      196  public void visitInsn(int opcode) {
+      489  public void visitJumpInsn(int opcode, Label label) {
+      548  public void visitMaxs(int maxStack, int maxLocals) {
+      553  public void visitIincInsn(int var, int increment) {
+      630  public AnnotationVisitor visitAnnotationDefault() {
+
+control structure line:
+      197  switch (opcode) {
+
+## btrace-compiler/src/main/java/io/btrace/compiler/Printer.java: 7 of 29 counted lines; longest run 3 (lines 75-79)
+- control structure line: 1
+- statement: 6
+
+control structure line:
+       60  if (enabled()) {
+
+statement:
+       36  writer = (out instanceof PrintWriter) ? (PrintWriter) out : new PrintWriter(out);
+       55  ++debugPrintIndentLevel;
+       61  writer.print(s);
+       75  System.err.println("WARNING: mismatched #ifdef/endif pairs");
+       78  enabledBits.remove(enabledBits.size() - 1);
+       79  --debugPrintIndentLevel;
+
+## btrace-core/src/main/java/io/btrace/core/DebugSupport.java: 7 of 51 counted lines; longest run 3 (lines 87-90)
+- field or local variable declaration: 2
+- control structure line: 1
+- statement: 4
+
+field or local variable declaration:
+       89  String dir = buf.toString();
+      102  File out = new File(dir, file);
+
+control structure line:
+       90  if (index != -1) {
+
+statement:
+       87  buf.append(File.separatorChar);
+      100  file += ".class";
+      104  fos.write(code);
+      107  exp.printStackTrace();
+
+## btrace-agent/src/main/java/io/btrace/agent/FileClient.java: 6 of 69 counted lines; longest run 3 (lines 112-114)
+- case label: 1
+- class declaration: 1
+- method or constructor declaration: 1
+- field or local variable declaration: 1
+- control structure line: 1
+- statement: 1
+
+case label:
+      113  case Command.EXIT:
+
+class declaration:
+       46  class FileClient extends Client {
+
+method or constructor declaration:
+      108  public void onCommand(Command cmd) throws IOException {
+
+field or local variable declaration:
+      136  int size = (int) file.length();
+
+control structure line:
+      112  switch (cmd.getType()) {
+
+statement:
+      114  onExit(((ExitCommand) cmd).getExitCode());
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceMethodNode.java: 6 of 246 counted lines; longest run 1 (lines 88-88)
+- method or constructor declaration: 6
+
+method or constructor declaration:
+       88  public void visit(String name, Object value) {
+      118  public void visitEnum(String name, String desc, String value) {
+      129  public void visit(String name, Object value) {
+      162  public void visit(String name, Object value) {
+      183  public void visit(String name, Object value) {
+      193  public void visitEnum(String name, String desc, String value) {
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceProbePersisted.java: 6 of 427 counted lines; longest run 4 (lines 750-757)
+- method or constructor declaration: 1
+- field or local variable declaration: 2
+- control structure line: 3
+
+method or constructor declaration:
+      750  public boolean equals(Object obj) {
+
+field or local variable declaration:
+      733  private final String name;
+      734  private final String desc;
+
+control structure line:
+      751  if (this == obj) {
+      754  if (obj == null) {
+      757  if (getClass() != obj.getClass()) {
+
+## btrace-agent/src/main/java/io/btrace/instr/ClassInfo.java: 6 of 171 counted lines; longest run 4 (lines 335-342)
+- method or constructor declaration: 2
+- control structure line: 4
+
+method or constructor declaration:
+      206  public boolean equals(Object obj) {
+      335  public boolean equals(Object obj) {
+
+control structure line:
+      207  if (this == obj) {
+      336  if (this == obj) {
+      339  if (obj == null) {
+      342  if (getClass() != obj.getClass()) {
+
+## btrace-agent/src/main/java/io/btrace/instr/StackTrackingMethodVisitor.java: 6 of 778 counted lines; longest run 2 (lines 925-926)
+- method or constructor declaration: 5
+- call passed to super: 1
+
+method or constructor declaration:
+       61  public void visitMaxs(int maxStack, int maxLocals) {
+       88  public void visitJumpInsn(int opcode, Label label) {
+      331  public void visitVarInsn(int opcode, int var) {
+      369  public void visitIntInsn(int opcode, int operand) {
+      925  public void visitLabel(Label label) {
+
+call passed to super:
+      926  super.visitLabel(label);
+
+## btrace-dist/src/main/resources/samples/Histogram.java: 6 of 21 counted lines; longest run 3 (lines 50-52)
+- annotation: 2
+- method or constructor declaration: 1
+- control structure line: 1
+- statement: 2
+
+annotation:
+       50  @OnMethod(
+       65  @OnTimer(4000)
+
+method or constructor declaration:
+       66  public static void print() {
+
+control structure line:
+       57  if (ai == null) {
+
+statement:
+       51  clazz = "javax.swing.JComponent",
+       52  method = "<init>"
+
+## btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryInstrumentCommand.java: 5 of 33 counted lines; longest run 2 (lines 40-41)
+- return or throw of a single name: 2
+- method or constructor declaration: 1
+- one-word assignment: 2
+
+return or throw of a single name:
+       89  return code;
+       93  return args;
+
+method or constructor declaration:
+       88  public byte[] getCode() {
+
+one-word assignment:
+       40  this.code = code;
+       41  this.args = args;
+

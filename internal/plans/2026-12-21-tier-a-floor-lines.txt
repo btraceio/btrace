@@ -1,0 +1,474 @@
+# Output of 2026-12-21-tier-a-floor-lines.py at fa8ff604, the 8 remaining tier A files
+
+## btrace-agent/src/main/java/io/btrace/instr/Instrumentor.java: 76 of 1231 counted lines; longest run 6 (lines 819-828)
+- return or throw of a single name: 1
+- case label: 17
+- method or constructor declaration: 29
+- field or local variable declaration: 9
+- one-word assignment: 1
+- control structure line: 11
+- statement: 8
+
+return or throw of a single name:
+     1837  return mv;
+
+case label:
+      282  case ARRAY_GET:
+      389  case ARRAY_SET:
+      496  case CALL:
+      737  case CATCH:
+      775  case CHECKCAST:
+      833  case ENTRY:
+      904  case ERROR:
+      992  case FIELD_GET:
+     1098  case FIELD_SET:
+     1207  case INSTANCEOF:
+     1273  case LINE:
+     1316  case NEW:
+     1395  case NEWARRAY:
+     1476  case RETURN:
+     1610  case SYNC_ENTRY:
+     1704  case SYNC_EXIT:
+     1800  case THROW:
+
+method or constructor declaration:
+      291  protected void onBeforeArrayLoad(int opcode) {
+      335  protected void onAfterArrayLoad(int opcode) {
+      397  protected void onBeforeArrayStore(int opcode) {
+      451  protected void onAfterArrayStore(int opcode) {
+      741  protected void onCatch(String type) {
+      780  private void callAction(int opcode, String desc) {
+      819  protected void onBeforeTypeCheck(int opcode, String desc) {
+      826  protected void onAfterTypeCheck(int opcode, String desc) {
+      880  protected void onMethodEntry() {
+      894  protected void onMethodReturn(int opcode) {
+      924  protected void onErrorReturn() {
+     1243  protected void onBeforeTypeCheck(int opcode, String desc) {
+     1260  protected void onAfterTypeCheck(int opcode, String desc) {
+     1280  private void callOnLine(int line) {
+     1302  protected void onBeforeLine(int line) {
+     1309  protected void onAfterLine(int line) {
+     1401  protected void onBeforeArrayNew(String desc, int dims) {
+     1432  protected void onAfterArrayNew(String desc, int dims) {
+     1558  protected void onMethodReturn(int opcode) {
+     1588  protected void onMethodEntry() {
+     1630  protected void onBeforeSyncEntry() {
+     1671  protected void onAfterSyncEntry() {
+     1743  protected void onBeforeSyncExit() {
+     1775  protected void onAfterSyncExit() {
+     1786  protected void onAfterSyncEntry() {
+     1805  protected void onThrow() {
+     1841  public void visitEnd() {
+     1884  private String getActionMethodName(String name) {
+     1918  private boolean matches(String pattern, String input) {
+
+field or local variable declaration:
+      134  String methodName = om.getMethod();
+      199  String extAnnoName = Type.getType(annoDesc).getClassName();
+      200  String annoName = om.getMethod();
+      398  Type elementType = TypeUtils.getElementType(opcode);
+     1112  Type fieldType = Type.getType(desc);
+     1170  Type fieldType = Type.getType(desc);
+     1332  String extName = desc.replace('/', '.');
+     1360  String extName = desc.replace('/', '.');
+     1939  String d = TypeUtils.declarationToDescriptor(decl);
+
+one-word assignment:
+      105  className = name;
+
+control structure line:
+      129  for (OnMethod om : applicableOnMethods) {
+      203  if (extAnnoName.matches(annoName)) {
+      281  switch (loc.getValue()) {
+      820  if (where == Where.BEFORE) {
+      827  if (where == Where.AFTER) {
+     1333  if (matches(loc.getClazz(), extName)) {
+     1361  if (matches(loc.getClazz(), extName)) {
+     1433  if (where == Where.AFTER) {
+     1672  if (where == Where.AFTER) {
+     1919  if (pattern.length() == 0) {
+     1936  if (decl.isEmpty()) {
+
+statement:
+      209  } else if (annoName.equals(extAnnoName)) {
+      821  callAction(opcode, desc);
+      828  callAction(opcode, desc);
+     1304  callOnLine(line);
+     1311  callOnLine(line);
+     1907  calledOnMethods.add(om);
+     1924  return input.matches(pattern.substring(1, pattern.length() - 1));
+     1930  return pattern.equals(input);
+
+## btrace-client/src/main/java/io/btrace/client/Client.java: 64 of 837 counted lines; longest run 4 (lines 1309-1315)
+- return or throw of a single name: 2
+- class declaration: 1
+- method or constructor declaration: 11
+- field or local variable declaration: 7
+- one-word assignment: 4
+- control structure line: 10
+- statement: 29
+
+return or throw of a single name:
+      898  throw re;
+     1618  throw e;
+
+class declaration:
+       85  public class Client {
+
+method or constructor declaration:
+      122  public Client(int port) {
+      249  public byte[] compile(String fileName, String classPath) {
+      746  public void attach(String pid, String agentPath, String sysCp, String bootCp) throws IOException {
+     1102  public void onCommand(Command cmd) throws IOException {
+     1230  public void onCommand(Command cmd) throws IOException {
+     1278  public void sendExit() throws IOException {
+     1283  public void sendExit(int code) throws IOException {
+     1309  public void sendEvent() throws IOException {
+     1314  public void sendEvent(String name) throws IOException {
+     1336  public synchronized void close() throws IOException {
+     1512  private void send(Command cmd) throws IOException {
+
+field or local variable declaration:
+       98  private final boolean debug;
+      105  private final boolean dumpClasses;
+      107  private final String dumpDir;
+      115  private volatile Socket sock;
+      555  File file = new File(fileName);
+      747  VirtualMachine vm = null;
+      944  VirtualMachine vm = null;
+
+one-word assignment:
+      149  this.port = port;
+      151  this.debug = debug;
+      153  this.dumpClasses = dumpClasses;
+      154  this.dumpDir = dumpDir;
+
+control structure line:
+      556  if (fileName.endsWith(".java")) {
+      797  if (debug) {
+      806  if (dumpClasses) {
+      813  if (bootCp != null) {
+     1186  if (sock != null) {
+     1361  if (sock != null) {
+     1492  for (String c : components) {
+     1493  if (c.endsWith("tools.jar")) {
+     1578  while (true) {
+     1599  if (cmd.getType() == Command.EXIT) {
+
+statement:
+      558  classPath += File.pathSeparator + System.getProperty("java.class.path");
+      612  } else if (fileName.endsWith(".class")) {
+      615  err.println("BTrace script has to be a .java or a .class");
+      638  classPath += File.pathSeparator + System.getProperty("java.class.path");
+      752  vm = VirtualMachine.attach(pid);
+      857  vm.loadAgent(agentPath, agentArgs);
+      946  vm = VirtualMachine.attach(pid);
+      968  throw new IllegalStateException();
+      994  listener.onCommand(cmd);
+     1001  throw new IOException(uhe);
+     1011  throw new IllegalStateException();
+     1037  listener.onCommand(cmd);
+     1044  throw new IOException(uhe);
+     1071  throw new IllegalStateException();
+     1147  listener.onCommand(cmd);
+     1160  throw new IOException(uhe);
+     1187  throw new IllegalStateException();
+     1245  listener.onCommand(cmd);
+     1247  listener.onCommand(cmd);
+     1259  throw new IOException(uhe);
+     1279  sendExit(0);
+     1285  send(new ExitCommand(code));
+     1310  sendEvent("");
+     1315  send(new EventCommand(name));
+     1362  sock.close();
+     1494  return new File(c).getAbsolutePath();
+     1496  return new File(c).getAbsolutePath();
+     1514  throw new IllegalStateException();
+     1598  listener.onCommand(cmd);
+
+## btrace-client/src/main/java/io/btrace/client/Main.java: 39 of 260 counted lines; longest run 9 (lines 458-470)
+- return or throw of a single name: 1
+- class declaration: 1
+- method or constructor declaration: 5
+- field or local variable declaration: 4
+- one-word assignment: 1
+- control structure line: 8
+- statement: 19
+
+return or throw of a single name:
+      464  return DEBUG;
+
+class declaration:
+       45  public final class Main {
+
+method or constructor declaration:
+      372  private static CommandListener createCommandListener(Client client) {
+      431  public void sendEvent(String name) throws IOException {
+      458  private static void usage() {
+      463  private static boolean isDebug() {
+      467  private static void errorExit(String msg, int code) {
+
+field or local variable declaration:
+       49  public static final int BTRACE_DEFAULT_PORT = 2020;
+       51  private static final Console con;
+       52  private static final PrintWriter out;
+       53  public static volatile boolean exiting;
+
+one-word assignment:
+      468  exiting = true;
+
+control structure line:
+       62  static {
+       78  if (DUMP_CLASSES) {
+      224  if (con != null) {
+      282  if (btraceArgs.length > 0) {
+      285  if (!new File(fileName).exists()) {
+      289  if (code == null) {
+      298  if (con != null) {
+      382  if (!exiting) {
+
+statement:
+       75  DUMP_CLASSES = Boolean.getBoolean("com.sun.btrace.dumpClasses");
+       77  DUMP_DIR = System.getProperty("com.sun.btrace.dumpDir", ".");
+      150  usage();
+      223  registerExitHook(client);
+      225  registerSignalHandler(client);
+      286  errorExit("File not found: " + fileName, 1);
+      290  errorExit("BTrace compilation failed", 1);
+      297  registerExitHook(client);
+      299  registerSignalHandler(client);
+      335  errorExit(exp.getMessage(), 1);
+      386  client.sendExit(0);
+      410  con.flush();
+      422  System.exit(0);
+      427  client.sendEvent();
+      432  client.sendEvent(name);
+      459  System.err.println(Messages.get("btrace.usage"));
+      460  System.exit(1);
+      469  System.err.println(msg);
+      470  System.exit(code);
+
+## btrace-compiler/src/main/java/io/btrace/compiler/VerifierVisitor.java: 34 of 416 counted lines; longest run 4 (lines 345-349)
+- method or constructor declaration: 3
+- field or local variable declaration: 7
+- one-word assignment: 3
+- call passed to super: 14
+- control structure line: 5
+- statement: 2
+
+method or constructor declaration:
+      695  private boolean isStatic(Set<Modifier> modifiers) {
+      699  private boolean isSynchronized(Set<Modifier> modifiers) {
+      703  private boolean isPublic(Set<Modifier> modifiers) {
+
+field or local variable declaration:
+       96  private String className;
+       98  private boolean insideMethod;
+      297  String oldClassName = className;
+      343  boolean oldInsideMethod = insideMethod;
+      347  Name name = node.getName();
+      391  Set<Modifier> flags = node.getModifiers().getFlags();
+      815  CompilationUnitTree compUnit = verifier.getCompilationUnit();
+
+one-word assignment:
+      314  className = oldClassName;
+      345  insideMethod = true;
+      423  insideMethod = oldInsideMethod;
+
+call passed to super:
+      158  return super.visitMethodInvocation(node, v);
+      181  return super.visitMethodInvocation(node, v);
+      198  return super.visitMethodInvocation(node, v);
+      203  return super.visitMethodInvocation(node, v);
+      208  return super.visitMethodInvocation(node, v);
+      213  return super.visitMethodInvocation(node, v);
+      276  return super.visitAssignment(node, v);
+      282  return super.visitCompoundAssignment(node, v);
+      349  return super.visitMethod(node, v);
+      362  return super.visitMethod(node, v);
+      420  return super.visitMethod(node, v);
+      496  return super.visitReturn(node, v);
+      501  return super.visitReturn(node, v);
+      516  return super.visitMemberSelect(node, v);
+
+control structure line:
+      348  if (name.contentEquals("<init>")) {
+      396  if (isSynchronized(flags)) {
+      404  if (isSynchronized(flags)) {
+      507  if (node.getIdentifier().contentEquals("class")) {
+      816  if (compUnit != null) {
+
+statement:
+      299  className = node.getSimpleName().toString();
+      781  reportError("no.assignment", variable);
+
+## btrace-agent/src/main/java/io/btrace/instr/OnMethod.java: 29 of 198 counted lines; longest run 11 (lines 155-175)
+- return or throw of a single name: 6
+- method or constructor declaration: 13
+- field or local variable declaration: 6
+- one-word assignment: 4
+
+return or throw of a single name:
+       75  return clazz;
+      126  return method;
+      156  return type;
+      164  return loc;
+      172  return targetName;
+      180  return targetDescriptor;
+
+method or constructor declaration:
+       66  public OnMethod() {
+       74  public String getClazz() {
+       78  public void setClazz(String clazz) {
+      125  public String getMethod() {
+      129  public void setMethod(String method) {
+      155  public String getType() {
+      159  public void setType(String type) {
+      163  public Location getLocation() {
+      167  public void setLocation(Location loc) {
+      171  public String getTargetName() {
+      175  public void setTargetName(String name) {
+      179  public String getTargetDescriptor() {
+      183  public void setTargetDescriptor(String desc) {
+
+field or local variable declaration:
+       43  private String clazz;
+       47  private String method = "";
+       49  private String type = "";
+       50  private Location loc = new Location();
+       52  private String targetName;
+       54  private String targetDescriptor;
+
+one-word assignment:
+       97  this.clazz = clazz;
+      144  this.method = method;
+      160  this.type = type;
+      168  this.loc = loc;
+
+## btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeImplBase.java: 27 of 456 counted lines; longest run 5 (lines 856-863)
+- method or constructor declaration: 2
+- field or local variable declaration: 13
+- control structure line: 5
+- statement: 7
+
+method or constructor declaration:
+      745  private void initMemoryListener() {
+      826  public void run() {
+
+field or local variable declaration:
+      122  private static final boolean messageTimestamp = false;
+      125  private static volatile MemoryMXBean memoryMBean;
+      127  private static volatile RuntimeMXBean runtimeMBean;
+      128  private static volatile ThreadMXBean threadMBean;
+      145  private Class clazz;
+      180  private volatile Timer timer;
+      183  private volatile ExecutorService threadPool;
+      185  private volatile NotificationListener memoryListener;
+      198  private volatile Thread cmdThread;
+      406  String event = ecmd.getEvent();
+      751  String notifType = notif.getType();
+      753  CompositeData cd = (CompositeData) notif.getUserData();
+      861  NotificationEmitter emitter = (NotificationEmitter) memoryMBean;
+
+control structure line:
+      353  for (int index = 0; index < timerHandlers.length; index++) {
+      752  if (notifType.equals(MemoryNotificationInfo.MEMORY_THRESHOLD_EXCEEDED)) {
+      809  for (int index = 0; index < timerHandlers.length; index++) {
+      856  if (timer != null) {
+      860  if (memoryListener != null && memoryMBean != null) {
+
+statement:
+      414  eventHandler.invoke(null, (Object[]) null);
+      490  currentException.set(null);
+      746  initThreadPool();
+      857  timer.cancel();
+      863  emitter.removeNotificationListener(memoryListener);
+      983  throw new UnsupportedOperationException(exp);
+      993  throw new UnsupportedOperationException(exp);
+
+## btrace-agent/src/main/java/io/btrace/agent/Main.java: 24 of 942 counted lines; longest run 3 (lines 1010-1012)
+- class declaration: 1
+- method or constructor declaration: 4
+- field or local variable declaration: 5
+- control structure line: 4
+- statement: 10
+
+class declaration:
+      120  public final class Main {
+
+method or constructor declaration:
+      262  public static void premain(String args, Instrumentation inst) {
+      267  public static void agentmain(String args, Instrumentation inst) {
+     1010  private static void usage() {
+     1792  private static void error(String msg) {
+
+field or local variable declaration:
+      121  public static final int BTRACE_DEFAULT_PORT = 2020;
+      233  private static volatile Instrumentation inst;
+     1333  StringTokenizer tokenizer = new StringTokenizer(bootClassPath, File.pathSeparator);
+     1335  String path = tokenizer.nextToken();
+     1354  String path = tokenizer.nextToken();
+
+control structure line:
+     1031  if (p != null) {
+     1334  while (tokenizer.hasMoreTokens()) {
+     1350  if (systemClassPath != null) {
+     1353  while (tokenizer.hasMoreTokens()) {
+
+statement:
+      274  main(args, inst);
+      292  BTraceRuntime.enter();
+      296  BTraceRuntime.leave();
+      487  BTraceRuntime.enter();
+      489  agentThread.setDaemon(true);
+      491  agentThread.start();
+      493  BTraceRuntime.leave();
+     1011  System.out.println(Messages.get("btrace.agent.usage"));
+     1012  System.exit(0);
+     1032  usage();
+
+## btrace-agent/src/main/java/io/btrace/instr/MethodInstrumentor.java: 22 of 431 counted lines; longest run 7 (lines 115-121)
+- return or throw of a single name: 3
+- case label: 5
+- method or constructor declaration: 6
+- field or local variable declaration: 3
+- one-word assignment: 3
+- call passed to super: 1
+- control structure line: 1
+
+return or throw of a single name:
+      135  return access;
+      163  return desc;
+      167  return returnType;
+
+case label:
+      117  case IRETURN:
+      118  case ARETURN:
+      119  case FRETURN:
+      120  case LRETURN:
+      121  case DRETURN:
+
+method or constructor declaration:
+      115  public void visitInsn(int opcode) {
+      134  public int getAccess() {
+      138  public final String getName() {
+      162  public final String getDescriptor() {
+      166  public final Type getReturnType() {
+      280  public void returnValue() {
+
+field or local variable declaration:
+       46  private final int access;
+       49  private final String name;
+       50  private final String desc;
+
+one-word assignment:
+       74  this.access = access;
+       75  this.name = name;
+       76  this.desc = desc;
+
+call passed to super:
+      281  super.visitInsn(returnType.getOpcode(IRETURN));
+
+control structure line:
+      116  switch (opcode) {
+

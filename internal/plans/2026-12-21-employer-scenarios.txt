@@ -1,0 +1,80 @@
+# Employer-address scenarios at cf2889eb
+# Non-GPL, non-clean-room files; lines are census non-trivial lines; share over census code lines.
+# The first 25 files at >=30% are shown per scenario.
+
+## Oracle alone: 1391 lines in 87 non-GPL, non-clean-room files; 12 files at >=30%
+    66.7% 8/12 btrace-core/src/main/java/io/btrace/core/annotations/Sampled.java
+    66.1% 80/121 btrace-agent/src/main/java/io/btrace/instr/MethodTracker.java
+    61.5% 8/13 btrace-dist/src/main/resources/samples/AllMethodsSampled.java
+    57.6% 19/33 btrace-agent/src/test/java/resources/StackTrackerTest.java
+    54.5% 24/44 benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StringOpBenchmark.java
+    53.8% 14/26 btrace-agent/src/test/java/io/btrace/instr/MethodCounterTest.java
+    39.6% 473/1195 btrace-agent/src/main/java/io/btrace/instr/StackTrackingMethodVisitor.java
+    33.3% 2/6 btrace-agent/src/main/java/io/btrace/instr/random/ThreadLocalRandomIntProvider.java
+    33.3% 2/6 btrace-core/src/main/java/io/btrace/core/annotations/Injected.java
+    33.3% 4/12 btrace-dist/src/main/resources/samples/AllMethods1.java
+    32.3% 10/31 btrace-agent/src/test/java/resources/Main.java
+    30.3% 107/353 btrace-agent/src/main/java/io/btrace/instr/Assembler.java
+## Sun + Oracle: 2058 lines in 160 non-GPL, non-clean-room files; 13 files at >=30%
+    66.7% 8/12 btrace-core/src/main/java/io/btrace/core/annotations/Sampled.java
+    66.1% 80/121 btrace-agent/src/main/java/io/btrace/instr/MethodTracker.java
+    61.5% 8/13 btrace-dist/src/main/resources/samples/AllMethodsSampled.java
+    57.6% 19/33 btrace-agent/src/test/java/resources/StackTrackerTest.java
+    56.8% 25/44 benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StringOpBenchmark.java
+    53.8% 14/26 btrace-agent/src/test/java/io/btrace/instr/MethodCounterTest.java
+    50.0% 6/12 btrace-dist/src/main/resources/samples/AllMethods1.java
+    40.1% 479/1195 btrace-agent/src/main/java/io/btrace/instr/StackTrackingMethodVisitor.java
+    40.0% 2/5 btrace-core/src/main/java/io/btrace/extension/RewrittenProbe.java
+    35.5% 11/31 btrace-agent/src/test/java/resources/Main.java
+    33.3% 2/6 btrace-agent/src/main/java/io/btrace/instr/random/ThreadLocalRandomIntProvider.java
+    33.3% 2/6 btrace-core/src/main/java/io/btrace/core/annotations/Injected.java
+    30.9% 109/353 btrace-agent/src/main/java/io/btrace/instr/Assembler.java
+## Sun + Oracle + Kenai-era: 3136 lines in 189 non-GPL, non-clean-room files; 41 files at >=30%
+    80.0% 4/5 btrace-core/src/main/java/io/btrace/core/annotations/ProbeMethodName.java
+    80.0% 4/5 btrace-core/src/main/java/io/btrace/core/annotations/TargetMethodOrField.java
+    71.4% 5/7 btrace-agent/src/test/java/resources/issues/BTRACE22.java
+    66.7% 2/3 btrace-core/src/main/java/io/btrace/core/annotations/Duration.java
+    66.7% 2/3 btrace-core/src/main/java/io/btrace/core/annotations/ProbeClassName.java
+    66.7% 2/3 btrace-core/src/main/java/io/btrace/core/annotations/Return.java
+    66.7% 8/12 btrace-core/src/main/java/io/btrace/core/annotations/Sampled.java
+    66.7% 2/3 btrace-core/src/main/java/io/btrace/core/annotations/Self.java
+    66.7% 2/3 btrace-core/src/main/java/io/btrace/core/annotations/TargetInstance.java
+    66.1% 80/121 btrace-agent/src/main/java/io/btrace/instr/MethodTracker.java
+    61.5% 8/13 btrace-dist/src/main/resources/samples/AllMethodsSampled.java
+    60.0% 6/10 btrace-dist/src/main/resources/samples/AllCalls2Sampled.java
+    57.6% 19/33 btrace-agent/src/test/java/resources/StackTrackerTest.java
+    56.8% 25/44 benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StringOpBenchmark.java
+    55.6% 5/9 btrace-dist/src/main/resources/samples/AllCalls1Sampled.java
+    55.6% 5/9 btrace-dist/src/main/resources/samples/AllCalls2.java
+    55.6% 5/9 btrace-dist/src/main/resources/samples/AllCalls3Sampled.java
+    54.5% 12/22 btrace-core/src/main/java/io/btrace/core/comm/RetransformationStartNotification.java
+    53.8% 14/26 btrace-agent/src/test/java/io/btrace/instr/MethodCounterTest.java
+    52.9% 9/17 btrace-agent/src/test/java/resources/issues/BTRACE28.java
+    50.0% 4/8 btrace-dist/src/main/resources/samples/AllCalls1.java
+    50.0% 4/8 btrace-dist/src/main/resources/samples/AllCalls3.java
+    50.0% 6/12 btrace-dist/src/main/resources/samples/AllMethods1.java
+    49.7% 81/163 btrace-core/src/main/java/io/btrace/core/types/BTraceDeque.java
+    48.5% 290/598 btrace-compiler/src/main/java/io/btrace/compiler/Postprocessor.java
+## Datadog alone: 2136 lines in 139 non-GPL, non-clean-room files; 22 files at >=30%
+   100.0% 1/1 btrace-core/src/main/java/io/btrace/core/types/BTraceCollection.java
+    75.0% 6/8 integration-tests/src/test/btrace/issues/BTRACE400.java
+    57.1% 8/14 run_tests.sh
+    54.1% 20/37 btrace-core/src/main/java/io/btrace/core/Args.java
+    52.9% 9/17 btrace-agent/src/main/java/io/btrace/instr/MethodEntryExitInstrumentor.java
+    45.0% 9/20 btrace-agent/src/main/java/io/btrace/instr/MethodEntryInstrumentor.java
+    44.0% 33/75 btrace-agent/src/main/java/io/btrace/instr/ProbeRenameVisitor.java
+    42.5% 37/87 benchmarks/agent-benchmark/src/jmh/btrace/TraceScript.java
+    41.7% 10/24 btrace-agent/src/main/java/io/btrace/instr/ThrowInstrumentor.java
+    39.3% 35/89 benchmarks/runtime-benchmarks/src/jmh/btrace/TraceScript.java
+    38.5% 20/52 btrace-agent/src/main/java/io/btrace/instr/ObjectAllocInstrumentor.java
+    37.5% 3/8 btrace-agent/src/main/java/io/btrace/instr/BailoutException.java
+    33.3% 13/39 btrace-agent/src/main/java/io/btrace/instr/FieldAccessInstrumentor.java
+    33.3% 1/3 btrace-core/src/main/java/io/btrace/core/annotations/Duration.java
+    33.3% 1/3 btrace-core/src/main/java/io/btrace/core/annotations/ProbeClassName.java
+    33.3% 1/3 btrace-core/src/main/java/io/btrace/core/annotations/Return.java
+    33.3% 1/3 btrace-core/src/main/java/io/btrace/core/annotations/Self.java
+    33.3% 1/3 btrace-core/src/main/java/io/btrace/core/annotations/TargetInstance.java
+    32.4% 11/34 btrace-agent/src/main/java/io/btrace/instr/MethodCallInstrumentor.java
+    30.8% 4/13 btrace-agent/src/main/java/io/btrace/instr/ProbeDump.java
+    30.0% 3/10 btrace-agent/src/test/btrace/onmethod/CatchBareThrowable.java
+    30.0% 3/10 btrace-agent/src/test/btrace/onmethod/ThrowBareThrowable.java
