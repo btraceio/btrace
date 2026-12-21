@@ -18,4 +18,24 @@ handlers through `private static` methods.
 - Return of `sun.nio.ch.ServerSocketChannelImpl.socket()`: print that a server socket was
   created, with the returned `ServerSocket`.
 
-Restrict each return handler of a recorded entry to the same overload with `type`.
+Restrict each return handler of a recorded entry to the same overload with `type`:
+`"void (int, int, java.net.InetAddress)"` for the constructor,
+`"void (java.net.SocketAddress, int)"` for `ServerSocket.bind`, and
+`"java.nio.channels.ServerSocketChannel (java.net.SocketAddress, int)"` for the channel's `bind`.
+
+## Names and output text
+
+- `@TLS` fields: `requestedPort` (`int`, initially `-1`), `requestedAddress` (`InetAddress`),
+  `bindTarget` (`SocketAddress`).
+- Handlers, in this order:
+  - `serverSocketCreating(int portNumber, int queueLength, InetAddress address)` and
+    `serverSocketCreated()`;
+  - `serverSocketBinding(SocketAddress endpoint, int queueLength)` and `serverSocketBound()`;
+  - `channelBinding(SocketAddress endpoint, int queueLength)` and `channelBound()`;
+  - `connectionAccepted(@Return Socket client)` and
+    `channelConnectionAccepted(@Return SocketChannel client)`;
+  - `channelSocketCreated(@Return ServerSocket server)`.
+- Helpers: `reportBound()` and `reportAccepted(Object connection)`.
+- Lines printed: `server socket created on port <port>`, `server socket created on address
+  <address>`, `server socket bound to <endpoint>`, `connection accepted: <connection>`,
+  `server socket created for a channel: <server>`.

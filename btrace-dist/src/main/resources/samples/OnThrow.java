@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import static io.btrace.BTrace.*;
+
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
@@ -24,71 +26,78 @@ import io.btrace.core.annotations.Self;
 import io.btrace.core.annotations.TLS;
 import io.btrace.utils.StackService;
 
-import static io.btrace.BTrace.println;
-
 /**
- * Prints the stack trace of every {@code java.lang.Throwable} at the moment it is created.
- * This reveals exceptions the traced application catches and silently ignores.
- * <p>
- * The script records the new throwable when any {@code Throwable} constructor starts.
- * It prints the stack trace when the constructor returns. Subclass constructors also call
- * a {@code Throwable} constructor, so every exception and error is reported.
- * <p>
- * Assumption: an exception is thrown right after it is created. The printed stack is
- * therefore taken to be the stack at the throw site.
- * <p>
- * Applications that create many exceptions can produce a lot of output.
- * <p>
- * The stack of a throwable is printed by the {@code btrace-utils} extension, which
- * needs no permission.
+ * Prints the stack trace of every {@code java.lang.Throwable} at the moment
+ * it is created.
+ *
+ * <p>Applications often catch exceptions and silently ignore them. Such
+ * exceptions never show up in logs, but they still cost time and can hide
+ * real problems. This sample makes them visible by tracing the constructors
+ * of {@code java.lang.Throwable}.
+ *
+ * <p>How it works: on entry to a {@code Throwable} constructor, the new
+ * instance is remembered in a per-thread ({@code @TLS}) field, because
+ * different threads may be creating exceptions at the same time. When the
+ * constructor returns, the stack trace has been filled in, so the script
+ * prints it, followed by a separator line, and forgets the instance.
+ *
+ * <p>The sample assumes that an exception is thrown right after it is
+ * created, so the stack trace recorded at creation is the one of the
+ * throw site.
+ *
+ * <p>Uses the {@code btrace-utils} extension (no setup needed).
  */
 @BTrace
 public class OnThrow {
-    // Filled in by BTrace. Prints stack traces.
-    @Injected
-    private static StackService stack;
 
-    // The throwable under construction. It is @TLS because several threads may create
-    // exceptions at the same time, and each thread must see only its own.
+    /** The throwable being constructed on the current thread, if any. */
     @TLS
-    static Throwable currentException;
+    private static Throwable newThrowable;
 
-    // Throwable()
-    @OnMethod(clazz = "java.lang.Throwable", method = "<init>", type = "void ()")
-    public static void onThrow(@Self Throwable self) {
-        currentException = self;
+    /** Prints the stack trace of a given throwable. */
+    @Injected
+    private static StackService stacks;
+
+    /** Entry to {@code Throwable()}. */
+    @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
+              type = "void ()")
+    public static void created(@Self Throwable t) {
+        newThrowable = t;
     }
 
-    // Throwable(String message)
+    /** Entry to {@code Throwable(String message)}. */
     @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
               type = "void (java.lang.String)")
-    public static void onThrow1(@Self Throwable self, String message) {
-        currentException = self;
+    public static void createdWithMessage(@Self Throwable t, String message) {
+        newThrowable = t;
     }
 
-    // Throwable(String message, Throwable cause)
+    /** Entry to {@code Throwable(String message, Throwable cause)}. */
     @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
               type = "void (java.lang.String, java.lang.Throwable)")
-    public static void onThrow2(@Self Throwable self, String message, Throwable cause) {
-        currentException = self;
+    public static void createdWithMessageAndCause(@Self Throwable t, String message,
+                                                  Throwable reason) {
+        newThrowable = t;
     }
 
-    // Throwable(Throwable cause)
+    /** Entry to {@code Throwable(Throwable cause)}. */
     @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
               type = "void (java.lang.Throwable)")
-    public static void onThrow3(@Self Throwable self, Throwable cause) {
-        currentException = self;
+    public static void createdWithCause(@Self Throwable t, Throwable reason) {
+        newThrowable = t;
     }
 
-    // Runs when any Throwable constructor returns. The throwable is now fully initialized,
-    // and its stack trace has been filled in, so it can be printed.
+    /**
+     * Return from any {@code Throwable} constructor: the stack trace is now
+     * filled in, so print it and clear the per-thread field.
+     */
     @OnMethod(clazz = "java.lang.Throwable", method = "<init>",
               location = @Location(Kind.RETURN))
-    public static void onThrowReturn() {
-        if (currentException != null) {
-            stack.jstack(currentException);
-            println("=====================");
-            currentException = null;
+    public static void constructed() {
+        if (newThrowable != null) {
+            stacks.jstack(newThrowable);
+            println("----------------------------------------");
+            newThrowable = null;
         }
     }
 }

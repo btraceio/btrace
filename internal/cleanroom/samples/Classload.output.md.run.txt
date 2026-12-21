@@ -1,10 +1,10 @@
-started:        2026-12-20T11:34:15Z
-finished:       2026-12-20T11:34:25Z
+started:        2026-12-21T16:24:05Z
+finished:       2026-12-21T16:24:16Z
 claude version: 2.1.333 (Claude Code)
 model:          claude-opus-5-5
-working dir:    /tmp/tmp.x07YXyu1Zm (created empty for this run, deleted afterwards)
+working dir:    /tmp/tmp.KSM1elDUey (created empty for this run, deleted afterwards)
 stdin:          /dev/null
-command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/samples/Classload.prompt.md\>)
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ Classload.prompt.md\>)
 system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
-prompt:         internal/cleanroom/samples/Classload.prompt.md sha256=74a17eade3829a2829f747216deaa161266b928d72e7a80de6c56994aa77eb76
-reply:          internal/cleanroom/samples/Classload.output.md sha256=0f6f1742cb4004b8acb5b91ee3d12e0146089493c0772567a486af722e3ac904
+prompt:         Classload.prompt.md sha256=aede3b3f9f27bc7fb97b12f3e5c85e4810720577e951395c63c701412651467b
+reply:          Classload.output.md sha256=09ae70b742c6d32bc90fbbad4e3e75fb70ca6b15ea7504726e2e2692a17befa6

@@ -24,53 +24,42 @@ import static io.btrace.BTrace.exit;
 import static io.btrace.BTrace.println;
 
 /**
- * A BTrace sample that works like the JDK's {@code jinfo} tool.
- *
- * <p>When attached to a running JVM, this script prints, in order:
- * <ol>
- *   <li>the system properties of the traced JVM,</li>
- *   <li>the JVM arguments (flags) the traced JVM was started with,</li>
- *   <li>the environment variables of the traced JVM's process.</li>
- * </ol>
- * Each section is preceded by a heading. All the work happens in the static
- * initializer, so the script needs no probes: it prints the information once
- * and then exits (with status 0), leaving the traced application running.
- *
- * <p>To run it, attach it to the target JVM by its process id, for example
- * {@code btrace <pid> JInfo.java}.
- *
- * <p>Properties and flags come from the {@code btrace-sysprops} extension
- * ({@code SYSTEM_PROPS}, granted unless denied). Environment variables come from
- * {@code btrace-env}: they often hold credentials, so its {@code ENVIRONMENT}
- * permission is privileged and the permission policy of the traced JVM must
- * allow it first:
- *
+ * A BTrace version of the JDK's {@code jinfo} tool.
+ * <p>
+ * When attached, this script prints the system properties, the JVM arguments
+ * (flags) and the environment variables of the traced JVM, then exits. It has
+ * no handlers: all the work is done once, in the static initializer, which
+ * runs as soon as the script is loaded.
+ * <p>
+ * This sample uses the {@code btrace-sysprops} extension (no setup needed) and
+ * the privileged {@code btrace-env} extension. Before running it, allow the
+ * privileged extension in the traced JVM's permission policy:
  * <pre>
  * btracex policy set --allowExtensions btrace-env
  * </pre>
  */
 @BTrace
 public class JInfo {
-    // Filled in by BTrace. System properties and JVM arguments.
+    // Gives access to the traced JVM's system properties and JVM arguments.
     @Injected
-    private static SystemPropertiesService sysprops;
+    private static SystemPropertiesService properties;
 
-    // Filled in by BTrace. Environment variables.
+    // Gives access to the traced JVM's environment variables (privileged).
     @Injected
-    private static EnvironmentService env;
+    private static EnvironmentService environment;
 
-    // Runs once when the script is loaded into the traced JVM.
     static {
-        println("System Properties:");
-        sysprops.printProperties();
+        println("--- system properties ---");
+        properties.printProperties();
 
-        println("VM Flags:");
-        sysprops.printVmArguments();
+        println("--- JVM arguments ---");
+        properties.printVmArguments();
 
-        println("OS Environment:");
-        env.printEnv();
+        println("--- environment variables ---");
+        environment.printEnv();
 
-        // End the script (not the traced application) with status 0.
+        // Everything has been printed; end the script (the traced
+        // application keeps running).
         exit(0);
     }
 }

@@ -1,0 +1,10 @@
+started:        2026-12-20T11:34:28Z
+finished:       2026-12-20T11:34:38Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.I0lTRL5ePz (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/samples/MultiClass.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/samples/MultiClass.prompt.md sha256=51f00f5244d0597e2064c3e206c3728fc153c3ac6e5d6ee2ba274e42f34e3cef
+reply:          internal/cleanroom/samples/MultiClass.output.md sha256=15e458b68aafb6654b547d11ed7142a0be809646a4e36bba49ab0d63c3ee9924

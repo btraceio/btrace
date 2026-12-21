@@ -1,4 +1,6 @@
 ```java
+import static io.btrace.BTrace.*;
+
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
@@ -9,71 +11,71 @@ import io.btrace.core.annotations.TLS;
 import java.net.Proxy;
 import java.net.URL;
 
-import static io.btrace.core.BTraceUtils.*;
-
 /**
- * Prints every URL that the traced application successfully opens a
- * connection to.
- * <p>
- * The sample shows how to pass data from a method-entry handler to the
- * matching method-return handler using a thread-local ({@code @TLS}) field.
- * On entry to {@code java.net.URL.openConnection()} or
- * {@code java.net.URL.openConnection(java.net.Proxy)}, the URL instance is
- * remembered for the current thread. When {@code openConnection} returns
- * normally, the remembered URL is printed and the field is cleared. If
- * {@code openConnection} throws, there is no return, so nothing is printed.
- * <p>
- * No arguments are needed. Attach this script to any Java application that
- * opens URLs, for example one that downloads resources over HTTP.
+ * Prints every URL to which the traced application successfully opens a
+ * connection.
+ *
+ * <p>The sample shows how to pass a value from an entry handler to the
+ * matching return handler on the same thread with a {@code @TLS} field.
+ * The entry handlers on {@code java.net.URL.openConnection()} and
+ * {@code java.net.URL.openConnection(java.net.Proxy)} remember the URL
+ * being opened. The return handler then prints it. The return handler runs
+ * only when {@code openConnection} returns normally, so a URL whose
+ * connection attempt throws an exception is not printed.
+ *
+ * <p>The sample uses only the core BTrace API and needs no extensions or
+ * other setup.
  */
 @BTrace
 public class URLTracker {
 
     /**
-     * The URL whose {@code openConnection} is currently running on this
-     * thread, or {@code null} if there is none.
+     * The URL whose connection is being opened on the current thread, or
+     * {@code null} when no {@code openConnection} call is in progress.
      */
     @TLS
-    private static URL url;
+    private static URL connecting;
 
     /**
-     * Entry to {@code URL.openConnection()}: remember the URL.
+     * Runs on entry to {@code URL.openConnection()}. This handler takes no
+     * traced-method arguments, so the probe goes only into the no-argument
+     * overload.
      */
     @OnMethod(clazz = "java.net.URL", method = "openConnection")
-    public static void onOpenConnection(@Self URL self) {
-        remember(self);
+    public static void connectionOpening(@Self URL target) {
+        remember(target);
     }
 
     /**
-     * Entry to {@code URL.openConnection(Proxy)}: remember the URL.
-     * The proxy argument is received but not used.
+     * Runs on entry to {@code URL.openConnection(Proxy)}. The extra
+     * {@code Proxy} parameter makes the probe go only into the overload
+     * that takes a proxy.
      */
     @OnMethod(clazz = "java.net.URL", method = "openConnection")
-    public static void onOpenConnectionWithProxy(@Self URL self, Proxy proxy) {
-        remember(self);
+    public static void connectionOpeningViaProxy(@Self URL target, Proxy proxy) {
+        remember(target);
     }
 
     /**
-     * Return from either {@code openConnection} overload: the connection
-     * was opened successfully, so print the URL and clear the field.
+     * Runs just before either {@code openConnection} overload returns.
+     * Prints the URL remembered on entry, then clears it for the next call.
      */
     @OnMethod(clazz = "java.net.URL", method = "openConnection",
               location = @Location(Kind.RETURN))
-    public static void onOpenConnectionReturn() {
-        if (url != null) {
-            println("opened url: " + str(url));
-            url = null;
+    public static void connectionOpened() {
+        if (connecting != null) {
+            println("connection opened to " + str(connecting));
+            connecting = null;
         }
     }
 
-    // Shared by both entry handlers (one handler may not call another).
-    private static void remember(URL self) {
-        url = self;
+    // Shared by both entry handlers, because one handler may not call another.
+    private static void remember(URL target) {
+        connecting = target;
     }
 }
 ```
 
-- Each entry handler matches its overload by its handler parameters (none, or one `Proxy`), not by a `type` attribute.
-- The return handler matches every `openConnection` overload. It prints only when a URL is stored, so it prints nothing if no entry was recorded.
-- The output line is `opened url: <url>`. The URL is turned into text with `str(...)`.
-- If `openConnection` throws, the return handler does not run, so the stored value stays until the next call on that thread overwrites it. A failed open is therefore never printed.
+- The two entry handlers share a small `private static` helper, `remember`, to store the URL.
+- The return handler prints only when `connecting` is not `null`. This avoids printing `null` if a return is seen without a matching entry.
+- If `openConnection` throws, the return handler does not run, so the stale URL is left in the field. The next entry on that thread overwrites it, so I did not add any extra cleanup.

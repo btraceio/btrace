@@ -19,47 +19,49 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnExit;
 import io.btrace.core.annotations.OnTimer;
 
-import static io.btrace.BTrace.*;
+import static io.btrace.BTrace.exit;
+import static io.btrace.BTrace.println;
 
 /**
- * Demonstrates the {@code @OnExit} probe.
+ * Shows how a BTrace script can end itself and react to its own exit with {@code @OnExit}.
  *
- * <p>A timer fires once a second and prints a greeting together with a running
- * count. On the fifth tick the script calls {@code exit(0)} to end itself.
- * That triggers the {@code @OnExit} handler, which prints a final message.
+ * <p>A timer fires once a second and prints the running tick count. On the fifth tick the
+ * script calls {@code exit(0)}. This ends the BTrace script only. The traced application keeps
+ * running, and BTrace removes the script's probes from it.
  *
- * <p>Exiting here ends only the BTrace script. The traced application keeps
- * running and is not affected. {@code @OnExit} is the right place to print a
- * final summary or do any clean-up before the script goes away.
+ * <p>Before the script goes away, BTrace runs the {@code @OnExit} handler once, passing the
+ * status given to {@code exit(int)}. Use that handler to print a final summary or to clean up.
  *
- * <p>To run it, attach the script to any running JVM. It does not depend on
- * the application's code.
+ * <p>The script needs no extensions and no script arguments. It can be attached to any
+ * running JVM.
  */
 @BTrace
 public class ProbeExit {
-    // Number of timer ticks seen so far.
-    private static int count;
+
+    /** Number of timer ticks seen so far. */
+    private static volatile int ticks;
 
     /**
-     * Runs every second. It prints a greeting and the current count, and on
-     * the fifth tick it ends the script with status 0.
+     * Runs every second. Prints the count after this tick and ends the script at the fifth tick.
      */
     @OnTimer(1000)
-    public static void ontimer() {
-        count++;
-        println("hello world: " + count);
-        if (count == 5) {
-            // This ends the BTrace script, not the traced application.
+    public static void tick() {
+        ticks = ticks + 1;
+        println("tick " + ticks);
+        if (ticks == 5) {
+            // Ends this BTrace script, not the traced application.
             exit(0);
         }
     }
 
     /**
-     * Runs once when the script exits through exit(int). The argument is the
-     * exit status. Use this handler for a final summary or for clean-up.
+     * Runs once when the script exits through {@code exit(int)}. This is the place for a final
+     * summary or clean-up.
+     *
+     * @param status the status passed to {@code exit(int)}
      */
     @OnExit
-    public static void onexit(int code) {
-        println("BTrace program exits with code " + code);
+    public static void scriptExiting(int status) {
+        println("script exiting with status " + status);
     }
 }

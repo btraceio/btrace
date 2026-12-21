@@ -1,50 +1,60 @@
 ```java
+import static io.btrace.BTrace.*;
+
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Return;
-
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.utils.ClassInfoService;
 
 /**
- * Reports every class that a class loader defines.
+ * Reports every class that a class loader defines while the traced
+ * application runs.
  *
- * <p>The script probes the return of every {@code defineClass} method in
- * {@code java.lang.ClassLoader} and in all of its subclasses. Because subclasses
- * are included, custom loaders in the application are covered as well as the
- * JDK's own loaders. For each class defined, the script prints the class name,
- * then the stack of the current thread (showing the code that caused the class
- * to be defined), then a separator line.
+ * <p>The script probes the return of {@code defineClass} in
+ * {@code java.lang.ClassLoader} and in all of its subclasses, so custom,
+ * user-written class loaders are covered as well. For each class it prints:
+ * <ol>
+ *   <li>a line {@code defined class <name>},</li>
+ *   <li>the stack of the current thread, showing where the class was
+ *       defined,</li>
+ *   <li>a separator line of dashes.</li>
+ * </ol>
  *
- * <p>No arguments are needed. Attach the script to a running JVM with the
- * BTrace client. Expect a lot of output if the application is still loading
- * classes.
+ * <p>The class name is obtained from {@code ClassInfoService}, which is part
+ * of the {@code btrace-utils} extension. That extension ships with BTrace and
+ * needs no extra setup.
  */
 @BTrace
 public class Classload {
 
+    /** Provides the name of a {@code Class}; filled in by BTrace. */
+    @Injected
+    private static ClassInfoService classes;
+
     /**
-     * Runs just before any {@code defineClass} overload of
-     * {@code java.lang.ClassLoader} or a subclass returns.
+     * Runs just before any {@code defineClass} method of a class loader
+     * returns. The "+" prefix in {@code clazz} matches
+     * {@code java.lang.ClassLoader} and all of its subclasses.
      *
-     * @param cl the class that was just defined (the method's return value)
+     * @param definedClass the class that {@code defineClass} has just defined
      */
     @OnMethod(
         clazz = "+java.lang.ClassLoader",
         method = "defineClass",
         location = @Location(Kind.RETURN)
     )
-    public static void defineClass(@Return Class<?> cl) {
-        // Name of the newly defined class
-        println("Class defined: " + Reflective.name(cl));
-        // Where it was defined: the stack of the thread that defined it
-        Threads.jstack();
-        println("==========================");
+    public static void classDefined(@Return Class<?> definedClass) {
+        println("defined class " + classes.name(definedClass));
+        // The current stack shows which code caused the class to be defined.
+        printStack();
+        println("----------------------------------------");
     }
 }
 ```
 
-- I gave no `type` attribute, so the probe goes into every `defineClass` overload. They all return `Class`, so one `@Return Class<?>` handler covers all of them.
-- The class name is printed with `Reflective.name(cl)` and a short `"Class defined: "` prefix.
-- The separator is a line of `=` characters.
+- The handler has no `type` filter. It therefore applies to every `defineClass` overload whose return value can be passed as a `Class<?>`.
+- The class name is printed as returned by `ClassInfoService.name(...)`. The script adds no null check, since no special handling was specified.
+- The separator is written as a literal string of 40 `-` characters, because loops are not allowed.

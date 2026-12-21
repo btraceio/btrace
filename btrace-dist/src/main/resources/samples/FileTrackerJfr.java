@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import static io.btrace.BTrace.*;
+
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Event;
 import io.btrace.core.annotations.Injected;
@@ -27,109 +29,100 @@ import io.btrace.jfr.JfrService;
 
 import java.io.File;
 
-import static io.btrace.BTrace.str;
-
 /**
- * Tracks files opened for reading or writing and records each one as a
- * JDK Flight Recorder (JFR) event instead of printing it.
- *
- * <p>The script traces two constructors:
+ * Tracks the files the traced application opens and records one JDK Flight
+ * Recorder event per opened file, instead of printing a line for it.
+ * <p>
+ * The sample covers two constructors:
  * <ul>
- *   <li>{@code java.io.FileInputStream(java.io.File)}, recorded with operation {@code read};</li>
- *   <li>{@code java.io.FileOutputStream(java.io.File, boolean)}, recorded with operation
- *       {@code write}.</li>
+ *   <li>{@code java.io.FileInputStream(File)}, recorded with mode {@code input};</li>
+ *   <li>{@code java.io.FileOutputStream(File, boolean)}, recorded with mode
+ *       {@code output}.</li>
  * </ul>
- * The other {@code File}- and {@code String}-based constructors delegate to these two, so they
- * are covered as well. Streams created from a {@code java.io.FileDescriptor} have no file name
- * and are not reported.
- *
- * <p>The file name is remembered on constructor entry in a thread-local field. The event is
- * created, filled and committed only when the constructor returns, so a file that failed to
- * open is not recorded.
- *
- * <p>The script prints nothing. To see the events, start a flight recording in the traced JVM
- * (for example with {@code jcmd <pid> JFR.start}), dump it, and look for events named
- * {@code fileEvent} in the {@code btrace / samples} category, for example in JDK Mission Control.
- *
- * <p>Events are created and committed through the {@code btrace-jfr} extension, which needs only
- * the default {@code JFR_EVENTS} permission.
+ * Streams created from a {@code java.io.FileDescriptor} are not reported,
+ * because they have no file name to record.
+ * <p>
+ * Each probe works in two steps: the entry handler remembers the file in a
+ * thread-local ({@code @TLS}) field, and the return handler, which runs only
+ * once the constructor has completed and the file is really open, creates,
+ * fills and commits the event and then clears the field.
+ * <p>
+ * The script prints nothing. The events, of type {@code sampleFileOpen}
+ * (shown as "File opened (BTrace sample)" under the categories "BTrace" /
+ * "Sample scripts"), appear in a flight recording of the traced JVM, for
+ * example one started with {@code jcmd <pid> JFR.start} and saved with
+ * {@code jcmd <pid> JFR.dump}. The script uses the {@code btrace-jfr}
+ * extension, which needs no setup.
  */
 @BTrace
 public class FileTrackerJfr {
 
-    // Filled in by BTrace. Creates and commits JFR events.
+    /** The JFR service, filled in by BTrace; used to create and commit events. */
     @Injected
-    private static JfrService jfr;
+    private static JfrService recorder;
 
-    /**
-     * Declares the JFR event type. BTrace fills this field with the factory
-     * used to create events of the type.
-     */
+    /** Factory for the file-open event type this script declares. */
     @Event(
-        name = "fileEvent",
-        label = "BTrace File Event",
-        description = "BTrace sample event recorded when a file is opened",
-        category = {"btrace", "samples"},
+        name = "sampleFileOpen",
+        label = "File opened (BTrace sample)",
+        description = "A file the traced application opened, recorded by a BTrace sample script",
+        category = {"BTrace", "Sample scripts"},
         fields = {
-            @Event.Field(type = Event.FieldType.STRING, name = "fileName"),
-            @Event.Field(type = Event.FieldType.STRING, name = "operation")
+            @Event.Field(type = Event.FieldType.STRING, name = "path"),
+            @Event.Field(type = Event.FieldType.STRING, name = "mode")
         }
     )
-    private static JfrEvent.Factory fileEventFactory;
-
-    /** Name of the file being opened for reading, per thread. */
-    @TLS
-    private static String inFile;
-
-    /** Name of the file being opened for writing, per thread. */
-    @TLS
-    private static String outFile;
+    private static JfrEvent.Factory openEvents;
 
     /**
-     * Entry of {@code FileInputStream(File)}: remember the file name.
+     * The file being opened on the current thread, as text. Set at constructor
+     * entry and read (then cleared) at constructor return on the same thread.
      */
+    @TLS
+    private static String openedFile;
+
+    /** Entry of {@code new FileInputStream(File)}: remember the file. */
     @OnMethod(clazz = "java.io.FileInputStream", method = "<init>")
-    public static void onNewFileInputStream(File file) {
-        inFile = str(file);
+    public static void inputStreamOpening(File file) {
+        openedFile = str(file);
     }
 
-    /**
-     * Return of {@code FileInputStream(File)}: the file was opened, so record the event.
-     */
+    /** Return of {@code new FileInputStream(File)}: the file is open, record it. */
     @OnMethod(clazz = "java.io.FileInputStream", method = "<init>",
               type = "void (java.io.File)",
               location = @Location(Kind.RETURN))
-    public static void onNewFileInputStreamReturn() {
-        recordEvent(inFile, "read");
-        inFile = null;
+    public static void inputStreamOpened() {
+        recordOpen("input");
     }
 
-    /**
-     * Entry of {@code FileOutputStream(File, boolean)}: remember the file name.
-     */
+    /** Entry of {@code new FileOutputStream(File, boolean)}: remember the file. */
     @OnMethod(clazz = "java.io.FileOutputStream", method = "<init>")
-    public static void onNewFileOutputStream(File file, boolean append) {
-        outFile = str(file);
+    public static void outputStreamOpening(File file, boolean append) {
+        openedFile = str(file);
     }
 
-    /**
-     * Return of {@code FileOutputStream(File, boolean)}: the file was opened, so record the event.
-     */
+    /** Return of {@code new FileOutputStream(File, boolean)}: the file is open, record it. */
     @OnMethod(clazz = "java.io.FileOutputStream", method = "<init>",
               type = "void (java.io.File, boolean)",
               location = @Location(Kind.RETURN))
-    public static void onNewFileOutputStreamReturn() {
-        recordEvent(outFile, "write");
-        outFile = null;
+    public static void outputStreamOpened() {
+        recordOpen("output");
     }
 
     /**
-     * Creates, fills and commits one {@code fileEvent}.
+     * Creates, fills and commits one event for the file remembered on this
+     * thread, then clears the remembered file. Shared by both return handlers.
      */
-    private static void recordEvent(String fileName, String operation) {
-        JfrEvent event = jfr.prepareEvent(fileEventFactory);
-        jfr.setEventField(event, "fileName", fileName);
-        jfr.setEventField(event, "operation", operation);
-        jfr.commit(event);
+    private static void recordOpen(String mode) {
+        // Nothing remembered: the script was attached while the constructor
+        // was already running, so its entry was missed.
+        if (openedFile == null) {
+            return;
+        }
+        JfrEvent event = recorder.prepareEvent(openEvents);
+        recorder.setEventField(event, "path", openedFile);
+        recorder.setEventField(event, "mode", mode);
+        recorder.commit(event);
+        openedFile = null;
     }
 }

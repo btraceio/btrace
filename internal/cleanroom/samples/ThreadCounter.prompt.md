@@ -2,10 +2,10 @@ Write the Java source file for the BTrace sample script `ThreadCounter` describe
 
 # ThreadCounter
 
-Publishes a jvmstat performance counter. A `@Export` `long` field `count` is incremented on entry
+Publishes a jvmstat performance counter. A `@Export` `long` field is incremented on entry
 to `java.lang.Thread.start()`. Every 2 seconds, print the field's value, and then the same value
 read back through the injected `io.btrace.jvmstat.PerfCounters` service from the counter
-`btrace.ThreadCounter.count`.
+`btrace.ThreadCounter.threadsStarted`.
 
 The class comment explains:
 
@@ -16,7 +16,14 @@ The class comment explains:
   first, with `btracex policy set --allowExtensions btrace-jvmstat`;
 - the counter can be read from outside with `jcmd <pid> PerfCounter.print`.
 
-## Environment (common to batch 5)
+## Names and output text
+
+- Fields: `threadsStarted` (the `@Export` `long`), `counters` (the injected `PerfCounters`).
+- Handlers: `threadStarting(@Self Thread thread)` and `report()` (the timer).
+- Lines printed: `threads started: <threadsStarted>` and
+  `threads started (perf counter): <value read back>`.
+
+## Environment (common to batch 5, round 3)
 
 You are writing a sample script for BTrace, a dynamic tracing tool for Java. A BTrace script is a
 Java source file that BTrace compiles and injects into a running JVM; its annotated methods
@@ -86,36 +93,47 @@ read and assigned.
 
 A static initializer (`static { ... }`) runs once when the script is loaded, before any handler.
 
+### Names and output text
+
+The specification gives the names of the script's fields, handlers, helper methods and handler
+parameters, and the exact text of every line the script prints (or of the event it records). Use
+those names and texts exactly as given. Anything the specification does not name (a local
+variable, for example) you name yourself. Do not take names or texts from any existing version of
+the sample.
+
 ### BTrace API
 
-Static methods of `io.btrace.core.BTraceUtils` and of its nested classes, used as
-`BTraceUtils.Threads.jstack()` or via static imports (`import static
-io.btrace.core.BTraceUtils.*;` brings the nested classes `Threads`, `Sys`, `Strings`, `Time`,
-`Reflective`, `Jfr` into scope, and the top-level methods too).
+Static methods of `io.btrace.BTrace`, used through static imports (`import static
+io.btrace.BTrace.*;` or one import per method):
 
-- Top level: `println(Object)`, `print(Object)`, `str(Object)`, `concat(String, String)`,
-  `printArray(Object[])`, `printFields(Object)` (prints an object's fields),
-  `field(String className, String fieldName)` returning `java.lang.reflect.Field`,
-  `get(Field, Object)` returning the field's value, `runFinalization()`,
-  `printProperties()`, `printVmArguments()`, `printEnv()`, `exit(int)`.
-- `Threads`: `currentThread()`, `name(Thread)`, `jstack()` (prints the current thread's stack),
-  `jstack(Throwable)` (prints that throwable's stack), `jstackAll()` (prints all threads'
-  stacks), `deadlocks()` (prints deadlocked threads, with their stacks), `deadlocks(boolean
-  stackTraces)`.
-- `Sys`: `$(String key)` (the value of a `key=value` argument the user gave the BTrace client after
-  the script name, or `null` if there is none), `exit(int)` (ends the script, not the traced
-  application).
-- `Sys.Memory`: `heapUsage()`, `nonHeapUsage()` (both `MemoryUsage`), `dumpHeap(String fileName)`.
-- `Sys.Env`: `property(String)` (a system property of the traced JVM).
-- `Sys.VM`: `vmVersion()` (`String`), `vmStartTime()` and `vmUptime()` (`long`, milliseconds).
-- `Strings`: `str(Object)`, `strcat(String, String)`, `strcmp(String, String)` (0 when equal).
-- `Time`: `millis()` (current time in milliseconds).
-- `Reflective`: `name(Class<?>)` (the class's name).
-- `Jfr`: `prepareEvent(JfrEvent.Factory)` returning `io.btrace.core.jfr.JfrEvent`,
-  `setEventField(JfrEvent, String fieldName, String value)`, `commit(JfrEvent)`.
+- Output: `print(...)`, `println(...)` (overloads for `String`, `Object` and the primitive
+  types; `println()` prints an empty line), `printArray(Object[])` (prints the elements).
+- Strings: `str(Object)` (and overloads for the primitive types), `concat(String, String)`.
+- Threads and stacks: `currentThread()`, `threadName(Thread)`, `printStack()` (prints the current
+  thread's stack).
+- Script arguments: `$(String key)` (the value of a `key=value` argument the user gave the BTrace
+  client after the script name, or `null` if there is none).
+- `exit(int)`: ends the script, not the traced application.
 
-The extension service `io.btrace.jvmstat.PerfCounters` (from `btrace-jvmstat`) has
-`long perfLong(String counterName)`.
+Everything else comes from extension services. Declare a `private static` field of the service
+type annotated `@Injected`; BTrace fills it in. Services used by the samples:
+
+| Service | Extension | Methods |
+|---|---|---|
+| `io.btrace.utils.ClassInfoService` | `btrace-utils` | `String name(Class<?>)` |
+| `io.btrace.utils.StackService` | `btrace-utils` | `void jstack(Throwable)` (prints that throwable's stack) |
+| `io.btrace.memory.MemoryService` | `btrace-memory` | `MemoryUsage heapUsage()`, `MemoryUsage nonHeapUsage()` |
+| `io.btrace.sysprops.SystemPropertiesService` | `btrace-sysprops` | `String property(String key)`, `void printProperties()`, `void printVmArguments()` |
+| `io.btrace.jfr.JfrService` | `btrace-jfr` | `JfrEvent prepareEvent(JfrEvent.Factory)`, `void setEventField(JfrEvent, String fieldName, String value)`, `void commit(JfrEvent)` (`JfrEvent` is `io.btrace.core.jfr.JfrEvent`) |
+| `io.btrace.reflection.ReflectionService` | `btrace-reflection` (privileged) | `void printFields(Object)` (prints an object's fields, private ones included), `Object get(String fieldName, Object instance)` (the value of a field, private ones included) |
+| `io.btrace.jvmcontrol.JvmControlService` | `btrace-jvmcontrol` (privileged) | `void runFinalization()` |
+| `io.btrace.env.EnvironmentService` | `btrace-env` (privileged) | `void printEnv()` (prints the environment variables) |
+| `io.btrace.jvmstat.PerfCounters` | `btrace-jvmstat` (privileged) | `long perfLong(String counterName)` |
+
+All these extensions ship with BTrace. A privileged one is refused until the permission policy of
+the traced JVM allows it; a script that uses one says so in its class comment and gives the
+command, for example `btracex policy set --allowExtensions btrace-reflection,btrace-jvmcontrol`.
+The others need no setup.
 
 ### Reply
 

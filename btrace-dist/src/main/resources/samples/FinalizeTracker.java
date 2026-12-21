@@ -23,41 +23,32 @@ import io.btrace.core.annotations.Self;
 import io.btrace.jvmcontrol.JvmControlService;
 import io.btrace.reflection.ReflectionService;
 
-import java.io.FileInputStream;
-
-import static io.btrace.BTrace.concat;
-import static io.btrace.BTrace.currentThread;
-import static io.btrace.BTrace.printStack;
-import static io.btrace.BTrace.println;
-import static io.btrace.BTrace.str;
+import static io.btrace.BTrace.*;
 
 /**
  * Helps find {@code java.io.FileInputStream} objects that are never closed
- * and are instead left for the garbage collector (via finalization) to clean up.
- *
- * <p>The script reports every {@code FileInputStream.finalize()} call and every
- * {@code FileInputStream.close()} call, printing the stream, its fields and the
- * fields of its file descriptor ({@code fd}). The {@code close()} report also
- * includes the calling thread and its stack. Comparing the two outputs shows
- * which streams were properly closed and which were only finalized.
- *
- * <p>To make finalization happen promptly, the script asks the JVM to run
- * pending finalizers every 4 seconds.
- *
- * <p>JDK limitations:
+ * and are left for the garbage collector to clean up.
+ * <p>
+ * Every 4 seconds the script asks the JVM to run pending finalizers. Each
+ * stream that reaches {@code finalize()} is reported with its fields and the
+ * fields of its file descriptor ({@code fd}). Each stream that is closed
+ * properly through {@code close()} is reported the same way, together with
+ * the thread and stack that closed it. A stream that shows up as finalized
+ * but was never reported as closed was leaked.
+ * <p>
+ * JDK limits:
  * <ul>
- *   <li>{@code FileInputStream.finalize()} exists only on older JDKs (for example
- *       JDK 8 has it, JDK 21 does not). On newer JDKs only the {@code close()}
+ *   <li>{@code FileInputStream.finalize()} exists only on older JDKs (JDK 8
+ *       has it, JDK 21 does not). On newer JDKs only the {@code close()}
  *       part of this script reports anything.</li>
- *   <li>From JDK 9 on, reading the private {@code fd} field fails unless the traced
- *       JVM was started with {@code --add-opens java.base/java.io=ALL-UNNAMED}.</li>
+ *   <li>From JDK 9 on, reading the private {@code fd} field fails unless the
+ *       traced JVM was started with
+ *       {@code --add-opens java.base/java.io=ALL-UNNAMED}.</li>
  * </ul>
- *
- * <p>The script reads private fields through the {@code btrace-reflection} extension
- * ({@code REFLECTION}) and runs finalizers through {@code btrace-jvmcontrol}
- * ({@code JVM_CONTROL}). Both permissions are privileged, so the permission policy of the
- * traced JVM must allow the two extensions first:
- *
+ * <p>
+ * This script uses the privileged extensions {@code btrace-reflection} and
+ * {@code btrace-jvmcontrol}. Allow them in the traced JVM's permission
+ * policy before running it:
  * <pre>
  * btracex policy set --allowExtensions btrace-reflection,btrace-jvmcontrol
  * </pre>
@@ -65,50 +56,55 @@ import static io.btrace.BTrace.str;
 @BTrace
 public class FinalizeTracker {
 
-    // Filled in by BTrace. Reads fields, private ones included.
+    /** Reads and prints fields of objects, private ones included. */
     @Injected
-    private static ReflectionService reflection;
+    private static ReflectionService fields;
 
-    // Filled in by BTrace. Runs pending finalizers.
+    /** Lets the script ask the JVM to run pending finalizers. */
     @Injected
-    private static JvmControlService jvm;
+    private static JvmControlService finalizers;
 
     /**
-     * Every 4 seconds, ask the JVM to run pending finalizers so that
-     * unclosed streams get finalized (and reported) sooner.
+     * Every 4 seconds, ask the JVM to run the finalizers of objects that are
+     * waiting for finalization, so that leaked streams are reported soon.
      */
     @OnTimer(4000)
     public static void runFinalizers() {
-        jvm.runFinalization();
+        finalizers.runFinalization();
     }
 
     /**
-     * Called when a FileInputStream is being finalized, i.e. it was
-     * reclaimed by the garbage collector (possibly without being closed).
+     * A stream is being finalized: it is being cleaned up by the garbage
+     * collector. Print the stream and its file descriptor.
      */
     @OnMethod(clazz = "java.io.FileInputStream", method = "finalize")
-    public static void onFinalize(@Self FileInputStream me) {
-        println(concat("finalizing ", str(me)));
-        printStreamFields(me);
-        println("==========================");
+    public static void streamFinalizing(@Self Object stream) {
+        println("finalize() called on " + str(stream));
+        printStreamFields(stream);
+        printSeparator();
     }
 
     /**
-     * Called when a FileInputStream is closed explicitly. The stack shows
-     * the code that closed it.
+     * A stream is being closed properly. Print the stream, its file
+     * descriptor, and where the close came from.
      */
     @OnMethod(clazz = "java.io.FileInputStream", method = "close")
-    public static void onClose(@Self FileInputStream me) {
-        println(concat("closing ", str(me)));
-        println(concat("thread: ", str(currentThread())));
-        printStreamFields(me);
+    public static void streamClosing(@Self Object stream) {
+        println("close() called on " + str(stream));
+        println("called from thread " + str(currentThread()));
+        printStreamFields(stream);
         printStack();
-        println("==========================");
+        printSeparator();
     }
 
-    // Prints the fields of the stream and the fields of its "fd" value.
-    private static void printStreamFields(FileInputStream stream) {
-        reflection.printFields(stream);
-        reflection.printFields(reflection.get("fd", stream));
+    /** Prints the stream's fields and the fields of its private fd field. */
+    private static void printStreamFields(Object stream) {
+        fields.printFields(stream);
+        fields.printFields(fields.get("fd", stream));
+    }
+
+    /** Prints the line that ends each report: 40 '-' characters. */
+    private static void printSeparator() {
+        println("----------" + "----------" + "----------" + "----------");
     }
 }

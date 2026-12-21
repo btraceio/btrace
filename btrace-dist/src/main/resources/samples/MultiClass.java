@@ -19,40 +19,40 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeClassName;
 
-import static io.btrace.BTrace.*;
+import static io.btrace.BTrace.println;
 
 /**
- * Shows how a single probe can cover many classes and many methods at once
+ * Shows that a single probe can cover many classes and many methods at once
  * by using regular expressions in {@code @OnMethod}.
- *
- * <p>The probe below matches every method whose name starts with
- * {@code read} in every class of the {@code java.io} package whose name
- * contains {@code Input} (for example {@code java.io.FileInputStream},
- * {@code java.io.BufferedInputStream}, {@code java.io.DataInputStream}).
- * Each time such a method is entered, a line is printed naming the class.
- *
- * <p>A regular expression is written between slashes; inside a Java string
- * literal the dot that should match a literal "." must be escaped as
- * {@code \\.}.
- *
- * <p>Attach the script to any running Java application that reads input,
- * for example: {@code btrace <pid> MultiClass.java}. Note that busy
- * applications may produce a lot of output.
+ * <p>
+ * The probe below matches every class in the {@code java.io} package whose
+ * name contains {@code Input} (for example {@code java.io.FileInputStream},
+ * {@code java.io.BufferedInputStream} or {@code java.io.ObjectInputStream})
+ * and, in each of those classes, every method whose name starts with
+ * {@code read} ({@code read}, {@code readFully}, {@code readObject}, ...).
+ * Each time one of these methods is entered, a line naming the traced class
+ * is printed.
+ * <p>
+ * A regular expression is written between slashes. Note that a dot must be
+ * escaped ({@code \\.}) to match a literal dot in a class name.
+ * <p>
+ * No extensions or extra setup are needed. Expect a lot of output when the
+ * traced application performs heavy input.
  */
 @BTrace
 public class MultiClass {
 
     /**
-     * Runs on entry to any {@code read*} method of any {@code java.io}
-     * class whose name contains "Input".
+     * Runs on entry to every {@code read*} method of every {@code java.io}
+     * class whose name contains {@code Input}.
      *
-     * @param className the name of the class whose method was called
+     * @param probedClass the name of the class whose method was called
      */
     @OnMethod(
         clazz = "/java\\.io\\..*Input.*/",
         method = "/read.*/"
     )
-    public static void onRead(@ProbeClassName String className) {
-        println("read on " + className);
+    public static void inputRead(@ProbeClassName String probedClass) {
+        println("read call in " + probedClass);
     }
 }

@@ -1,0 +1,10 @@
+started:        2026-12-20T11:34:15Z
+finished:       2026-12-20T11:34:27Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.BiPSHErDL2 (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/samples/ArgArray.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/samples/ArgArray.prompt.md sha256=208e5756371f83c5ccaf8d441c5b7dc0abc6d820808f0d0903a3e0df354dbde8
+reply:          internal/cleanroom/samples/ArgArray.output.md sha256=e0279511629ce20c79c3f3866896f27d8e191b8f98302a6054096d04ab73610d

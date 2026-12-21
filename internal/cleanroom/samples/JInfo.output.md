@@ -1,43 +1,54 @@
 ```java
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
+import io.btrace.env.EnvironmentService;
+import io.btrace.sysprops.SystemPropertiesService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.exit;
+import static io.btrace.BTrace.println;
 
 /**
- * A BTrace sample that works like the JDK's {@code jinfo} tool.
- *
- * <p>When attached to a running JVM, this script prints, in order:
- * <ol>
- *   <li>the system properties of the traced JVM,</li>
- *   <li>the JVM arguments (flags) the traced JVM was started with,</li>
- *   <li>the environment variables of the traced JVM's process.</li>
- * </ol>
- * Each section is preceded by a heading. All the work happens in the static
- * initializer, so the script needs no probes: it prints the information once
- * and then exits (with status 0), leaving the traced application running.
- *
- * <p>To run it, attach it to the target JVM by its process id, for example
- * {@code btrace <pid> JInfo.java}.
+ * A BTrace version of the JDK's {@code jinfo} tool.
+ * <p>
+ * When attached, this script prints the system properties, the JVM arguments
+ * (flags) and the environment variables of the traced JVM, then exits. It has
+ * no handlers: all the work is done once, in the static initializer, which
+ * runs as soon as the script is loaded.
+ * <p>
+ * This sample uses the {@code btrace-sysprops} extension (no setup needed) and
+ * the privileged {@code btrace-env} extension. Before running it, allow the
+ * privileged extension in the traced JVM's permission policy:
+ * <pre>
+ * btracex policy set --allowExtensions btrace-env
+ * </pre>
  */
 @BTrace
 public class JInfo {
-    // Runs once when the script is loaded into the traced JVM.
+    // Gives access to the traced JVM's system properties and JVM arguments.
+    @Injected
+    private static SystemPropertiesService properties;
+
+    // Gives access to the traced JVM's environment variables (privileged).
+    @Injected
+    private static EnvironmentService environment;
+
     static {
-        println("System Properties:");
-        printProperties();
+        println("--- system properties ---");
+        properties.printProperties();
 
-        println("VM Flags:");
-        printVmArguments();
+        println("--- JVM arguments ---");
+        properties.printVmArguments();
 
-        println("OS Environment:");
-        printEnv();
+        println("--- environment variables ---");
+        environment.printEnv();
 
-        // End the script (not the traced application) with status 0.
-        Sys.exit(0);
+        // Everything has been printed; end the script (the traced
+        // application keeps running).
+        exit(0);
     }
 }
 ```
 
-- Heading text is "System Properties:", "VM Flags:" and "OS Environment:". I did not add blank lines or separators between the sections.
-- I ended the script with `Sys.exit(0)`. The top-level `exit(0)` would have worked too.
-- The script has no handlers. Nothing in the specification calls for one, so there is no `@OnExit` handler either.
+- I imported each API method on its own line (`exit` and `println`) instead of using a wildcard import.
+- The injected fields are `private static`, which follows the convention the environment gives for services.
+- No blank lines are printed between the sections. Each heading follows straight after the previous section's output.

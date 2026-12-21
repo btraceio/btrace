@@ -21,25 +21,24 @@ import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.core.annotations.ProbeMethodName;
 import io.btrace.core.types.AnyType;
 
-import static io.btrace.BTrace.*;
+import static io.btrace.BTrace.printArray;
+import static io.btrace.BTrace.println;
 
 /**
- * Shows two BTrace features at once: choosing classes and methods with
- * regular expressions, and taking all of a traced method's arguments
- * as a single array.
- * <p>
- * The script traces every method whose name begins with {@code read}
- * in every class of the {@code java.io} package. This covers
- * {@code InputStream.read()}, {@code Reader.read(char[], int, int)},
- * {@code DataInputStream.readInt()} and so on. One handler serves all of
- * these overloads because it takes its arguments as {@code AnyType[]}.
- * <p>
- * On each call the script prints the class name, the method name and the
- * argument array, each on its own line.
- * <p>
- * Attach the script to a running JVM with the BTrace client. It needs
- * no extra arguments. Expect a lot of output when the application does
- * I/O: matching a whole package with a regular expression is broad.
+ * Shows two things at once: matching classes and methods with regular
+ * expressions, and receiving the arguments of the traced method as an array.
+ *
+ * <p>The script traces every method whose name starts with {@code read} in
+ * every class of the {@code java.io} package (for example
+ * {@code FileInputStream.read} or {@code BufferedReader.readLine}). The
+ * methods may have any parameters. A single handler covers them all because
+ * it takes the arguments as an {@code AnyType[]}.
+ *
+ * <p>On each call the script prints the traced class name, the method name
+ * and the arguments of the call, each on its own line.
+ *
+ * <p>No extension or extra setup is needed. Attach the script to any Java
+ * application that does I/O through {@code java.io}. The output can be large.
  */
 @BTrace
 public class ArgArray {
@@ -47,26 +46,22 @@ public class ArgArray {
     /**
      * Runs on entry to every {@code read*} method of every {@code java.io}
      * class.
-     * <p>
-     * The {@code clazz} and {@code method} values sit between slashes, so
-     * BTrace reads them as regular expressions and not literal names.
-     * {@code AnyType[] args} is the only unannotated parameter. It receives
-     * every argument of the traced method, whatever the overload, and is
-     * empty for methods with no parameters.
      *
-     * @param probeClass  name of the class whose method was called
-     * @param probeMethod name of the method that was called
-     * @param args        all the arguments passed to that method
+     * <p>{@code clazz} and {@code method} are regular expressions because each
+     * is written between slashes. A handler whose only unannotated parameter
+     * is an {@code AnyType[]} matches every overload, whatever its parameters.
+     * The array holds the arguments of the call in order.
+     *
+     * @param probedClass  name of the traced class
+     * @param probedMethod name of the traced method
+     * @param arguments    all arguments passed to the traced method
      */
-    @OnMethod(
-        clazz = "/java\\.io\\..*/",
-        method = "/read.*/"
-    )
-    public static void onRead(@ProbeClassName String probeClass,
-                              @ProbeMethodName String probeMethod,
-                              AnyType[] args) {
-        println(probeClass);
-        println(probeMethod);
-        printArray(args);
+    @OnMethod(clazz = "/java\\.io\\..*/", method = "/read.*/")
+    public static void readCalled(@ProbeClassName String probedClass,
+                                  @ProbeMethodName String probedMethod,
+                                  AnyType[] arguments) {
+        println("class: " + probedClass);
+        println("method: " + probedMethod);
+        printArray(arguments);
     }
 }

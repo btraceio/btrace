@@ -1,43 +1,41 @@
 ```java
+import static io.btrace.BTrace.*;
+
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnLowMemory;
 import java.lang.management.MemoryUsage;
 
-import static io.btrace.core.BTraceUtils.*;
-
 /**
- * Shows low-memory alerts. When the memory pool "G1 Old Gen" crosses
- * 6,000,000 bytes of usage, the pool's usage is printed.
- * <p>
- * The old-generation memory pool is named after the garbage collector
- * in use, so pick the name that matches the traced JVM:
+ * Shows low-memory alerts. When the old-generation memory pool crosses a usage threshold
+ * (here 6,000,000 bytes), the script prints the pool's current usage.
+ *
+ * <p>The old-generation pool is named after the garbage collector the traced JVM uses:
+ *
  * <ul>
- *   <li>{@code G1 Old Gen} with G1 (the default from JDK 9 on)</li>
- *   <li>{@code PS Old Gen} with Parallel GC (the default on JDK 8)</li>
- *   <li>{@code Tenured Gen} with Serial GC</li>
+ *   <li>{@code G1 Old Gen} with the G1 collector (the default from JDK 9 on);
+ *   <li>{@code PS Old Gen} with the Parallel collector (the default on JDK 8);
+ *   <li>{@code Tenured Gen} with the Serial collector.
  * </ul>
- * If the name is wrong, the BTrace agent prints a warning that lists
- * the memory pools that are available.
- * <p>
- * The handler does not have to just print; it could, for example,
- * dump the heap with {@code Sys.Memory.dumpHeap(String)}.
+ *
+ * <p>Change the {@code pool} attribute below to match the collector of the JVM you trace. If the
+ * name is wrong, the BTrace agent prints a warning that lists the memory pools available.
+ *
+ * <p>The handler only prints here, but it could do something else, for example dump the heap.
  */
 @BTrace
 public class MemAlerter {
 
     /**
-     * Called when the usage of the "G1 Old Gen" pool crosses the
-     * threshold of 6,000,000 bytes.
+     * Runs when the usage of the {@code G1 Old Gen} pool crosses 6,000,000 bytes.
      *
-     * @param mu the current usage of the memory pool
+     * @param usage the pool's memory usage at the time the threshold was crossed
      */
     @OnLowMemory(pool = "G1 Old Gen", threshold = 6000000)
-    public static void onLowMem(MemoryUsage mu) {
-        println(mu);
+    public static void poolAboveThreshold(MemoryUsage usage) {
+        println("memory pool above threshold: " + str(usage));
     }
 }
 ```
 
-- The handler prints the `MemoryUsage` with `println(Object)` and adds no prefix text.
-- The threshold is written as the literal `6000000`.
-- The handler is named `onLowMem`.
+- The usage is turned into text with `str(usage)` and added to the fixed text with `+`. That keeps the whole message on a single `println` call.
+- The threshold is written as the literal `6000000` straight in the annotation. There is no named constant for it.

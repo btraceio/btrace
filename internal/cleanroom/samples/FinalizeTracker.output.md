@@ -1,87 +1,100 @@
 ```java
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Self;
+import io.btrace.jvmcontrol.JvmControlService;
+import io.btrace.reflection.ReflectionService;
 
-import java.io.FileInputStream;
-import java.lang.reflect.Field;
-
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Helps find {@code java.io.FileInputStream} objects that are never closed
- * and are instead left for the garbage collector (via finalization) to clean up.
- *
- * <p>The script reports every {@code FileInputStream.finalize()} call and every
- * {@code FileInputStream.close()} call, printing the stream, its fields and the
- * fields of its file descriptor ({@code fd}). The {@code close()} report also
- * includes the calling thread and its stack. Comparing the two outputs shows
- * which streams were properly closed and which were only finalized.
- *
- * <p>To make finalization happen promptly, the script asks the JVM to run
- * pending finalizers every 4 seconds.
- *
- * <p>JDK limitations:
+ * and are left for the garbage collector to clean up.
+ * <p>
+ * Every 4 seconds the script asks the JVM to run pending finalizers. Each
+ * stream that reaches {@code finalize()} is reported with its fields and the
+ * fields of its file descriptor ({@code fd}). Each stream that is closed
+ * properly through {@code close()} is reported the same way, together with
+ * the thread and stack that closed it. A stream that shows up as finalized
+ * but was never reported as closed was leaked.
+ * <p>
+ * JDK limits:
  * <ul>
- *   <li>{@code FileInputStream.finalize()} exists only on older JDKs (for example
- *       JDK 8 has it, JDK 21 does not). On newer JDKs only the {@code close()}
+ *   <li>{@code FileInputStream.finalize()} exists only on older JDKs (JDK 8
+ *       has it, JDK 21 does not). On newer JDKs only the {@code close()}
  *       part of this script reports anything.</li>
- *   <li>From JDK 9 on, reading the private {@code fd} field fails unless the traced
- *       JVM was started with {@code --add-opens java.base/java.io=ALL-UNNAMED}.</li>
+ *   <li>From JDK 9 on, reading the private {@code fd} field fails unless the
+ *       traced JVM was started with
+ *       {@code --add-opens java.base/java.io=ALL-UNNAMED}.</li>
  * </ul>
+ * <p>
+ * This script uses the privileged extensions {@code btrace-reflection} and
+ * {@code btrace-jvmcontrol}. Allow them in the traced JVM's permission
+ * policy before running it:
+ * <pre>
+ * btracex policy set --allowExtensions btrace-reflection,btrace-jvmcontrol
+ * </pre>
  */
 @BTrace
 public class FinalizeTracker {
 
-    // The private "fd" field of FileInputStream, looked up once when the script loads.
-    private static Field fdField;
+    /** Reads and prints fields of objects, private ones included. */
+    @Injected
+    private static ReflectionService fields;
 
-    static {
-        fdField = field("java.io.FileInputStream", "fd");
-    }
+    /** Lets the script ask the JVM to run pending finalizers. */
+    @Injected
+    private static JvmControlService finalizers;
 
     /**
-     * Every 4 seconds, ask the JVM to run pending finalizers so that
-     * unclosed streams get finalized (and reported) sooner.
+     * Every 4 seconds, ask the JVM to run the finalizers of objects that are
+     * waiting for finalization, so that leaked streams are reported soon.
      */
     @OnTimer(4000)
     public static void runFinalizers() {
-        runFinalization();
+        finalizers.runFinalization();
     }
 
     /**
-     * Called when a FileInputStream is being finalized, i.e. it was
-     * reclaimed by the garbage collector (possibly without being closed).
+     * A stream is being finalized: it is being cleaned up by the garbage
+     * collector. Print the stream and its file descriptor.
      */
     @OnMethod(clazz = "java.io.FileInputStream", method = "finalize")
-    public static void onFinalize(@Self FileInputStream me) {
-        println(concat("finalizing ", str(me)));
-        printStreamFields(me);
-        println("==========================");
+    public static void streamFinalizing(@Self Object stream) {
+        println("finalize() called on " + str(stream));
+        printStreamFields(stream);
+        printSeparator();
     }
 
     /**
-     * Called when a FileInputStream is closed explicitly. The stack shows
-     * the code that closed it.
+     * A stream is being closed properly. Print the stream, its file
+     * descriptor, and where the close came from.
      */
     @OnMethod(clazz = "java.io.FileInputStream", method = "close")
-    public static void onClose(@Self FileInputStream me) {
-        println(concat("closing ", str(me)));
-        println(concat("thread: ", str(Threads.currentThread())));
-        printStreamFields(me);
-        Threads.jstack();
-        println("==========================");
+    public static void streamClosing(@Self Object stream) {
+        println("close() called on " + str(stream));
+        println("called from thread " + str(currentThread()));
+        printStreamFields(stream);
+        printStack();
+        printSeparator();
     }
 
-    // Prints the fields of the stream and the fields of its "fd" value.
-    private static void printStreamFields(FileInputStream stream) {
-        printFields(stream);
-        printFields(get(fdField, stream));
+    /** Prints the stream's fields and the fields of its private fd field. */
+    private static void printStreamFields(Object stream) {
+        fields.printFields(stream);
+        fields.printFields(fields.get("fd", stream));
+    }
+
+    /** Prints the line that ends each report: 40 '-' characters. */
+    private static void printSeparator() {
+        println("----------" + "----------" + "----------" + "----------");
     }
 }
 ```
 
-- The separator line is a row of `=` characters; the message texts ("finalizing ...", "closing ...", "thread: ...") are my own wording.
-- The `close()` probe matches by name only, which covers the single no-argument `close()` overload.
-- The code shared by the two handlers (printing the stream's fields and the fields of its `fd`) is in a `private static` helper.
+- Probes match by method name only (`finalize`, `close`) with no `type`, because each is a single no-argument method on `FileInputStream`.
+- The thread is printed with `str(currentThread())`, not `threadName(...)`.
+- The code shared by both handlers is in two `private static` helpers, `printStreamFields` and `printSeparator`.
+- The separator is built from four 10-dash pieces so a reader can see it is 40 characters long.

@@ -1,37 +1,41 @@
 ```java
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
+import io.btrace.memory.MemoryService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.println;
 
 /**
- * This sample prints the memory usage of the traced JVM every 4 seconds.
- * Each report contains a heading and the current heap usage, followed by
- * a heading and the current non-heap usage.
+ * Prints the memory usage of the traced JVM every 4 seconds: first the heap
+ * usage, then the non-heap usage, each under its own heading.
  * <p>
- * The script needs no arguments; attach it to any running JVM.
+ * The memory figures come from the {@code btrace-memory} extension, which
+ * ships with BTrace and needs no setup.
  * <p>
- * You can extend this sample to do more. For example, you could check the
- * used heap against a limit and call {@code Sys.Memory.dumpHeap(fileName)}
- * to write a heap dump once usage goes past that limit.
+ * This sample is a good starting point for your own memory checks. For
+ * example, you could compare the heap usage against a limit and dump the
+ * heap once usage goes past it.
  */
 @BTrace
 public class Memory {
+    // Filled in by BTrace; reads the JVM's heap and non-heap usage.
+    @Injected
+    private static MemoryService memory;
 
     /**
-     * Runs every 4 seconds (4000 ms) and prints the heap and non-heap
-     * memory usage of the traced JVM.
+     * Runs every 4000 ms and prints the current heap and non-heap usage.
      */
     @OnTimer(4000)
-    public static void printMem() {
-        println("Heap:");
-        println(Sys.Memory.heapUsage());
-        println("Non-Heap:");
-        println(Sys.Memory.nonHeapUsage());
+    public static void reportMemory() {
+        println("heap usage:");
+        println(memory.heapUsage());
+        println("non-heap usage:");
+        println(memory.nonHeapUsage());
     }
 }
 ```
 
-- The handler is named `printMem`. The headings are `"Heap:"` and `"Non-Heap:"`.
-- Each `MemoryUsage` value is printed with `println(Object)`. This uses the value's own string form and does not format it any further.
-- No blank line or separator goes between the reports.
+- Each `MemoryUsage` is printed with `println(Object)`, which uses its standard `toString()` form. I did not format the individual fields.
+- No blank line is printed between reports. The spec lists only the four lines.
+- The heap-dump idea appears only in the class comment as a suggestion. It is not implemented.

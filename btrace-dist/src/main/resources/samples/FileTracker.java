@@ -19,7 +19,6 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.core.annotations.Self;
 import io.btrace.core.annotations.TLS;
 
 import java.io.File;
@@ -27,81 +26,74 @@ import java.io.File;
 import static io.btrace.BTrace.*;
 
 /**
- * Prints the files a Java application opens for reading and writing.
+ * Prints the files that the traced Java application opens through
+ * {@code java.io.FileInputStream} and {@code java.io.FileOutputStream}.
  *
- * <p>The script traces two constructors:
+ * <p>Two constructors are traced:
  * <ul>
- *   <li>{@code java.io.FileInputStream(java.io.File)} reports a file opened for reading.</li>
- *   <li>{@code java.io.FileOutputStream(java.io.File, boolean)} reports a file opened for
- *       writing.</li>
+ *   <li>{@code FileInputStream(File)}: the file is reported as opened for reading;</li>
+ *   <li>{@code FileOutputStream(File, boolean)}: the file is reported as opened for writing.</li>
  * </ul>
- * The other {@code File}-based and {@code String}-based constructors of these classes delegate
- * to the two above, so they are covered as well.
+ * The other {@code File}- and {@code String}-based constructors of these classes delegate to
+ * these two, so files opened through them are reported as well.
  *
- * <p>The file is recorded on constructor entry in a per-thread ({@code @TLS}) field. It is
- * printed, and the field cleared, only when the constructor returns. A constructor that fails,
- * for example because the file does not exist, throws instead of returning, so it is not
- * reported.
+ * <p>The file is recorded in a per-thread field when a constructor starts and is printed only
+ * when that constructor returns. A constructor that fails, for example because the file does
+ * not exist, does not reach its return point, so the file is not reported.
  *
- * <p>Streams created from a {@code java.io.FileDescriptor} are not reported, because no
- * {@code File} is involved.
+ * <p>Streams created from a {@code java.io.FileDescriptor} are not reported, because no file
+ * name is passed to those constructors.
+ *
+ * <p>The sample needs no extensions and no special setup.
  */
 @BTrace
 public class FileTracker {
-    // The file passed to the FileInputStream constructor that is running on this thread.
-    @TLS
-    private static File inFile;
-
-    // The file passed to the FileOutputStream constructor that is running on this thread.
-    @TLS
-    private static File outFile;
 
     /**
-     * Entry of FileInputStream(File): remember the file until the constructor returns.
+     * The file whose stream is being constructed on the current thread, as text. It is set
+     * when a traced constructor starts and is cleared when that constructor returns.
      */
-    @OnMethod(clazz = "java.io.FileInputStream", method = "<init>",
-              type = "void (java.io.File)")
-    public static void onNewFileInputStream(@Self Object self, File f) {
-        inFile = f;
+    @TLS
+    private static String openedFile;
+
+    /**
+     * Runs when a {@code FileInputStream(File)} constructor starts: remember the file.
+     */
+    @OnMethod(clazz = "java.io.FileInputStream", method = "<init>")
+    public static void inputStreamOpening(File file) {
+        openedFile = str(file);
     }
 
     /**
-     * Normal return of FileInputStream(File): the file is open for reading.
+     * Runs just before the {@code FileInputStream(File)} constructor returns normally: the
+     * file is now open for reading.
      */
     @OnMethod(clazz = "java.io.FileInputStream", method = "<init>",
               type = "void (java.io.File)",
               location = @Location(Kind.RETURN))
-    public static void onNewFileInputStreamReturn() {
-        if (inFile != null) {
-            report("opened for reading: ", inFile);
-            inFile = null;
-        }
+    public static void inputStreamOpened() {
+        println("input stream opened on " + openedFile);
+        openedFile = null;
     }
 
     /**
-     * Entry of FileOutputStream(File, boolean): remember the file until the constructor returns.
+     * Runs when a {@code FileOutputStream(File, boolean)} constructor starts: remember the
+     * file. The {@code append} flag is only needed to select this constructor.
      */
-    @OnMethod(clazz = "java.io.FileOutputStream", method = "<init>",
-              type = "void (java.io.File, boolean)")
-    public static void onNewFileOutputStream(@Self Object self, File f, boolean append) {
-        outFile = f;
+    @OnMethod(clazz = "java.io.FileOutputStream", method = "<init>")
+    public static void outputStreamOpening(File file, boolean append) {
+        openedFile = str(file);
     }
 
     /**
-     * Normal return of FileOutputStream(File, boolean): the file is open for writing.
+     * Runs just before the {@code FileOutputStream(File, boolean)} constructor returns
+     * normally: the file is now open for writing.
      */
     @OnMethod(clazz = "java.io.FileOutputStream", method = "<init>",
               type = "void (java.io.File, boolean)",
               location = @Location(Kind.RETURN))
-    public static void onNewFileOutputStreamReturn() {
-        if (outFile != null) {
-            report("opened for writing: ", outFile);
-            outFile = null;
-        }
-    }
-
-    // Prints one line: the message followed by the file.
-    private static void report(String message, File f) {
-        println(concat(message, str(f)));
+    public static void outputStreamOpened() {
+        println("output stream opened on " + openedFile);
+        openedFile = null;
     }
 }
