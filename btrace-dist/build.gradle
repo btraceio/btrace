@@ -1227,11 +1227,13 @@ def addPomDetails(node, name) {
     def licenseNode = licensesNode.appendNode('license')
     licenseNode.appendNode('name', 'The Apache License, Version 2.0')
     licenseNode.appendNode('url', 'https://www.apache.org/licenses/LICENSE-2.0.txt')
-    // the embedded btrace-jvmstat and btrace-jmx extensions
+    // the embedded btrace-jvmstat and btrace-jmx extensions, and the BTraceUtils compatibility stub
     def gplNode = licensesNode.appendNode('license')
     gplNode.appendNode('name', 'GNU General Public License, version 2, with the Classpath Exception')
     gplNode.appendNode('url', 'https://openjdk.org/legal/gplv2+ce.html')
-    gplNode.appendNode('comments', 'Applies to the embedded btrace-jvmstat and btrace-jmx extensions')
+    gplNode.appendNode('comments',
+            'Applies to the embedded btrace-jvmstat and btrace-jmx extensions and to the'
+                    + ' io.btrace.core.BTraceUtils compatibility class')
 
     def developerNode = node.appendNode('developers').appendNode('developer')
     developerNode.appendNode('id', 'jbachorik')

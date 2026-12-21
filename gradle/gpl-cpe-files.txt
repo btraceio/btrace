@@ -10,10 +10,13 @@
 #   1. Files whose code is at least 30% A. Sundararajan (Sun Microsystems) lines by
 #      `git blame -w -M -C -C`, counting non-blank, non-comment, non-import lines and ignoring
 #      trivial lines such as `}` or `@Override`. Each header is the file's own header from
-#      7176e0e5^, restored verbatim.
+#      7176e0e5^, restored verbatim. One file is here for another reason:
+#      btrace-legacy-api/.../BTraceUtils.java was regenerated in a7c6f832 as a stub of native
+#      methods, so blame now credits almost none of its code lines to Sun, but its 533 signatures
+#      are those of the Sun-era BTraceUtils.java it replaces. It keeps that file's header.
 #   2. Test scripts that never lost their original header. They are not shipped in any
 #      release artifact and keep that header as it is.
-# 1. Files with at least 30% Sun Microsystems code
+# 1. Files with at least 30% Sun Microsystems code, and the BTraceUtils stub
 btrace-legacy-api/src/main/java/io/btrace/core/BTraceUtils.java
 integration-tests/src/test/btrace/ThreadStart.java
 

@@ -165,7 +165,7 @@ BTrace is an open-source project welcoming contributions. To contribute:
 
 - **Current Version**: Check [GitHub Releases](https://github.com/btraceio/btrace/releases/latest)
 - **Java Compatibility**: BTrace 3.0 runs on Java 8–27+. Running BTrace against a JVM older than Java 17 is deprecated: it continues to work throughout 3.x but emits a deprecation warning. Support for Java < 17 will be removed in the next major release (4.0). See the [migration guide](Migration-2.x-to-3.0.md) and [JDK Compatibility](JDKCompatibility.md) for the tested JDK matrix.
-- **License**: Apache License 2.0
+- **License**: Apache License 2.0, with the exceptions listed in the [README](../README.md#license)
 
 ## Documentation Feedback
 

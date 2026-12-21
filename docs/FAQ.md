@@ -919,6 +919,7 @@ See the [Contributing Guide](../CONTRIBUTING.md) for details.
 
 ## License
 BTrace is licensed under the Apache License 2.0. See [LICENSE](../LICENSE) for details. The
-`btrace-jvmstat` and `btrace-jmx` extensions are the exception: they carry code originally written
-at Sun Microsystems and are licensed under GPLv2 with the Classpath Exception; each ships its own
-LICENSE and NOTICE.
+exceptions, licensed under GPLv2 with the Classpath Exception, are the `btrace-jvmstat` and
+`btrace-jmx` extensions (each ships its own LICENSE and NOTICE) and the files listed in
+[NOTICE](../NOTICE), among them the `BTraceUtils` compatibility class that `btrace.jar` contains
+for compiling older scripts. See the [README](../README.md#license).

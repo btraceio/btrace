@@ -205,7 +205,7 @@ the maps and atomic counters of `CollectionsService` from `btrace-utils` (see
 
 ## License
 
-BTrace 3.0 is licensed under the **Apache License, Version 2.0** (previously GPLv2 with the Classpath Exception). Since 3.1 the `btrace-jvmstat` and `btrace-jmx` extensions, which carry code originally written at Sun Microsystems, are licensed under GPLv2 with the Classpath Exception (see [above](#perf-counters-property-and-dtrace)).
+BTrace 3.0 is licensed under the **Apache License, Version 2.0** (previously GPLv2 with the Classpath Exception). Since 3.1 the `btrace-jvmstat` and `btrace-jmx` extensions, which carry code originally written at Sun Microsystems, are licensed under GPLv2 with the Classpath Exception (see [above](#perf-counters-property-and-dtrace)), and so is the `BTraceUtils` compatibility class that `btrace.jar` contains for compiling older scripts (see [above](#btraceutils-removed-in-31) and [NOTICE](../NOTICE)).
 
 ## Java Support Policy
 

@@ -15,7 +15,7 @@ A. Sundararajan, Copyright (c) 2008, 2016, Oracle and/or its affiliates. They ar
 the GNU General Public License version 2 with the "Classpath" exception, not the Apache License;
 each ships its LICENSE and NOTICE.
 
-Files containing original Sun Microsystems code:
+Source files under the GNU GPL version 2 with the Classpath Exception:
 
   btrace-legacy-api/src/main/java/io/btrace/core/BTraceUtils.java
   integration-tests/src/test/btrace/ThreadStart.java

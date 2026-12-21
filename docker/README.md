@@ -386,8 +386,9 @@ docker build -t ghcr.io/btraceio/btrace:local-distroless -f Dockerfile.distroles
 ## License
 
 BTrace is licensed under the Apache License, Version 2.0. The bundled `btrace-jvmstat` and
-`btrace-jmx` extensions are licensed under GPLv2 with the Classpath Exception; the image label
-`org.opencontainers.image.licenses` says so.
+`btrace-jmx` extensions, and the files listed in the distribution's NOTICE (among them the
+`BTraceUtils` compatibility class inside `btrace.jar`), are licensed under GPLv2 with the Classpath
+Exception; the image label `org.opencontainers.image.licenses` says so.
 
 ## Links
 
