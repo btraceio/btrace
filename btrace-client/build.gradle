@@ -46,3 +46,37 @@ jar {
         )
     }
 }
+
+// `btracex verifier install` checks the downloaded btrace-verify zip against this SHA-256, built
+// from the same sources as this client, so the verifier is anchored in the distribution itself.
+evaluationDependsOn(':btrace-verify')
+def verifierZip = project(':btrace-verify').tasks.named('btraceVerifyZip', Zip)
+def generateVerifierPin = tasks.register('generateVerifierPin') {
+    def outDir = layout.buildDirectory.dir('generated/verifier-pin')
+    def zipFile = verifierZip.flatMap { it.archiveFile }
+    def version = project.version.toString()
+    inputs.file(zipFile)
+    inputs.property('version', version)
+    outputs.dir(outDir)
+    doLast {
+        def f = zipFile.get().asFile
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        f.withInputStream { s ->
+            byte[] buf = new byte[65536]
+            int n
+            while ((n = s.read(buf)) > 0) {
+                md.update(buf, 0, n)
+            }
+        }
+        def hex = md.digest().collect { String.format('%02x', it & 0xff) }.join()
+        def props = new File(outDir.get().asFile, 'io/btrace/extcli/verifier.properties')
+        props.parentFile.mkdirs()
+        props.text = "asset=${f.name}\nsha256=${hex}\nversion=${version}\n"
+    }
+}
+sourceSets.main.resources.srcDir(generateVerifierPin)
+
+tasks.named('test') {
+    dependsOn verifierZip
+    systemProperty 'btrace.verify.zip', verifierZip.get().archiveFile.get().asFile.absolutePath
+}

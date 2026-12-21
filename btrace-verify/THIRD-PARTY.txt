@@ -1,0 +1,45 @@
+# Third-party libraries in btrace-verify-<version>.zip, with the license each declares in its
+# Maven POM, its parent POM, or (where neither declares one) the LICENSE file its jar ships. Their license and notice files are under licenses/<jar>/.
+# The build fails when this list and the resolved runtime dependencies differ.
+com.google.api.grpc:proto-google-common-protos:2.78.0	Apache-2.0
+com.google.code.findbugs:jsr305:3.0.2	The Apache Software License, Version 2.0
+com.google.code.gson:gson:2.14.0	Apache-2.0
+com.google.errorprone:error_prone_annotations:2.50.0	Apache 2.0
+com.google.guava:failureaccess:1.0.3	Apache License, Version 2.0
+com.google.guava:guava:33.6.0-android	Apache License, Version 2.0 (Gradle module metadata selects its guava-33.6.0-jre.jar)
+com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava	The Apache Software License, Version 2.0
+com.google.http-client:google-http-client-apache-v5:2.2.0	The Apache Software License, Version 2.0
+com.google.http-client:google-http-client-gson:2.2.0	The Apache Software License, Version 2.0
+com.google.http-client:google-http-client:2.2.0	The Apache Software License, Version 2.0
+com.google.j2objc:j2objc-annotations:3.1	Apache License, Version 2.0
+com.google.protobuf:protobuf-java-util:4.36.2	BSD-3-Clause
+com.google.protobuf:protobuf-java:4.36.2	BSD-3-Clause
+commons-codec:commons-codec:1.11	Apache License, Version 2.0
+dev.sigstore:sigstore-java:2.4.0	Apache-2.0
+io.github.erdtman:java-json-canonicalization:1.1	Apache License, Version 2.0
+io.grpc:grpc-api:1.85.0	Apache 2.0
+io.grpc:grpc-context:1.85.0	Apache 2.0
+io.grpc:grpc-protobuf-lite:1.85.0	Apache 2.0
+io.grpc:grpc-protobuf:1.85.0	Apache 2.0
+io.grpc:grpc-stub:1.85.0	Apache 2.0
+io.opencensus:opencensus-api:0.31.1	The Apache License, Version 2.0
+io.opencensus:opencensus-contrib-http-util:0.31.1	The Apache License, Version 2.0
+org.apache.httpcomponents.client5:httpclient5:5.3.1	Apache License, Version 2.0
+org.apache.httpcomponents.core5:httpcore5-h2:5.2.4	Apache License, Version 2.0
+org.apache.httpcomponents.core5:httpcore5:5.2.5	Apache License, Version 2.0
+org.apache.httpcomponents:httpclient:4.5.14	Apache License, Version 2.0
+org.apache.httpcomponents:httpcore:4.4.16	Apache License, Version 2.0
+org.bouncycastle:bcpkix-jdk18on:1.86	Bouncy Castle Licence
+org.bouncycastle:bcprov-jdk18on:1.86	Bouncy Castle Licence
+org.bouncycastle:bcutil-jdk18on:1.86	Bouncy Castle Licence
+org.codehaus.mojo:animal-sniffer-annotations:1.27	MIT License
+org.jspecify:jspecify:1.0.0	The Apache License, Version 2.0
+org.slf4j:slf4j-api:1.7.36	MIT License
+#
+# License texts in licenses/ that the jars above do not ship themselves, taken verbatim from:
+#   Apache-2.0.txt             https://www.apache.org/licenses/LICENSE-2.0.txt
+#   protobuf-BSD-3-Clause.txt  https://github.com/protocolbuffers/protobuf/blob/v36.2/LICENSE
+#                              (protobuf-java and protobuf-java-util 4.36.2)
+#   slf4j-MIT.txt              https://github.com/qos-ch/slf4j/blob/v_1.7.36/LICENSE.txt
+#   animal-sniffer-MIT.txt     https://github.com/mojohaus/animal-sniffer/blob/animal-sniffer-1.27/LICENSE
+# Everything else is covered by Apache-2.0.txt or by the files under licenses/<jar>/.

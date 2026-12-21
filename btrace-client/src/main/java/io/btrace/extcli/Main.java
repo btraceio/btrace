@@ -73,9 +73,55 @@ public final class Main {
         }
         runInstall(Arrays.copyOfRange(args, 1, args.length));
         break;
+      case "verifier":
+        runVerifier(Arrays.copyOfRange(args, 1, args.length));
+        break;
       default:
         err("Unknown command: " + cmd);
         usage();
+    }
+  }
+
+  private static void runVerifier(String[] args) throws IOException {
+    String sub = args.length > 0 ? args[0] : "status";
+    VerifierBundle bundle = VerifierBundle.pinned();
+    switch (sub) {
+      case "install":
+        String from = null;
+        for (int i = 1; i < args.length; i++) {
+          if (args[i].equals("--from") && i + 1 < args.length) {
+            from = args[++i];
+          } else {
+            err("Unknown option: " + args[i]);
+            usage();
+            System.exit(2);
+            return;
+          }
+        }
+        try {
+          bundle.install(from, new HttpsFetcher(), System.out);
+        } catch (IOException e) {
+          err(e.getMessage());
+          System.exit(1);
+        }
+        break;
+      case "status":
+        System.out.println("Verifier bundle: " + bundle.asset + " (SHA-256 " + bundle.sha256 + ")");
+        System.out.println(
+            "Installed      : " + (bundle.installed() ? "yes, in " + bundle.installDir() : "no"));
+        System.out.println(
+            "Usable here    : "
+                + (VerifierBundle.javaMajor() >= 11
+                    ? "yes (Java " + VerifierBundle.javaMajor() + ")"
+                    : "no, needs Java 11+; the gh CLI is used instead"));
+        if (!bundle.installed()) {
+          System.out.println("Install it with: btracex verifier install");
+        }
+        break;
+      default:
+        err("Unknown verifier subcommand: " + sub);
+        usage();
+        System.exit(2);
     }
   }
 
@@ -180,7 +226,9 @@ public final class Main {
             + "  btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]\n"
             + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]\n"
             + "  btracex install <groupId:artifactId:version|zip|https-url> [--repo <url> ...]"
-            + " [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--dry-run]\n");
+            + " [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--dry-run]\n"
+            + "  btracex verifier status\n"
+            + "  btracex verifier install [--from <zip|https-url>]\n");
   }
 
   private static void err(String s) {
