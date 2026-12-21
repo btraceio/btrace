@@ -1,0 +1,10 @@
+started:        2026-12-21T10:01:15Z
+finished:       2026-12-21T10:01:25Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.AisSe6do5n (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ cli-args/AgentArgsParser.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         cli-args/AgentArgsParser.prompt.md sha256=c0938f6e7d116eac1c510251976ebe36326a55f2b45f66d178b4364f6bb2c7d3
+reply:          cli-args/AgentArgsParser.output.md sha256=1c5a282202d5c8b7f1abfaddba9bef35e998c2c0c5f49c74ebe0db0bad6fd5e5

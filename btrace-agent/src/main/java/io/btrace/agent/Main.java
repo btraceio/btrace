@@ -1023,30 +1023,7 @@ public final class Main {
    * {@code help} stays a key of its own.
    */
   static ArgsMap parseAgentArgs(String args) {
-    if (args == null) {
-      args = "";
-    }
-    String[] pairs = KV_PATTERN.split(args);
-    ArgsMap map = new ArgsMap();
-    String listKey = null;
-    for (String s : pairs) {
-      int i = s.indexOf('=');
-      String key, value = "";
-      if (i != -1) {
-        key = s.substring(0, i).trim();
-        if (i + 1 < s.length()) {
-          value = s.substring(i + 1).trim();
-        }
-      } else if (listKey != null && !HELP.equals(s.trim())) {
-        map.put(listKey, map.get(listKey) + "," + s.trim());
-        continue;
-      } else {
-        key = s;
-      }
-      map.put(key, value);
-      listKey = LIST_VALUED_KEYS.contains(key) ? key : null;
-    }
-    return map;
+    return AgentArgsParser.parse(args, LIST_VALUED_KEYS, HELP);
   }
 
   private static void parseArgs() throws ClassNotFoundException {

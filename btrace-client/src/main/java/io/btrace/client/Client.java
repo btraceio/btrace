@@ -47,7 +47,6 @@ import io.btrace.core.comm.SocketKeepAlive;
 import io.btrace.core.comm.StatusCommand;
 import io.btrace.core.comm.WireProtocol;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -609,47 +608,9 @@ public class Client {
         Thread.currentThread().setContextClassLoader(prevCl);
         System.setProperty("java.class.path", prevSysCp);
       }
-      if (classes == null) {
-        log.error("btrace compilation for script {} failed!", fileName);
-        return null;
-      }
-
-      int size = classes.size();
-      if (size != 1) {
-        log.error("no classes or more than one class in script {}", fileName);
-        return null;
-      }
-      String name = classes.keySet().iterator().next();
-      byte[] code = classes.get(name);
-      if (log.isDebugEnabled()) {
-        log.debug("compiled {}", fileName);
-      }
-      return code;
+      return ScriptBytes.onlyClass(classes, fileName);
     } else if (fileName.endsWith(".class")) {
-      int codeLen = (int) file.length();
-      byte[] code = new byte[codeLen];
-      try {
-        if (log.isDebugEnabled()) {
-          log.debug("reading {}", fileName);
-        }
-        try (FileInputStream fis = new FileInputStream(file)) {
-          int off = 0;
-          int len = 0;
-          do {
-            len = fis.read(code, off, codeLen - off);
-            if (len > -1) {
-              off += len;
-            }
-          } while (off < codeLen && len != -1);
-        }
-        if (log.isDebugEnabled()) {
-          log.debug("read {}", fileName);
-        }
-        return code;
-      } catch (IOException exp) {
-        err.println(exp.getMessage());
-        return null;
-      }
+      return ScriptBytes.readClassFile(file, err);
     } else {
       err.println("BTrace script has to be a .java or a .class");
       return null;
@@ -719,22 +680,7 @@ public class Client {
       Thread.currentThread().setContextClassLoader(prevCl);
       System.setProperty("java.class.path", prevSysCp);
     }
-    if (classes == null) {
-      log.error("btrace compilation for script {} failed!", scriptName);
-      return null;
-    }
-
-    int size = classes.size();
-    if (size != 1) {
-      log.error("no classes or more than one class in script {}", scriptName);
-      return null;
-    }
-    String name = classes.keySet().iterator().next();
-    byte[] code = classes.get(name);
-    if (log.isDebugEnabled()) {
-      log.debug("compiled {}", scriptName);
-    }
-    return code;
+    return ScriptBytes.onlyClass(classes, scriptName);
   }
 
   /**
