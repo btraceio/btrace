@@ -98,6 +98,26 @@ public class AgentStartupScriptIntegrationTest extends RuntimeTest {
     }
   }
 
+  /**
+   * A startup probe on the JDK's own read methods also matches the agent's reads of {@code
+   * btrace.jar}. Running it in the middle of such a read loaded more classes from the jar on the
+   * same thread and moved the jar's read position, so the agent failed to start with {@code
+   * ZipException: invalid distance too far back}.
+   */
+  @Test
+  void startupProbeOnJdkReadsDoesNotBreakAgentClassLoading() throws Exception {
+    Path probe =
+        Paths.get(System.getProperty("project.dir"))
+            .resolve("build/classes/btrace/IoReadArgsProbe.class");
+    assertTrue(Files.isRegularFile(probe), "compiled test probe missing: " + probe);
+    String output = launch(probe.toString(), "stdout=true", 500);
+    assertTrue(
+        !output.contains("invalid distance too far back")
+            && !output.contains("Initialization failed"),
+        "the agent failed while a probe traced its own jar reads:\n" + output);
+    assertTrue(output.contains("io-read "), "the probe traced no read:\n" + output);
+  }
+
   private static final String METRICS_PROBE =
       "import io.btrace.core.annotations.*;\n"
           + "import io.btrace.metrics.MetricsService;\n"
