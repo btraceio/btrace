@@ -34,8 +34,7 @@ import org.junit.jupiter.api.Test;
  * BTraceRuntimeImplBaseTest}.
  */
 class SpeculationCharacterizationTest {
-  private final BTraceRuntimeImplBase.SpeculativeQueueManager manager =
-      new BTraceRuntimeImplBase.SpeculativeQueueManager();
+  private final SpeculativeQueueManager manager = new SpeculativeQueueManager();
   private final CommandQueue result = new CommandQueue(1 << 17);
 
   private static List<Command> drain(CommandQueue queue) {
@@ -65,7 +64,7 @@ class SpeculationCharacterizationTest {
     assertEquals(1, manager.speculation());
     assertEquals(2, manager.speculation());
     assertEquals(3, manager.speculativeQueueCountForTest());
-    assertEquals(0, new BTraceRuntimeImplBase.SpeculativeQueueManager().speculation());
+    assertEquals(0, new SpeculativeQueueManager().speculation());
   }
 
   @Test

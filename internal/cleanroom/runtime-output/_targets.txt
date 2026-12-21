@@ -1,0 +1,3 @@
+btrace-runtime/src/main/java/io/btrace/runtime/SpeculativeQueueManager.java
+btrace-runtime/src/main/java/io/btrace/runtime/ScriptOutputPaths.java
+btrace-core/src/main/java/io/btrace/core/comm/MessageCommand.java

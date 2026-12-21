@@ -1,0 +1,10 @@
+started:        2026-12-21T11:12:32Z
+finished:       2026-12-21T11:12:55Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.KTb6XpTFie (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ runtime-output/SpeculativeQueueManager.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         runtime-output/SpeculativeQueueManager.prompt.md sha256=08b7955d70eab77e711060696dcd3398f81d909083903d5a734a8241d0ec3ac2
+reply:          runtime-output/SpeculativeQueueManager.output.md sha256=35d18bd19a5862c1bf77e57d998dc828172c104dbab67aa2289afe572b097fb3

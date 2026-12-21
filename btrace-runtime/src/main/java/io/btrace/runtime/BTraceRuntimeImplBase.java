@@ -31,7 +31,6 @@ import io.btrace.core.handlers.EventHandler;
 import io.btrace.core.handlers.ExitHandler;
 import io.btrace.core.handlers.LowMemoryHandler;
 import io.btrace.core.handlers.TimerHandler;
-import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
@@ -57,19 +56,16 @@ import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 import javax.management.ListenerNotFoundException;
 import javax.management.NotificationEmitter;
 import javax.management.NotificationListener;
 import javax.management.openmbean.CompositeData;
 import org.jctools.queues.MessagePassingQueue;
-import org.jctools.queues.atomic.MpmcAtomicArrayQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -195,155 +191,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   // Command queue for the client
   private final CommandQueue queue;
-
-  static final class SpeculativeQueueManager {
-    // maximum number of speculative buffers
-    private static final int MAX_SPECULATIVE_BUFFERS = Short.MAX_VALUE;
-    // per buffer message limit
-    private static final int MAX_SPECULATIVE_MSG_LIMIT = Short.MAX_VALUE;
-    // next speculative buffer id
-    private int nextSpeculationId;
-    // speculative buffers map
-    private final ConcurrentHashMap<Integer, MpmcAtomicArrayQueue<Command>> speculativeQueues;
-    // per thread current speculative buffer id
-    private final ThreadLocal<Integer> currentSpeculationId;
-    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
-    private volatile boolean closed;
-    private volatile TestHook testHook;
-
-    interface TestHook {
-      void afterOpenCheck(String operation);
-    }
-
-    SpeculativeQueueManager() {
-      speculativeQueues = new ConcurrentHashMap<>();
-      currentSpeculationId = new ThreadLocal<>();
-    }
-
-    void clear(CommandQueue result) {
-      lifecycleLock.writeLock().lock();
-      try {
-        closed = true;
-        speculativeQueues.clear();
-        result.clear();
-      } finally {
-        lifecycleLock.writeLock().unlock();
-      }
-    }
-
-    int speculation() {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return -1;
-        afterOpenCheck("speculation");
-        int nextId = getNextSpeculationId();
-        if (nextId != -1) {
-          speculativeQueues.put(nextId, new MpmcAtomicArrayQueue<>(MAX_SPECULATIVE_MSG_LIMIT));
-        }
-        return nextId;
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void send(Command cmd, CommandQueue result) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("send");
-        Integer curId = currentSpeculationId.get();
-        if ((curId != null) && (cmd.getType() != Command.EXIT)) {
-          MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(curId);
-          if (sb != null) {
-            if (!sb.offer(cmd)) {
-              sb.clear();
-              sb.offer(MessageCommand.line("speculative buffer overflow: " + curId));
-            }
-            return;
-          }
-        }
-        result.enqueue(cmd);
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void speculate(int id) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("speculate");
-        validateId(id);
-        currentSpeculationId.set(id);
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void commit(int id, CommandQueue result) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("commit");
-        validateId(id);
-        currentSpeculationId.set(null);
-        MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(id);
-        if (sb != null) {
-          result.addAll(sb);
-          sb.clear();
-          speculativeQueues.remove(id);
-        }
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void discard(int id) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("discard");
-        validateId(id);
-        currentSpeculationId.set(null);
-        MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(id);
-        if (sb != null) {
-          sb.clear();
-          speculativeQueues.remove(id);
-        }
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    // -- Internals only below this point
-    void setTestHook(TestHook testHook) {
-      this.testHook = testHook;
-    }
-
-    int speculativeQueueCountForTest() {
-      return speculativeQueues.size();
-    }
-
-    private void afterOpenCheck(String operation) {
-      TestHook hook = testHook;
-      if (hook != null) {
-        hook.afterOpenCheck(operation);
-      }
-    }
-
-    private synchronized int getNextSpeculationId() {
-      if (nextSpeculationId == MAX_SPECULATIVE_BUFFERS) {
-        return -1;
-      }
-      return nextSpeculationId++;
-    }
-
-    private void validateId(int id) {
-      if (!speculativeQueues.containsKey(id)) {
-        throw new RuntimeException("invalid speculative buffer id: " + id);
-      }
-    }
-  }
 
   // per client speculative buffer manager
   private final SpeculativeQueueManager specQueueManager;
@@ -1048,26 +895,8 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   @Override
   public final String resolveFileName(String name) {
-    if (name.indexOf(File.separatorChar) != -1) {
-      throw new IllegalArgumentException("directories are not allowed");
-    }
-    StringBuilder buf = new StringBuilder();
-    buf.append('.');
-    buf.append(File.separatorChar);
-    buf.append("btrace");
-    if (args != null && args.size() > 0) {
-      String arg0 = args.get(0);
-      String sanitized = sanitizePathSegment(arg0);
-      if (!sanitized.isEmpty()) {
-        buf.append(sanitized);
-      }
-    }
-    buf.append(File.separatorChar);
-    buf.append(className);
-    new File(buf.toString()).mkdirs();
-    buf.append(File.separatorChar);
-    buf.append(name);
-    return buf.toString();
+    String firstArgument = args != null && args.size() > 0 ? args.get(0) : null;
+    return ScriptOutputPaths.resolve(name, firstArgument, className);
   }
 
   /**
@@ -1142,16 +971,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
         || name.startsWith("jdk.internal.")
         || name.startsWith("sun.reflect.")
         || name.startsWith("sun.invoke.");
-  }
-
-  private static String sanitizePathSegment(String s) {
-    if (s == null) return "";
-    // replace path separators and control chars with underscore; allow alnum, dash, underscore, dot
-    String sanitized = s.replace(File.separatorChar, '_').replace('/', '_').replace('\\', '_');
-    sanitized = sanitized.replaceAll("[^a-zA-Z0-9._-]", "_");
-    // collapse multiple underscores
-    sanitized = sanitized.replaceAll("_+", "_");
-    return sanitized;
   }
 
   private static void initMemoryPoolList() {
