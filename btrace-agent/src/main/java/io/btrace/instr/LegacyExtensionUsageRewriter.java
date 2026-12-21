@@ -149,8 +149,8 @@ final class LegacyExtensionUsageRewriter {
    * Rewrites a probe class file with the {@code Field} decision made by the caller.
    *
    * @param report whether to log what is dropped
-   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from
-   *     {@link #remapsFieldType}
+   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from {@link
+   *     #remapsFieldType}
    * @return the rewritten class bytes, or {@code bytes} itself when nothing needed rewriting
    */
   static byte[] rewrite(byte[] bytes, boolean report, boolean remapField) {

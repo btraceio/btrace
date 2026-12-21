@@ -738,8 +738,7 @@ public class BTraceProbePersisted implements BTraceProbe {
     fullData =
         ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData)));
     dataHolder =
-        ProbePackageMigrator.migrate(
-            ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder)));
+        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder)));
     rewriteLegacyUsage();
   }
 

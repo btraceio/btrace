@@ -215,8 +215,8 @@ final class BTraceUtilsCalls {
    * Predicate, boolean)} does, with the {@code Field} decision made by the caller: a persisted
    * probe makes it from its full class and applies it to its data holder class too.
    *
-   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from
-   *     {@link #remapsFieldType}
+   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from {@link
+   *     #remapsFieldType}
    */
   static boolean rewrite(
       ClassNode cn, Predicate<String> installed, boolean refuse, boolean remapField) {
@@ -280,8 +280,8 @@ final class BTraceUtilsCalls {
 
   /**
    * Refuses a probe whose {@code Field} becomes {@code FieldRef} but that also passes a {@code
-   * Field} to, or takes one from, code other than its own and {@code BTraceUtils}: after the
-   * remap that code would get a {@code FieldRef}.
+   * Field} to, or takes one from, code other than its own and {@code BTraceUtils}: after the remap
+   * that code would get a {@code FieldRef}.
    */
   private static void refuseDirectFieldUse(ClassNode cn) {
     for (MethodNode mn : cn.methods) {
