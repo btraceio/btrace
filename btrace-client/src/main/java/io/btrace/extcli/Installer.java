@@ -41,6 +41,13 @@ import java.util.Properties;
  * <p>Sources and what is checked for each:
  *
  * <ul>
+ *   <li>{@code gh:<owner>/<repo>@<tag>[/<asset>]}: the release's extension zip, which must match
+ *       the digest GitHub publishes for it and carry a GitHub artifact attestation (SLSA build
+ *       provenance) signed by a workflow of that repository run for that tag; for BTrace's own
+ *       repository, by its release workflow. The attestation is checked in process with the
+ *       installed {@link VerifierBundle}, or else with the {@code gh} CLI; with neither, the
+ *       install is refused. An extension installed from a GitHub repository is only replaced from
+ *       the same repository, unless {@code --replace-source} is given.
  *   <li>{@code groupId:artifactId:version}: downloaded over https from each {@code --repo} in turn;
  *       the zip must match the {@code .sha256} (or else {@code .sha1}) file published next to it.
  *   <li>A local {@code .zip} or an https URL: nothing can be checked, so these need {@code
@@ -65,6 +72,7 @@ final class Installer {
     boolean dryRun;
     boolean trustUnverified;
     String acceptLicense;
+    boolean replaceSource;
   }
 
   /** A downloaded or local zip, and what the request expects it to be. */
@@ -89,6 +97,8 @@ final class Installer {
   private final PrintStream out;
   private final PrintStream err;
   private final LicenseGate.Prompt prompt;
+  private GitHubSource github;
+  private List<GitHubSource.AttestationCheck> checks;
 
   Installer(
       Fetcher fetcher,
@@ -101,6 +111,13 @@ final class Installer {
     this.out = out;
     this.err = err;
     this.prompt = prompt;
+  }
+
+  /** Replaces the GitHub API client and the attestation checks, for tests. */
+  Installer withGitHub(GitHubSource github, List<GitHubSource.AttestationCheck> checks) {
+    this.github = github;
+    this.checks = checks;
+    return this;
   }
 
   static void install(String target, Options options) throws Exception {
@@ -137,6 +154,7 @@ final class Installer {
               + expected
               + "'; nothing was installed");
     }
+    checkSource(archive.id, fetched.origin, o);
     String accepted = LicenseGate.check(archive, o.acceptLicense, prompt, out);
     Properties record = new Properties();
     record.setProperty(SourceRecord.ORIGIN, fetched.origin);
@@ -162,6 +180,9 @@ final class Installer {
       throw new IllegalArgumentException(
           "Refusing " + target + ": btracex downloads over https only");
     }
+    if (lower.startsWith("gh:")) {
+      return fetchGitHub(GitHubSource.Target.parse(target), o);
+    }
     if (lower.startsWith("https://")) {
       if (o.dryRun) {
         out.println("[DRY-RUN] Would download: " + target + unverifiedNote(o));
@@ -185,7 +206,115 @@ final class Installer {
     throw new IllegalArgumentException(
         "Unrecognised target: '"
             + target
-            + "'. Expected an https URL, .zip path, or groupId:artifactId:version coordinate.");
+            + "'. Expected gh:<owner>/<repo>@<tag>, groupId:artifactId:version, an https URL"
+            + " or a .zip path.");
+  }
+
+  private Fetched fetchGitHub(GitHubSource.Target t, Options o) throws IOException {
+    GitHubSource gh = github != null ? github : GitHubSource.fromEnvironment(fetcher);
+    String identity = GitHubSource.identityRegex(t);
+    if (o.dryRun) {
+      out.println("[DRY-RUN] Would look up release " + t.tag + " of " + t.repository());
+      out.println("  " + gh.releaseUrl(t));
+      out.println("  attestation signer must match: " + identity);
+      return null;
+    }
+    GitHubSource.Asset asset = gh.findAsset(t);
+    String origin = "gh:" + t.repository() + "@" + t.tag + "/" + asset.name;
+    out.println("Downloading " + asset.name + " from release " + t.tag + " of " + t.repository());
+    Path zip = gh.download(asset);
+    String sha256 = HttpsFetcher.digest(zip, "SHA-256");
+    if (asset.sha256 != null) {
+      if (!asset.sha256.equals(sha256)) {
+        throw new IOException(
+            "SHA-256 of "
+                + asset.name
+                + " is "
+                + sha256
+                + " but "
+                + asset.digestSource
+                + " is "
+                + asset.sha256
+                + "; nothing was installed");
+      }
+      out.println("Checked SHA-256 against " + asset.digestSource);
+    }
+    List<String> bundles = gh.provenanceBundles(t, sha256);
+    if (bundles.isEmpty()) {
+      return unattested(
+          zip,
+          origin,
+          t.repository() + " publishes no build provenance attestation for " + asset.name,
+          o);
+    }
+    List<GitHubSource.AttestationCheck> usable =
+        checks != null ? checks : AttestationChecks.available();
+    if (usable.isEmpty()) {
+      return unattested(
+          zip,
+          origin,
+          "No attestation verifier can run here. " + AttestationChecks.howToEnable() + ".",
+          o);
+    }
+    GitHubSource.AttestationCheck check = usable.get(0);
+    try {
+      check.check(zip, sha256, bundles, t, identity);
+    } catch (Exception e) {
+      throw new IOException(
+          "The attestation of "
+              + asset.name
+              + " does not verify ("
+              + check.name()
+              + "): "
+              + e.getMessage()
+              + "\nExpected a signer matching "
+              + identity
+              + "; nothing was installed",
+          e);
+    }
+    out.println("Verified the build provenance attestation (" + check.name() + ")");
+    return new Fetched(
+        zip, null, origin, "GitHub attestation, " + check.name() + ", signer " + identity);
+  }
+
+  private Fetched unattested(Path zip, String origin, String why, Options o) throws IOException {
+    if (!o.trustUnverified) {
+      Files.deleteIfExists(zip);
+      throw new IOException(why + " Pass --trust-unverified to install it anyway.");
+    }
+    err.println("Warning: " + why + " Installed with only the SHA-256 checked.");
+    return new Fetched(zip, null, origin, UNVERIFIED);
+  }
+
+  /**
+   * Refuses to replace an extension installed from one GitHub repository with one from anywhere
+   * else, unless {@code --replace-source} is given.
+   */
+  private void checkSource(String id, String origin, Options o) throws IOException {
+    Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
+    Properties existing = SourceRecord.read(root.resolve(id));
+    String before =
+        existing != null ? sourceRepository(existing.getProperty(SourceRecord.ORIGIN)) : null;
+    if (before == null || o.replaceSource || before.equals(sourceRepository(origin))) {
+      return;
+    }
+    throw new IOException(
+        "Extension '"
+            + id
+            + "' was installed from "
+            + before
+            + "; this one comes from "
+            + origin
+            + ". Pass --replace-source to switch; nothing was installed");
+  }
+
+  /** {@code gh:owner/repo} for a GitHub origin, lower-cased; {@code null} for any other. */
+  static String sourceRepository(String origin) {
+    if (origin == null || !origin.startsWith("gh:")) {
+      return null;
+    }
+    int at = origin.indexOf('@');
+    return (at < 0 ? origin : origin.substring(0, at)).toLowerCase(Locale.ROOT);
   }
 
   private Fetched fetchCoordinate(String target, Options o) throws IOException {

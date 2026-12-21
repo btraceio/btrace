@@ -66,9 +66,10 @@ public final class Main {
       case "install":
         if (args.length < 2) {
           err(
-              "Missing coordinate or path. Usage: btracex install <group:artifact:version|zip|url>"
+              "Missing coordinate or path. Usage: btracex install"
+                  + " <gh:owner/repo@tag|group:artifact:version|zip|url>"
                   + " [--repo <url> ...] [--id <extId>] [--trust-unverified]"
-                  + " [--accept-license <spdx>] [--dry-run]");
+                  + " [--accept-license <spdx>] [--replace-source] [--dry-run]");
           System.exit(2);
         }
         runInstall(Arrays.copyOfRange(args, 1, args.length));
@@ -139,6 +140,8 @@ public final class Main {
         options.dryRun = true;
       } else if (a.equals("--trust-unverified")) {
         options.trustUnverified = true;
+      } else if (a.equals("--replace-source")) {
+        options.replaceSource = true;
       } else if (a.equals("--accept-license") && i + 1 < args.length) {
         options.acceptLicense = args[++i];
       } else if (a.startsWith("--")) {
@@ -225,8 +228,10 @@ public final class Main {
             + "  btracex list [--json]\n"
             + "  btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]\n"
             + "  btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]\n"
-            + "  btracex install <groupId:artifactId:version|zip|https-url> [--repo <url> ...]"
-            + " [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--dry-run]\n"
+            + "  btracex install <gh:owner/repo@tag[/asset]|groupId:artifactId:version|zip|https-url>"
+            + " [--repo <url> ...]\n"
+            + "                  [--id <extId>] [--trust-unverified] [--accept-license <spdx>]"
+            + " [--replace-source] [--dry-run]\n"
             + "  btracex verifier status\n"
             + "  btracex verifier install [--from <zip|https-url>]\n");
   }
