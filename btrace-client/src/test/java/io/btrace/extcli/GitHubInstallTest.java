@@ -137,6 +137,11 @@ class GitHubInstallTest {
         + "\",\"signatures\":[]}}";
   }
 
+  /** A digest that differs from {@code sha256} whatever its first digit. */
+  private static String otherDigest(String sha256) {
+    return (sha256.charAt(0) == '0' ? "1" : "0") + sha256.substring(1);
+  }
+
   private void attestations(String... bundles) throws IOException {
     StringBuilder sb = new StringBuilder("{\"attestations\":[");
     for (int i = 0; i < bundles.length; i++) {
@@ -164,7 +169,7 @@ class GitHubInstallTest {
     attestations(
         bundle("https://in-toto.io/attestation/release/v0.2", sha),
         bundle(GitHubSource.SLSA_PROVENANCE, sha),
-        bundle(GitHubSource.SLSA_PROVENANCE, "00" + sha.substring(2)));
+        bundle(GitHubSource.SLSA_PROVENANCE, otherDigest(sha)));
     installer().run("gh:acme/ext@v1.0.0", new Installer.Options());
 
     String identity = GitHubSource.identityRegex(GitHubSource.Target.parse("gh:acme/ext@v1.0.0"));

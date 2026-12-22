@@ -22,14 +22,22 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.jar.JarOutputStream;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -106,6 +114,149 @@ class VerifierBundleTest {
       assertEquals(11, VerifierBundle.javaMajor());
     } finally {
       System.setProperty("java.specification.version", saved);
+    }
+  }
+
+  /** A bundle pinned to {@code zip}'s own hash, so that zips other than the built one install. */
+  private VerifierBundle bundleFor(Path zip) throws IOException {
+    VerifierBundle pinned = VerifierBundle.pinned();
+    return new VerifierBundle(
+        pinned.asset,
+        HttpsFetcher.digest(zip, "SHA-256"),
+        pinned.version,
+        tempDir.resolve("verify/" + pinned.version));
+  }
+
+  private Path zipWith(String name, String... entries) throws IOException {
+    Path zip = tempDir.resolve(name);
+    try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip))) {
+      for (String e : entries) {
+        zos.putNextEntry(new ZipEntry(e));
+        if (e.endsWith(".jar")) {
+          zos.write(emptyJar());
+        } else if (!e.endsWith("/")) {
+          zos.write(e.getBytes(StandardCharsets.UTF_8));
+        }
+        zos.closeEntry();
+      }
+    }
+    return zip;
+  }
+
+  private static byte[] emptyJar() throws IOException {
+    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+    try (OutputStream os = new JarOutputStream(bos)) {
+      // no classes
+    }
+    return bos.toByteArray();
+  }
+
+  @Test
+  void missingLocalZipIsReported() throws Exception {
+    VerifierBundle b = bundle();
+    String missing = tempDir.resolve("nothing-here.zip").toString();
+    IOException e =
+        assertThrows(
+            IOException.class, () -> b.install(missing, fetcher, new PrintStream(out, true)));
+    assertEquals("No such file: " + missing, e.getMessage());
+    assertFalse(Files.exists(b.installDir()));
+  }
+
+  @Test
+  void plainHttpSourceIsRefusedByTheFetcher() throws Exception {
+    VerifierBundle b = bundle();
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () -> b.install("http://example.com/v.zip", fetcher, new PrintStream(out, true)));
+    assertTrue(e.getMessage().contains("https only"), e.getMessage());
+    assertFalse(Files.exists(b.installDir()));
+  }
+
+  @Test
+  void reinstallReplacesTheInstalledCopy() throws Exception {
+    VerifierBundle b = bundle();
+    b.install(builtZip().toString(), fetcher, new PrintStream(out, true));
+    Path stray = b.installDir().resolve("stray.txt");
+    Files.write(stray, new byte[] {1});
+    b.install(builtZip().toString(), fetcher, new PrintStream(out, true));
+    assertTrue(b.installed());
+    assertFalse(Files.exists(stray), "the old copy was not replaced");
+    assertNoStagingLeft(b);
+  }
+
+  @Test
+  void unsafeEntryInstallsNothing() throws Exception {
+    Path zip = zipWith("unsafe.zip", "lib/", "../outside.txt");
+    VerifierBundle b = bundleFor(zip);
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () -> b.install(zip.toString(), fetcher, new PrintStream(out, true)));
+    assertTrue(e.getMessage().contains("Unsafe zip entry name"), e.getMessage());
+    assertFalse(Files.exists(b.installDir()));
+    assertFalse(Files.exists(b.installDir().getParent().resolve("../outside.txt").normalize()));
+    assertNoStagingLeft(b);
+  }
+
+  @Test
+  void bundleWithoutTheVerifierCannotBeLoaded() throws Exception {
+    assumeTrue(VerifierBundle.javaMajor() >= 11, "the verifier is not loaded on Java 8");
+    Path zip = zipWith("empty.zip", "lib/", "lib/nothing.jar", "README.txt");
+    VerifierBundle b = bundleFor(zip);
+    b.install(zip.toString(), fetcher, new PrintStream(out, true));
+    assertTrue(b.installed());
+    assertTrue(Files.isRegularFile(b.installDir().resolve("README.txt")));
+    IOException e = assertThrows(IOException.class, b::load);
+    assertEquals(
+        "The installed verifier in " + b.installDir() + " cannot be loaded", e.getMessage());
+  }
+
+  @Test
+  void markerWithAnotherHashIsNotInstalled() throws Exception {
+    VerifierBundle b = bundle();
+    Files.createDirectories(b.installDir());
+    Files.write(
+        b.installDir().resolve(".btrace-verify.sha256"), "0000".getBytes(StandardCharsets.UTF_8));
+    assertFalse(b.installed());
+    assertNull(b.load());
+  }
+
+  @Test
+  void loadedVerifierThrowsItsOwnException() throws Exception {
+    assumeTrue(VerifierBundle.javaMajor() >= 11, "the verifier is not loaded on Java 8");
+    VerifierBundle b = bundle();
+    b.install(builtZip().toString(), fetcher, new PrintStream(out, true));
+    try (VerifierBundle.Loaded v = b.load()) {
+      assertNotNull(v);
+      // not a bundle: rejected while parsing, before anything is fetched
+      Exception e =
+          assertThrows(
+              Exception.class,
+              () -> v.verify(new byte[32], "not a bundle", ".*", GitHubSource.ISSUER));
+      assertFalse(e instanceof InvocationTargetException, e.toString());
+    }
+  }
+
+  @Test
+  void unparseableJavaVersionIsJava8() {
+    String saved = System.getProperty("java.specification.version");
+    try {
+      System.setProperty("java.specification.version", "nine");
+      assertEquals(8, VerifierBundle.javaMajor());
+      System.setProperty("java.specification.version", "17.0");
+      assertEquals(17, VerifierBundle.javaMajor());
+    } finally {
+      System.setProperty("java.specification.version", saved);
+    }
+  }
+
+  private static void assertNoStagingLeft(VerifierBundle b) throws IOException {
+    try (Stream<Path> s = Files.list(b.installDir().getParent())) {
+      s.forEach(
+          p ->
+              assertEquals(
+                  b.installDir().getFileName(), p.getFileName(), "left in the verify dir: " + p));
     }
   }
 }

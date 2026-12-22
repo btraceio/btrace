@@ -33,9 +33,11 @@ import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsS
 import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.types.BTraceDeque  # scripts' own collections are BTrace's marked types, so the service can tell them from application collections
 import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.types.BTraceMap  # scripts' own collections are BTrace's marked types, so the service can tell them from application collections
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.NumberDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.NumberMapDataCommand  # test of an impl class that sends that protocol command
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceDeque  # test that the service creates BTrace's marked collections
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceMap  # test that the service creates BTrace's marked collections
 import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/TextServiceImplTest.java:io.btrace.core.ArgsMap  # test passes the extensionCloseTest argument that close() reads through ExtensionContext.getArgs()
 import btrace-extensions/btrace-reflection/src/test/java/io/btrace/reflection/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
 split-package btrace-core/src/main/java/io/btrace/core:btrace-legacy-api  # the compile-only BTraceUtils stub keeps its io.btrace.core name so old scripts compile; btrace.jar ships it in the masked compile section, never next to core

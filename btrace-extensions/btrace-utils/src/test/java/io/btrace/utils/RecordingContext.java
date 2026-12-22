@@ -29,6 +29,7 @@ final class RecordingContext implements ExtensionContext {
   final List<Object> sent = new ArrayList<>();
   final List<String> calls = new ArrayList<>();
   long pid = 4242;
+  ArgsMap args = new ArgsMap(new String[0]);
 
   @Override
   public void send(String message) {
@@ -42,7 +43,7 @@ final class RecordingContext implements ExtensionContext {
 
   @Override
   public ArgsMap getArgs() {
-    return new ArgsMap(new String[0]);
+    return args;
   }
 
   @Override

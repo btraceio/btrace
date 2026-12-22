@@ -18,6 +18,7 @@ package io.btrace.extcli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,6 +28,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -404,6 +406,99 @@ class InstallerTest {
     assertTrue(r.toString().contains("License  : Apache-2.0"), r.toString());
     assertTrue(r.toString().contains("Accepted : " + LicenseGate.SHOWN), r.toString());
     assertTrue(r.toJson().contains("\"license\":\"Apache-2.0\""), r.toJson());
+  }
+
+  @Test
+  void trustedPlainUrlIsDownloadedAndRecordedAsUnverified() throws Exception {
+    String url = "https://downloads.example.com/test-ext.zip";
+    fetcher.files.put(url, zip("test-ext.zip", "test-ext"));
+    installer.run(url, trusted());
+    Path dir = root.resolve("test-ext");
+    assertTrue(Files.exists(dir.resolve("test-ext-1.0.0-api.jar")));
+    Properties record = SourceRecord.read(dir);
+    assertEquals(url, record.getProperty(SourceRecord.ORIGIN));
+    assertEquals(Installer.UNVERIFIED, record.getProperty(SourceRecord.VERIFIED));
+    assertTrue(output().contains("Installed extension 'test-ext' 1.0.0 into: " + dir), output());
+    assertWorkDirEmpty();
+  }
+
+  @Test
+  void privilegedExtensionGetsTheAllowPrivilegedHint() throws Exception {
+    Path zip = tempDir.resolve("priv.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "test-ext", "1.0.0", zip, true, "Apache-2.0", Collections.emptyMap());
+    installer.run(zip.toString(), trusted());
+    assertTrue(output().contains("This extension requires privileged permissions"), output());
+    assertTrue(output().contains("btracex policy set --allowPrivileged true"), output());
+  }
+
+  @Test
+  void unprivilegedExtensionGetsNoAllowPrivilegedHint() throws Exception {
+    installer.run(zip("test-ext.zip", "test-ext").toString(), trusted());
+    assertTrue(output().contains("btracex policy set --allowExtensions test-ext"), output());
+    assertFalse(output().contains("--allowPrivileged"), output());
+  }
+
+  @Test
+  void defaultExtensionsRootIsUnderTheUserHome() {
+    String btraceHome = System.getenv("BTRACE_HOME");
+    String saved = System.getProperty("user.home");
+    try {
+      System.setProperty("user.home", tempDir.toString());
+      assertEquals(
+          btraceHome != null && !btraceHome.isEmpty()
+              ? Paths.get(btraceHome, "extensions")
+              : tempDir.resolve(".btrace").resolve("extensions"),
+          Installer.defaultExtensionsRoot());
+    } finally {
+      System.setProperty("user.home", saved);
+    }
+  }
+
+  @Test
+  void sourceRepositoryIsTheLowerCasedGitHubRepository() {
+    assertEquals("gh:acme/ext", Installer.sourceRepository("gh:Acme/Ext@v1/x.zip"));
+    assertEquals("gh:acme/ext", Installer.sourceRepository("gh:acme/ext"));
+    assertNull(Installer.sourceRepository("https://example.com/x.zip"));
+    assertNull(Installer.sourceRepository(null));
+  }
+
+  @Test
+  void deleteTreeRemovesNestedDirectoriesAndIgnoresMissingOnes() throws Exception {
+    Path dir = tempDir.resolve("tree");
+    Files.createDirectories(dir.resolve("a/b"));
+    Files.write(dir.resolve("a/b/f.txt"), new byte[] {1});
+    Files.write(dir.resolve("g.txt"), new byte[] {2});
+    Installer.deleteTree(dir);
+    assertFalse(Files.exists(dir));
+    Installer.deleteTree(dir);
+  }
+
+  @Test
+  void zipCannotForgeItsSourceRecord() throws Exception {
+    Map<String, String> extra = new HashMap<>();
+    extra.put(SourceRecord.FILE, "origin=gh:btraceio/btrace@v9/test-ext\nverified=forged\n");
+    Path zip = zip("forged.zip", "test-ext", "Apache-2.0", extra);
+    installer.run(zip.toString(), trusted());
+    Properties record = SourceRecord.read(root.resolve("test-ext"));
+    assertEquals(zip.toAbsolutePath().toString(), record.getProperty(SourceRecord.ORIGIN));
+    assertEquals(Installer.UNVERIFIED, record.getProperty(SourceRecord.VERIFIED));
+  }
+
+  @Test
+  void failedPlacementKeepsTheInstalledVersion() throws Exception {
+    installer.run(zip("test-ext.zip", "test-ext").toString(), trusted());
+    Path dir = root.resolve("test-ext");
+    Properties before = SourceRecord.read(dir);
+
+    // a directory where the source record goes: writing the record fails after extraction
+    Map<String, String> extra = new HashMap<>();
+    extra.put(SourceRecord.FILE + "/x", "x");
+    Path bad = zip("bad.zip", "test-ext", "Apache-2.0", extra);
+    assertThrows(IOException.class, () -> installer.run(bad.toString(), trusted()));
+    assertEquals(before, SourceRecord.read(dir));
+    assertTrue(Files.exists(dir.resolve("test-ext-1.0.0-api.jar")));
+    assertWorkDirEmpty();
   }
 
   private void assertWorkDirEmpty() throws IOException {
