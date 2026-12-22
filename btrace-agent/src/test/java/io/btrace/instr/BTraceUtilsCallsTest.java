@@ -52,6 +52,9 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.AnalyzerException;
+import org.objectweb.asm.tree.analysis.BasicVerifier;
 
 class BTraceUtilsCallsTest {
   private static final String UTILS = "io/btrace/core/BTraceUtils";
@@ -100,6 +103,78 @@ class BTraceUtilsCallsTest {
       }
     }
     assertEquals(new ArrayList<>(), broken, "call table targets that do not exist");
+  }
+
+  /**
+   * Every call, rewritten with all extensions installed, still verifies: the adapters (constant
+   * arguments, swaps, the class name resolved through a new local, a widened result) keep the
+   * operand stack and locals consistent. Checked with {@code compat=btrace2} off and on, since it
+   * changes the target of the map calls.
+   */
+  @Test
+  void everyRewrittenCallVerifies() {
+    List<String> invalid = new ArrayList<>();
+    PermissionPolicy policy = PermissionPolicy.get();
+    for (String compat : new String[] {"none", "btrace2"}) {
+      policy.setCompat(compat);
+      try {
+        for (Class<?> c : utilsClasses()) {
+          for (Method m : publicStatics(c)) {
+            String owner = Type.getInternalName(c);
+            String desc = Type.getMethodDescriptor(m);
+            ClassNode cn = rewriteClass(ALL, callWithDefaults(owner, m.getName(), desc));
+            // re-read what the rewritten class writes, so that maxStack and maxLocals are its own
+            ClassWriter out = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            cn.accept(out);
+            ClassNode written = new ClassNode(Opcodes.ASM9);
+            new ClassReader(out.toByteArray()).accept(written, 0);
+            try {
+              new Analyzer<>(new BasicVerifier()).analyze(written.name, method(written, "run"));
+            } catch (AnalyzerException e) {
+              invalid.add(compat + ": " + c.getSimpleName() + "." + m.getName() + desc + ": " + e);
+            }
+          }
+        }
+      } finally {
+        policy.setCompat("none");
+      }
+    }
+    assertEquals(new ArrayList<>(), invalid, "rewritten calls that do not verify");
+  }
+
+  /**
+   * A call to {@code owner.name desc} with a zero or null for each argument, its result dropped.
+   */
+  private static Consumer<MethodVisitor> callWithDefaults(String owner, String name, String desc) {
+    return mv -> {
+      for (Type arg : Type.getArgumentTypes(desc)) {
+        switch (arg.getSort()) {
+          case Type.LONG:
+            mv.visitInsn(Opcodes.LCONST_0);
+            break;
+          case Type.FLOAT:
+            mv.visitInsn(Opcodes.FCONST_0);
+            break;
+          case Type.DOUBLE:
+            mv.visitInsn(Opcodes.DCONST_0);
+            break;
+          case Type.OBJECT:
+          case Type.ARRAY:
+            mv.visitInsn(Opcodes.ACONST_NULL);
+            break;
+          default:
+            mv.visitInsn(Opcodes.ICONST_0);
+            break;
+        }
+      }
+      mv.visitMethodInsn(Opcodes.INVOKESTATIC, owner, name, desc, false);
+      int size = Type.getReturnType(desc).getSize();
+      if (size == 1) {
+        mv.visitInsn(Opcodes.POP);
+      } else if (size == 2) {
+        mv.visitInsn(Opcodes.POP2);
+      }
+    };
   }
 
   @Test
