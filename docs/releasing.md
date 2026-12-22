@@ -113,7 +113,7 @@ The release workflow performs these steps:
 8. **Build Distributions**: Creates tar.gz, zip, deb, rpm packages
 9. **Release Smoke**: Exercises acquisition, first-trace, prepared, migration, extension, protocol,
    archive, container, version, and license paths against the release candidate
-10. **Attest Release Assets**: Signs one SLSA build provenance attestation over every file the release attaches, in a job of its own that runs only GitHub's actions, since any step of a job allowed to sign could sign as this workflow
+10. **Attest Release Assets**: Signs one SLSA build provenance attestation over every file the release attaches except `btrace-<version>.jar`, a copy of the Maven Central artifact that is signed there, in a job of its own that runs only GitHub's actions, since any step of a job allowed to sign could sign as this workflow
 10a. **GitHub Release**: Creates release with artifacts and changelog, then installs one of its extensions with the released `btracex` from `gh:btraceio/btrace@<tag>`, checked once with the `gh` CLI and once with the verifier bundle `btracex verifier install` fetches from the release
 10b. **Container images**: Builds the Debian, Alpine, and distroless variants for `linux/amd64` and `linux/arm64` from the candidate distribution and pushes them to `ghcr.io/btraceio/btrace` (tags `<version>`, `latest`, `-alpine`, `-distroless`) using the workflow's `GITHUB_TOKEN`; no registry account or secret is needed
 11. **SDKMan Update**: Announces new version to SDKMan (not for release candidates; see above)
@@ -211,6 +211,13 @@ The same applies to the snapshot bump: `update-develop` (major and minor release
 instead of pushing to `main`. Merge it before starting work that depends on the new version.
 `update-release-branch` still pushes, because the "Release Branches" ruleset only forbids deletion
 and force-pushes.
+
+That ruleset is also what protects the attestations of patch releases. `btracex` accepts BTrace's
+attestations from `release.yml` run on `main` or on a `release/X.Y._` branch, and the attestation
+is signed by whatever `release.yml` that branch holds. Anyone who can push to a release branch, or
+create one, can therefore change the workflow there and sign with it, without a pull request. The
+ruleset should restrict creating and updating `release/*` branches to the repository admins and
+GitHub Actions (which pushes the release commit), so that only those can.
 
 `--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
 URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
