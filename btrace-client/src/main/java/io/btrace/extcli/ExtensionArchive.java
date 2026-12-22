@@ -150,8 +150,11 @@ final class ExtensionArchive {
     try (ZipFile zf = new ZipFile(zip.toFile())) {
       for (String name : entries) {
         Path dest = root.resolve(name).normalize();
-        if (!dest.startsWith(root) || dest.equals(root)) {
+        if (!dest.startsWith(root)) {
           throw new IOException("Zip entry escapes the extension directory: " + name);
+        }
+        if (dest.equals(root)) {
+          throw new IOException("Zip entry names the extension directory itself: " + name);
         }
         Files.createDirectories(dest.getParent());
         try (InputStream in = zf.getInputStream(zf.getEntry(name))) {
