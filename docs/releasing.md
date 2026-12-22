@@ -102,7 +102,7 @@ the final `vX.Y.Z` tag, which carries the commit with it. (Earlier runs pushed a
 
 The release workflow performs these steps:
 
-1. **Validation**: Verifies inputs, checks tag doesn't exist, and fails before the build if a [secret the release needs](#secrets) is not set
+1. **Validation**: Verifies inputs, checks tag doesn't exist, fails before the build if a [secret the release needs](#secrets) is not set, and (unless it is a dry run) fails unless the workflow was dispatched from `main` or a `release/X.Y._` branch: the release assets are attested for the dispatch branch, and `btracex` accepts BTrace's attestations only from those. `scripts/release.sh` dispatches on `main`
 2. **Build & Test**: Runs full build and unit tests
 3. **Integration Tests**: Tests on JDK 8, 11, 17, 21, 25, 27, and the configured OpenJDK EA build
 4. **Prepare Release**: Creates/updates release branch, updates version, creates tag
@@ -113,7 +113,8 @@ The release workflow performs these steps:
 8. **Build Distributions**: Creates tar.gz, zip, deb, rpm packages
 9. **Release Smoke**: Exercises acquisition, first-trace, prepared, migration, extension, protocol,
    archive, container, version, and license paths against the release candidate
-10. **GitHub Release**: Creates release with artifacts and changelog
+10. **Attest Release Assets**: Signs one SLSA build provenance attestation over every file the release attaches, in a job of its own that runs only GitHub's actions, since any step of a job allowed to sign could sign as this workflow
+10a. **GitHub Release**: Creates release with artifacts and changelog, then installs one of its extensions with the released `btracex` from `gh:btraceio/btrace@<tag>`, checked once with the `gh` CLI and once with the verifier bundle `btracex verifier install` fetches from the release
 10b. **Container images**: Builds the Debian, Alpine, and distroless variants for `linux/amd64` and `linux/arm64` from the candidate distribution and pushes them to `ghcr.io/btraceio/btrace` (tags `<version>`, `latest`, `-alpine`, `-distroless`) using the workflow's `GITHUB_TOKEN`; no registry account or secret is needed
 11. **SDKMan Update**: Announces new version to SDKMan (not for release candidates; see above)
 12. **JBang**: Verifies both the Maven coordinate and catalog alias
