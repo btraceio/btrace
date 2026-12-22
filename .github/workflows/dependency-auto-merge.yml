@@ -1,8 +1,9 @@
 name: Dependency Bot Auto-Merge
 
+# Only workflow_run: the merge job approves a dependency PR once its CI has passed. A separate
+# pull_request_target job approved it earlier; it was redundant, and since 2026-12-06 GitHub has
+# refused to start it ("startup failure") on every pull request.
 on:
-  pull_request_target:
-    types: [ opened, reopened, synchronize, ready_for_review ]
   workflow_run:
     workflows:
       - BTrace CI/CD
@@ -26,25 +27,6 @@ env:
     CodeQL
 
 jobs:
-  approve:
-    name: Approve dependency bot PR
-    if: >
-      github.event_name == 'pull_request_target' &&
-      !github.event.pull_request.draft &&
-      contains(fromJSON('["dependabot[bot]","renovate[bot]"]'), github.event.pull_request.user.login)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Approve PR
-        env:
-          GH_TOKEN: ${{ secrets.DEPENDENCY_AUTOMERGE_TOKEN || github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          set -euo pipefail
-          gh pr review "${PR_URL}" \
-            --approve \
-            --body "Auto-approved dependency bot PR." || \
-            echo "::notice::Approval was skipped; it may already be approved."
-
   merge:
     name: Merge dependency bot PR
     if: >
