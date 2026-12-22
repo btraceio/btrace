@@ -18,15 +18,20 @@ def words(text):
     return re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\d+", text.lower())
 
 
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
 env_path = os.path.join(batch, "_environment.md")
-env = open(env_path, encoding="utf-8").read() if os.path.exists(env_path) else ""
+env = read(env_path) if os.path.exists(env_path) else ""
 for spec in sorted(f for f in os.listdir(batch) if f.endswith(".spec.md")):
     cls = spec[: -len(".spec.md")]
-    src = open(os.path.join(source, cls + ".java"), encoding="utf-8").read()
+    src = read(os.path.join(source, cls + ".java"))
     # the license header is not the code: start at the package line, or for default-package
     # files (the samples) after the first comment block
     src = src[src.index("package ") :] if "package " in src else src[src.index("*/") + 2 :]
-    sw, pw = words(src), words(open(os.path.join(batch, spec), encoding="utf-8").read() + env)
+    sw, pw = words(src), words(read(os.path.join(batch, spec)) + env)
     grams = {tuple(sw[i : i + n]) for i in range(len(sw) - n + 1)}
     hits = sorted({" ".join(pw[i : i + n]) for i in range(len(pw) - n + 1) if tuple(pw[i : i + n]) in grams})
     print(f"{cls}: {len(hits)} shared {n}-word runs")

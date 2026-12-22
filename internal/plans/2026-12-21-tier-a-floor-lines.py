@@ -17,7 +17,8 @@ import subprocess
 import sys
 
 HERE = __file__.rsplit("/", 1)[0].rsplit("\\", 1)[0]
-src = open(HERE + "/2026-12-20-licensing-provenance-census.py", encoding="utf-8").read()
+with open(HERE + "/2026-12-20-licensing-provenance-census.py", encoding="utf-8") as fh:
+    src = fh.read()
 src = src.replace("REPO, OUT = sys.argv[1], sys.argv[2]", "REPO, OUT = None, None")
 src = src[: src.index("\ndef main(")]
 census = {}

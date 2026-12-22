@@ -71,11 +71,13 @@ import os
 CLEANROOM = {}
 for t in glob.glob(os.path.join(REPO, "internal", "cleanroom", "*", "_targets.txt")):
     batch = os.path.basename(os.path.dirname(t))
-    for line in open(t, encoding="utf-8"):
-        if line.strip():
-            CLEANROOM[line.strip()] = batch
+    with open(t, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                CLEANROOM[line.strip()] = batch
 
-data = json.load(open(SRC, encoding="utf-8"))
+with open(SRC, encoding="utf-8") as fh:
+    data = json.load(fh)
 files = data["files"]
 
 # Contributors: whether every commit came after the relicensing (then Apache section 5 covers it).

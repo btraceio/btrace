@@ -11,11 +11,13 @@ old header comment (the first line).
 import re
 import sys
 
-blk = re.findall(r"```properties\n(.*?)\n```", open(sys.argv[1], encoding="utf-8").read(), re.S)
+with open(sys.argv[1], encoding="utf-8") as fh:
+    blk = re.findall(r"```properties\n(.*?)\n```", fh.read(), re.S)
 assert len(blk) == 1
 new = dict(l.split("=", 1) for l in blk[0].split("\n"))
 p = sys.argv[2]
-lines = open(p, encoding="iso-8859-1").read().split("\n")
+with open(p, encoding="iso-8859-1") as fh:
+    lines = fh.read().split("\n")
 assert lines[0].startswith('# BTrace "compile time"')
 msgkeys = [k for k in new if not k.startswith("usage.")]
 for i, l in enumerate(lines):
@@ -49,4 +51,5 @@ sub(r"^(    debug            )boolean", "usage.agent.debug")
 sub(r"^(    dumpClasses      )boolean", "usage.agent.dumpClasses")
 sub(r"^(    dumpDir          )directory", "usage.agent.dumpDir")
 sub(r"^(    help             )print", "usage.agent.help")
-open(p, "w", encoding="iso-8859-1", newline="\n").write("\n".join(lines[1:]))
+with open(p, "w", encoding="iso-8859-1", newline="\n") as fh:
+    fh.write("\n".join(lines[1:]))
