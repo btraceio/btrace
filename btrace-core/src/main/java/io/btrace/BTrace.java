@@ -112,8 +112,14 @@ public final class BTrace {
     BTraceRuntime.println();
   }
 
+  /**
+   * Prints {@code String.format(fmt, args)}, without running application code: values and
+   * describable JDK objects are formatted as themselves, enum constants as their name, and any
+   * other object as its {@link #str(Object)} text, so {@code %s} and {@code %h} never call its
+   * {@code toString}, {@code hashCode} or {@code formatTo}.
+   */
   public static void printf(String fmt, Object... args) {
-    BTraceRuntime.print(String.format(fmt, args));
+    BTraceRuntime.print(String.format(fmt, DslStrings.formatArgs(args)));
   }
 
   /** Prints {@link #str(Object[])} of the array and a line separator. */
@@ -293,7 +299,9 @@ public final class BTrace {
 
   /**
    * Whether the object is an instance of the named class; {@code false} for {@code null}. The name
-   * {@code void} matches the placeholder passed for the return value of a void method.
+   * is matched against the object's class, its superclasses and their interfaces, without loading
+   * any class. The name {@code void} matches the placeholder passed for the return value of a void
+   * method.
    */
   public static boolean instanceOf(Object o, String className) {
     return o != null && BTraceRuntime.instanceOf(o, className);

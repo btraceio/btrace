@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.btrace.core.extensions.SafeValues;
 import org.junit.jupiter.api.Test;
 import stackcaller.Caller;
 
@@ -75,5 +76,71 @@ class StackServiceImplTest {
     }
     assertFalse(s.holdsLock(null));
     assertFalse(s.isInteruppted());
+  }
+
+  /** An application exception that overrides nothing: Throwable's own methods describe it. */
+  public static class PlainAppException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    public PlainAppException(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
+  /** Overrides how it describes itself; calling any of these would run application code. */
+  public static class TalkativeException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    public String getMessage() {
+      throw new AssertionError("application code must not run");
+    }
+  }
+
+  /** Overrides where its frames and cause come from. */
+  public static class SecretiveException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    public SecretiveException(Throwable cause) {
+      super("secretive", cause);
+    }
+
+    @Override
+    public StackTraceElement[] getStackTrace() {
+      throw new AssertionError("application code must not run");
+    }
+
+    @Override
+    public synchronized Throwable getCause() {
+      throw new AssertionError("application code must not run");
+    }
+  }
+
+  @Test
+  void anApplicationExceptionUsingThrowablesOwnMethodsIsShownInFull() throws Exception {
+    Exception cause = new IllegalStateException("inner");
+    PlainAppException top = new PlainAppException("outer", cause);
+    String text = service().jstackStr(top);
+    assertTrue(text.startsWith(top.toString() + System.lineSeparator()), text);
+    assertTrue(text.contains("\t" + getClass().getName()), text);
+    assertTrue(text.contains("Caused by: " + cause), text);
+  }
+
+  @Test
+  void anOverriddenMessageIsNotRead() throws Exception {
+    TalkativeException e = new TalkativeException();
+    String text = service().jstackStr(e);
+    assertTrue(text.startsWith(SafeValues.identityStr(e)), text);
+    assertTrue(text.contains("btrace-appaccess"), text);
+    assertTrue(text.contains("\t" + getClass().getName()), text);
+  }
+
+  @Test
+  void overriddenFramesAndCausesAreNotRead() throws Exception {
+    SecretiveException e = new SecretiveException(new IllegalStateException("hidden"));
+    String text = service().jstackStr(e);
+    assertTrue(text.startsWith(e.toString()), text);
+    assertTrue(text.contains("frames not shown: " + SecretiveException.class.getName()), text);
+    assertFalse(text.contains("hidden"), text);
   }
 }

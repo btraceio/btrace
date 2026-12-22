@@ -19,6 +19,7 @@ package io.btrace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.btrace.core.extensions.ExtensionValue;
+import io.btrace.core.extensions.SafeValues;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -132,5 +133,28 @@ class DslStringsTest {
     assertEquals(
         "[Ljava.lang.String;@" + Integer.toHexString(System.identityHashCode(a)),
         DslStrings.identityStr(a));
+  }
+
+  static final class HashesBadly {
+    @Override
+    public int hashCode() {
+      throw new AssertionError("application code must not run");
+    }
+  }
+
+  /** printf's %s and %h call toString and hashCode: only safe arguments reach String.format. */
+  @Test
+  void formatArgumentsRunNoApplicationCode() {
+    AppObject app = new AppObject();
+    HashesBadly badHash = new HashesBadly();
+    Object[] args =
+        DslStrings.formatArgs(new Object[] {app, Colour.RED, 42, "text", null, badHash});
+    String text = String.format("%s %s %d %s %s %h", args);
+    assertEquals(
+        SafeValues.identityStr(app)
+            + " RED 42 text null "
+            + Integer.toHexString(SafeValues.identityStr(badHash).hashCode()),
+        text);
+    assertEquals(null, DslStrings.formatArgs(null));
   }
 }

@@ -128,6 +128,14 @@ comparator. Since 3.1:
   them up by key, and refuses wrappers and sorted maps. The keys of the probe's own maps must be
   strings, numbers, enum constants, classes, threads or similar JDK values: `put` refuses an
   application object as a key. Use `identityStr(o)` as the key, or `btrace-appaccess`.
+- `printf` formats an application object as its `str` text and an enum constant as its name, so
+  `%s` and `%h` no longer call the object's `toString`, `hashCode` or `formatTo`.
+- `instanceOf(o, "name")` matches the name against the classes and interfaces of `o`'s class, and
+  no longer asks `o`'s class loader to load the named class.
+- `jstack(Throwable)` and `jstackStr(Throwable)` print an application exception's message, frames
+  and causes only where it uses `Throwable`'s own methods. One that overrides `toString`,
+  `getMessage` or `getLocalizedMessage` prints as `class@identityHash`, and one that overrides
+  `getStackTrace` or `getCause` without its frames or causes.
 
 A probe that needs the application's own `toString`, `hashCode`, `equals` or `compareTo` calls
 `AppAccessService` of `btrace-appaccess`, which needs the privileged `APPLICATION_ACCESS`

@@ -17,6 +17,9 @@
 package io.btrace.utils;
 
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.SafeValues;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
@@ -112,19 +115,73 @@ public final class StackServiceImpl extends Extension implements StackService {
         || className.startsWith("sun.reflect.");
   }
 
+  /**
+   * The throwable and its causes, without running application code: each of {@code toString},
+   * {@code getStackTrace} and {@code getCause} is called only when the throwable's class uses the
+   * JDK's own implementation. An application exception that overrides {@code toString}, {@code
+   * getMessage} or {@code getLocalizedMessage} is named by {@link SafeValues#identityStr}; one that
+   * overrides {@code getStackTrace} or {@code getCause} is shown without its frames or causes.
+   */
   private static StringBuilder formatThrowable(Throwable t, int numFrames, boolean noteOmission) {
     StringBuilder sb = new StringBuilder();
     Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
-    sb.append(t.toString()).append(LS);
-    appendFrames(sb, t.getStackTrace(), numFrames, noteOmission);
+    sb.append(header(t)).append(LS);
+    appendFramesOf(sb, t, numFrames, noteOmission);
     seen.add(t);
-    Throwable cause = t.getCause();
+    Throwable cause = causeOf(t);
     while (cause != null && seen.add(cause)) {
-      sb.append("Caused by: ").append(cause.toString()).append(LS);
-      appendFrames(sb, cause.getStackTrace(), numFrames, noteOmission);
-      cause = cause.getCause();
+      sb.append("Caused by: ").append(header(cause)).append(LS);
+      appendFramesOf(sb, cause, numFrames, noteOmission);
+      cause = causeOf(cause);
     }
     return sb;
+  }
+
+  private static String header(Throwable t) {
+    if (jdkImplementation(t, "toString", String.class)
+        && jdkImplementation(t, "getLocalizedMessage", String.class)
+        && jdkImplementation(t, "getMessage", String.class)) {
+      return t.toString();
+    }
+    return SafeValues.identityStr(t) + " (its message is read only through btrace-appaccess)";
+  }
+
+  private static void appendFramesOf(
+      StringBuilder sb, Throwable t, int numFrames, boolean noteOmission) {
+    if (jdkImplementation(t, "getStackTrace", StackTraceElement[].class)) {
+      appendFrames(sb, t.getStackTrace(), numFrames, noteOmission);
+    } else {
+      sb.append("\t(frames not shown: ").append(t.getClass().getName());
+      sb.append(" overrides getStackTrace)").append(LS);
+    }
+  }
+
+  private static Throwable causeOf(Throwable t) {
+    return jdkImplementation(t, "getCause", Throwable.class) ? t.getCause() : null;
+  }
+
+  /**
+   * Whether calling the no-argument method {@code name} on {@code t} runs a JDK class's
+   * implementation. Answered from a method handle, which names the class whose implementation a
+   * call would run without running it or loading any class. A class the JDK loaded has only JDK
+   * implementations; an application class the handle cannot be made for, one that is not public,
+   * counts as overriding.
+   */
+  private static boolean jdkImplementation(Throwable t, String name, Class<?> returnType) {
+    if (t.getClass().getClassLoader() == null) {
+      return true;
+    }
+    MethodHandles.Lookup lookup = MethodHandles.lookup();
+    try {
+      Class<?> declaring =
+          lookup
+              .revealDirect(
+                  lookup.findVirtual(t.getClass(), name, MethodType.methodType(returnType)))
+              .getDeclaringClass();
+      return declaring.getClassLoader() == null;
+    } catch (ReflectiveOperationException | RuntimeException e) { // swallow: treated as overridden
+      return false;
+    }
   }
 
   private static void appendFrames(

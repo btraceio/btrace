@@ -18,6 +18,12 @@ package io.btrace;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -222,5 +228,61 @@ public class BTraceTest {
   @Test
   void identityStr_of_null() {
     assertEquals("null", BTrace.identityStr(null));
+  }
+
+  /** Defined by {@link RecordingLoader}, so that instanceOf has a class loader to ask. */
+  public static class Sample implements Serializable {
+    private static final long serialVersionUID = 1L;
+  }
+
+  /** Records every class it is asked to load, delegating to the test's own loader. */
+  static final class RecordingLoader extends ClassLoader {
+    final List<String> asked = new ArrayList<>();
+
+    RecordingLoader() {
+      super(BTraceTest.class.getClassLoader());
+    }
+
+    @Override
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+      asked.add(name);
+      return super.loadClass(name, resolve);
+    }
+
+    Class<?> define(byte[] bytes) {
+      return defineClass(null, bytes, 0, bytes.length);
+    }
+  }
+
+  /**
+   * instanceOf answers from the object's own class hierarchy: asking the object's class loader to
+   * load the named class would run that loader's code, application code in an application server.
+   */
+  @Test
+  void instanceOf_matchesByNameWithoutAskingTheClassLoader() throws Exception {
+    byte[] bytes;
+    try (InputStream in = BTraceTest.class.getResourceAsStream("BTraceTest$Sample.class")) {
+      bytes = readAll(in);
+    }
+    RecordingLoader loader = new RecordingLoader();
+    Object sample = loader.define(bytes).getDeclaredConstructor().newInstance();
+    loader.asked.clear();
+
+    assertTrue(BTrace.instanceOf(sample, Sample.class.getName()));
+    assertTrue(BTrace.instanceOf(sample, "java.io.Serializable"));
+    assertTrue(BTrace.instanceOf(sample, "java.lang.Object"));
+    assertFalse(BTrace.instanceOf(sample, "java.lang.Runnable"));
+    assertFalse(BTrace.instanceOf(sample, "com.example.Missing"));
+    assertTrue(BTrace.instanceOf(new ArrayList<String>(), "java.util.Collection"));
+    assertEquals(new ArrayList<String>(), loader.asked, "instanceOf asked the class loader");
+  }
+
+  private static byte[] readAll(InputStream in) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buf = new byte[4096];
+    for (int n; (n = in.read(buf)) > 0; ) {
+      out.write(buf, 0, n);
+    }
+    return out.toByteArray();
   }
 }

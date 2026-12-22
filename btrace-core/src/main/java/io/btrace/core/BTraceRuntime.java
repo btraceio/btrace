@@ -152,16 +152,24 @@ public final class BTraceRuntime {
       }
       return false;
     }
-    Class<?> objClass = obj.getClass();
-    ClassLoader cl = objClass.getClassLoader();
-    cl = cl != null ? cl : ClassLoader.getSystemClassLoader();
-    try {
-      Class<?> target = cl.loadClass(className);
-      return target.isAssignableFrom(objClass);
-    } catch (ClassNotFoundException e) {
-      // non-existing class
-      return false;
+    // by name, through the classes the object's class already has: asking its class loader would
+    // run that loader's code, which in an application server or OSGi container is application code
+    return isNamed(obj.getClass(), className);
+  }
+
+  /** Whether {@code c}, one of its superclasses, or an interface they implement is named so. */
+  private static boolean isNamed(Class<?> c, String className) {
+    for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+      if (k.getName().equals(className)) {
+        return true;
+      }
+      for (Class<?> i : k.getInterfaces()) {
+        if (isNamed(i, className)) {
+          return true;
+        }
+      }
     }
+    return false;
   }
 
   // print/println functions

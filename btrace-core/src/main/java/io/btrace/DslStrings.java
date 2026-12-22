@@ -60,4 +60,33 @@ final class DslStrings {
   static String identityStr(Object value) {
     return SafeValues.identityStr(value);
   }
+
+  /**
+   * Returns the arguments of a {@code printf} as {@link String#format} may be given them without
+   * running application code. {@code %s} calls an argument's {@code toString}, or {@code formatTo}
+   * if it is {@link java.util.Formattable}, and {@code %h} its {@code hashCode}. So values and
+   * describable JDK objects (see {@link SafeValues#isSafeKey}) stay as they are, numbers and dates
+   * for their conversions; enum constants, whose {@code toString} may be overridden, become their
+   * name; and any other object becomes its {@link #str(Object)} text.
+   *
+   * @param args the arguments, may be {@code null}
+   * @return the arguments to format, {@code null} for {@code null}
+   */
+  static Object[] formatArgs(Object[] args) {
+    if (args == null) {
+      return null;
+    }
+    Object[] out = new Object[args.length];
+    for (int i = 0; i < args.length; i++) {
+      Object a = args[i];
+      if (a instanceof Enum) {
+        out[i] = ((Enum<?>) a).name();
+      } else if (SafeValues.isSafeKey(a)) {
+        out[i] = a;
+      } else {
+        out[i] = SafeValues.str(a);
+      }
+    }
+    return out;
+  }
 }
