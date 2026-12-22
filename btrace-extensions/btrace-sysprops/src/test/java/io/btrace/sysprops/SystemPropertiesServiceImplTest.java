@@ -18,10 +18,14 @@ package io.btrace.sysprops;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.core.comm.StringMapDataCommand;
 import java.lang.management.ManagementFactory;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class SystemPropertiesServiceImplTest {
@@ -61,6 +65,53 @@ class SystemPropertiesServiceImplTest {
       assertTrue(text.startsWith(AppValue.class.getName() + "@"), text);
     } finally {
       System.getProperties().remove("btrace.test.appValue");
+    }
+  }
+
+  /**
+   * An application can install its own Properties subclass, whose methods would run inside the
+   * probe and whose monitor it would lock: the service reads nothing from it.
+   */
+  @Test
+  void propertiesTheApplicationReplacedAreNotRead() throws Exception {
+    Properties original = System.getProperties();
+    AppProperties app = new AppProperties(original);
+    System.setProperties(app);
+    try {
+      SystemPropertiesServiceImpl sp = new SystemPropertiesServiceImpl();
+      RecordingContext ctx = new RecordingContext();
+      sp.initialize(ctx);
+      assertNull(sp.property("java.version"));
+      assertNull(sp.classPath());
+      sp.printProperties();
+      assertTrue(
+          String.valueOf(ctx.sent.get(0)).contains(AppProperties.class.getName()),
+          String.valueOf(ctx.sent.get(0)));
+      assertFalse(app.called, "a method of the application's Properties ran");
+    } finally {
+      System.setProperties(original);
+    }
+  }
+
+  /** Records calls, from the thread that made it, to the methods the service would use. */
+  private static final class AppProperties extends Properties {
+    private final Thread owner = Thread.currentThread();
+    volatile boolean called;
+
+    AppProperties(Properties from) {
+      putAll(from);
+    }
+
+    @Override
+    public String getProperty(String key) {
+      called |= Thread.currentThread() == owner;
+      return super.getProperty(key);
+    }
+
+    @Override
+    public Set<Map.Entry<Object, Object>> entrySet() {
+      called |= Thread.currentThread() == owner;
+      return super.entrySet();
     }
   }
 

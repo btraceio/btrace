@@ -24,8 +24,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.btrace.core.types.AnyType;
 import io.btrace.core.types.BTraceDeque;
 import io.btrace.core.types.BTraceMap;
+import java.io.IOException;
+import java.io.WriteAbortedException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.rmi.RemoteException;
+import java.security.PrivilegedActionException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.chrono.ChronoLocalDateTime;
+import java.time.chrono.JapaneseDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.Temporal;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.TemporalField;
+import java.time.temporal.TemporalUnit;
+import java.time.temporal.ValueRange;
 import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -41,7 +58,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.naming.NamingException;
 import org.junit.jupiter.api.Test;
+import org.xml.sax.SAXException;
 
 class SafeValuesTest {
   /** An application object whose methods must never run. */
@@ -292,5 +311,183 @@ class SafeValuesTest {
     assertTrue(SafeValues.contains(Arrays.asList("x", v), v));
     assertFalse(SafeValues.contains(Arrays.asList("x"), v));
     assertNotEquals(0, SafeValues.MAX_DEPTH);
+  }
+
+  /** An application exception whose text must never be built. */
+  static final class AppException extends Exception {
+    @Override
+    public String getMessage() {
+      throw new AssertionError("getMessage() ran");
+    }
+
+    @Override
+    public String toString() {
+      throw new AssertionError("toString() ran");
+    }
+  }
+
+  /** JDK throwables that build their text from an exception they wrap print by identity. */
+  @Test
+  void jdkThrowablesThatPrintAWrappedExceptionGiveTheirIdentity() throws Exception {
+    AppException app = new AppException();
+    NamingException naming = new NamingException("n");
+    naming.setRootCause(app);
+    Throwable[] wrapping = {
+      new PrivilegedActionException(app),
+      naming,
+      new WriteAbortedException("w", app),
+      new RemoteException("r", app),
+      new SAXException("s", app)
+    };
+    for (Throwable t : wrapping) {
+      assertFalse(SafeValues.isPlainThrowable(t), t.getClass().getName());
+      assertFalse(SafeValues.isSafeKey(t), t.getClass().getName());
+      assertEquals(id(t), SafeValues.str(t));
+      assertEquals(System.identityHashCode(t), SafeValues.hash(t));
+      assertFalse(SafeValues.equals(t, new PrivilegedActionException(app)));
+    }
+  }
+
+  @Test
+  void plainThrowablesPrintTheirOwnText() {
+    assertTrue(SafeValues.isPlainThrowable(new IllegalStateException("boom")));
+    assertEquals(
+        "java.lang.IllegalStateException: boom", SafeValues.str(new IllegalStateException("boom")));
+    assertEquals(
+        "java.lang.NullPointerException: n", SafeValues.str(new NullPointerException("n")));
+    assertTrue(SafeValues.isPlainThrowable(new IOException("io", new AppException())));
+    assertFalse(SafeValues.isPlainThrowable(new AppException()), "not a JDK class");
+  }
+
+  /** A TemporalField an application implements; a formatter built with it prints it. */
+  static final class AppField implements TemporalField {
+    @Override
+    public TemporalUnit getBaseUnit() {
+      return ChronoUnit.DAYS;
+    }
+
+    @Override
+    public TemporalUnit getRangeUnit() {
+      return ChronoUnit.MONTHS;
+    }
+
+    @Override
+    public ValueRange range() {
+      return ValueRange.of(1, 31);
+    }
+
+    @Override
+    public boolean isDateBased() {
+      return true;
+    }
+
+    @Override
+    public boolean isTimeBased() {
+      return false;
+    }
+
+    @Override
+    public boolean isSupportedBy(TemporalAccessor temporal) {
+      return false;
+    }
+
+    @Override
+    public ValueRange rangeRefinedBy(TemporalAccessor t) {
+      return range();
+    }
+
+    @Override
+    public long getFrom(TemporalAccessor temporal) {
+      return 0;
+    }
+
+    @Override
+    public <R extends Temporal> R adjustInto(R temporal, long newValue) {
+      return temporal;
+    }
+
+    @Override
+    public String toString() {
+      throw new AssertionError("toString() ran");
+    }
+
+    @Override
+    public int hashCode() {
+      throw new AssertionError("hashCode() ran");
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      throw new AssertionError("equals() ran");
+    }
+  }
+
+  @Test
+  void javaTimeValuesPrintButFormattersAndForeignChronologyParts() {
+    LocalDate d = LocalDate.of(2026, 12, 22);
+    assertEquals("2026-12-22", SafeValues.str(d));
+    assertTrue(SafeValues.isSafeKey(Duration.ofSeconds(5)));
+    assertTrue(SafeValues.isSafeKey(JapaneseDate.from(d)));
+    DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new AppField()).toFormatter();
+    assertFalse(SafeValues.isSafeKey(f));
+    assertEquals(id(f), SafeValues.str(f));
+    ChronoLocalDateTime<?> jdt = JapaneseDate.from(d).atTime(LocalTime.NOON);
+    assertFalse(SafeValues.isSafeKey(jdt), "ChronoLocalDateTimeImpl delegates to its date");
+  }
+
+  /** Values on application threads: the work str, hash and equals do is bounded. */
+  @Test
+  void selfReferencesAndLargeContainersAreBounded() {
+    List<Object> self = new ArrayList<>();
+    for (int i = 0; i < 30; i++) {
+      self.add(self);
+    }
+    long start = System.nanoTime();
+    assertEquals(System.identityHashCode(self), SafeValues.hash(self));
+    assertTrue(SafeValues.equals(self, self));
+    assertFalse(SafeValues.equals(self, new ArrayList<Object>(self)));
+    SafeValues.str(self);
+
+    Map<Integer, Integer> a = new HashMap<>();
+    Map<Integer, Integer> b = new HashMap<>();
+    for (int i = 0; i < 20_000; i++) {
+      a.put(i, i);
+      b.put(i, i);
+    }
+    assertFalse(SafeValues.equals(a, b), "beyond the limit: by identity");
+    assertEquals(System.identityHashCode(a), SafeValues.hash(a));
+    assertTrue(SafeValues.contains(Collections.singletonList(a), a));
+    assertFalse(SafeValues.contains(Collections.singletonList(b), a));
+    assertTrue(
+        System.nanoTime() - start < 5_000_000_000L,
+        "took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+
+    Map<Integer, Integer> small = new HashMap<>();
+    Map<Integer, Integer> small2 = new HashMap<>();
+    for (int i = 0; i < SafeValues.MAX_ELEMENTS / 2; i++) {
+      small.put(i, i);
+      small2.put(i, i);
+    }
+    assertTrue(SafeValues.equals(small, small2), "within the limit: compared element by element");
+    assertEquals(SafeValues.hash(small), SafeValues.hash(small2));
+  }
+
+  @Test
+  void strWritesAtMostMaxElements() {
+    String s = SafeValues.str(new byte[5000]);
+    assertTrue(s.endsWith(", ...]"), s.substring(s.length() - 20));
+    assertEquals(SafeValues.MAX_ELEMENTS, s.split("0", -1).length - 1);
+    assertEquals("[1, 2, 3]", SafeValues.str(new int[] {1, 2, 3}));
+    assertEquals("[a, b]", SafeValues.str(new char[] {'a', 'b'}));
+    assertEquals("[]", SafeValues.str(new long[0]));
+
+    // shared, not cyclic: the total is bounded, not each container
+    List<Object> leaf = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+      leaf.add(i);
+    }
+    List<Object> mid = new ArrayList<>(Collections.nCopies(100, leaf));
+    List<Object> top = new ArrayList<>(Collections.nCopies(100, mid));
+    assertTrue(SafeValues.str(top).length() < 20 * SafeValues.MAX_ELEMENTS);
   }
 }

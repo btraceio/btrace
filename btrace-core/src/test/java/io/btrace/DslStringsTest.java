@@ -17,9 +17,13 @@
 package io.btrace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import io.btrace.core.extensions.ExtensionValue;
 import io.btrace.core.extensions.SafeValues;
+import io.btrace.extension.impl.ExtensionClassLoader;
+import java.lang.reflect.Constructor;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -112,10 +116,38 @@ class DslStringsTest {
         DslStrings.str(o));
   }
 
-  /** Old probes printed {@code str(field(...))}; the handle that replaced the field prints too. */
+  /**
+   * Old probes printed {@code str(field(...))}; the handle that replaced the field prints too, when
+   * an extension's class loader loaded it. An application class can implement {@link
+   * ExtensionValue} as well, and is printed by identity.
+   */
   @Test
-  void extensionValuesDescribeThemselves() {
-    assertEquals("handle", DslStrings.str(new ExtensionHandle()));
+  void extensionValuesDescribeThemselves() throws Exception {
+    ExtensionHandle app = new ExtensionHandle();
+    assertEquals(SafeValues.identityStr(app), DslStrings.str(app));
+
+    String name = ExtensionHandle.class.getName();
+    ClassLoader test = getClass().getClassLoader();
+    // hides the handle class from the extension loader's parent, so the extension loader defines it
+    ClassLoader parent =
+        new ClassLoader(test) {
+          @Override
+          protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+            if (n.equals(name)) {
+              throw new ClassNotFoundException(n);
+            }
+            return super.loadClass(n, resolve);
+          }
+        };
+    URL classes = ExtensionHandle.class.getProtectionDomain().getCodeSource().getLocation();
+    try (ExtensionClassLoader ext =
+        new ExtensionClassLoader("test-ext", "1.0", new URL[] {classes}, parent)) {
+      Class<?> c = Class.forName(name, true, ext);
+      assertSame(ext, c.getClassLoader());
+      Constructor<?> ctor = c.getDeclaredConstructor();
+      ctor.setAccessible(true);
+      assertEquals("handle", DslStrings.str(ctor.newInstance()));
+    }
   }
 
   @Test

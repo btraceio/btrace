@@ -25,7 +25,10 @@ import org.jetbrains.annotations.Nullable;
 /** System properties and the JVM command line of the traced JVM. */
 @ServiceDescriptor(permissions = {Permission.SYSTEM_PROPS})
 public interface SystemPropertiesService {
-  /** The value of a system property, or {@code null}. */
+  /**
+   * The value of a system property, or {@code null}. Also {@code null} when the application has
+   * replaced the system properties with its own {@code Properties} subclass, which is not read.
+   */
   String property(String key);
 
   /** All system properties. */

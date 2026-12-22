@@ -116,11 +116,13 @@ public final class StackServiceImpl extends Extension implements StackService {
   }
 
   /**
-   * The throwable and its causes, without running application code: each of {@code toString},
-   * {@code getStackTrace} and {@code getCause} is called only when the throwable's class uses the
-   * JDK's own implementation. An application exception that overrides {@code toString}, {@code
-   * getMessage} or {@code getLocalizedMessage} is named by {@link SafeValues#identityStr}; one that
-   * overrides {@code getStackTrace} or {@code getCause} is shown without its frames or causes.
+   * The throwable and its causes, without running application code: {@code toString} is called only
+   * when it, {@code getMessage} and {@code getLocalizedMessage} are {@code Throwable}'s own, and
+   * {@code getStackTrace} and {@code getCause} only when the JDK implements them. A throwable whose
+   * text comes from elsewhere is named by {@link SafeValues#identityStr}: an application exception
+   * that overrides those methods, and also a JDK one such as {@code PrivilegedActionException} that
+   * builds its text from an exception it wraps. One that overrides {@code getStackTrace} or {@code
+   * getCause} is shown without its frames or causes.
    */
   private static StringBuilder formatThrowable(Throwable t, int numFrames, boolean noteOmission) {
     StringBuilder sb = new StringBuilder();
@@ -138,9 +140,9 @@ public final class StackServiceImpl extends Extension implements StackService {
   }
 
   private static String header(Throwable t) {
-    if (jdkImplementation(t, "toString", String.class)
-        && jdkImplementation(t, "getLocalizedMessage", String.class)
-        && jdkImplementation(t, "getMessage", String.class)) {
+    if (implementedBy(t, "toString", String.class) == Throwable.class
+        && implementedBy(t, "getLocalizedMessage", String.class) == Throwable.class
+        && isOwnMessage(implementedBy(t, "getMessage", String.class))) {
       return t.toString();
     }
     return SafeValues.identityStr(t) + " (its message is read only through btrace-appaccess)";
@@ -171,16 +173,29 @@ public final class StackServiceImpl extends Extension implements StackService {
     if (t.getClass().getClassLoader() == null) {
       return true;
     }
+    Class<?> declaring = implementedBy(t, name, returnType);
+    return declaring != null && declaring.getClassLoader() == null;
+  }
+
+  // Throwable's message is the one it was given; NullPointerException's, when it has none, is
+  // computed by the JVM from the bytecode
+  private static boolean isOwnMessage(Class<?> declaring) {
+    return declaring == Throwable.class || declaring == NullPointerException.class;
+  }
+
+  /**
+   * The class whose implementation of the no-argument method {@code name} a call on {@code t} would
+   * run, or {@code null} when that cannot be told. Answered from a method handle, without running
+   * the method or loading any class.
+   */
+  private static Class<?> implementedBy(Throwable t, String name, Class<?> returnType) {
     MethodHandles.Lookup lookup = MethodHandles.lookup();
     try {
-      Class<?> declaring =
-          lookup
-              .revealDirect(
-                  lookup.findVirtual(t.getClass(), name, MethodType.methodType(returnType)))
-              .getDeclaringClass();
-      return declaring.getClassLoader() == null;
+      return lookup
+          .revealDirect(lookup.findVirtual(t.getClass(), name, MethodType.methodType(returnType)))
+          .getDeclaringClass();
     } catch (ReflectiveOperationException | RuntimeException e) { // swallow: treated as overridden
-      return false;
+      return null;
     }
   }
 

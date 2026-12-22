@@ -22,7 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.core.extensions.SafeValues;
+import java.security.PrivilegedActionException;
 import org.junit.jupiter.api.Test;
+import org.xml.sax.SAXException;
 import stackcaller.Caller;
 
 class StackServiceImplTest {
@@ -142,5 +144,27 @@ class StackServiceImplTest {
     assertTrue(text.startsWith(e.toString()), text);
     assertTrue(text.contains("frames not shown: " + SecretiveException.class.getName()), text);
     assertFalse(text.contains("hidden"), text);
+  }
+
+  /**
+   * A JDK exception that builds its text from the one it wraps is named by identity, like an
+   * application exception that overrides its message, and so is an application subclass of it.
+   */
+  @Test
+  void aJdkExceptionPrintingAWrappedApplicationExceptionIsNotRead() throws Exception {
+    TalkativeException app = new TalkativeException();
+    PrivilegedActionException jdk = new PrivilegedActionException(app);
+    String text = service().jstackStr(jdk);
+    assertTrue(text.startsWith(SafeValues.identityStr(jdk)), text);
+    WrappingAppException sub = new WrappingAppException(app);
+    text = service().jstackStr(sub);
+    assertTrue(text.startsWith(SafeValues.identityStr(sub)), text);
+  }
+
+  /** An application subclass of a JDK exception whose getMessage reads the wrapped exception. */
+  static final class WrappingAppException extends SAXException {
+    WrappingAppException(Exception e) {
+      super("wrapped", e);
+    }
   }
 }

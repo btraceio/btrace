@@ -31,7 +31,8 @@ public final class SystemPropertiesServiceImpl extends Extension
     implements SystemPropertiesService {
   @Override
   public String property(String key) {
-    return System.getProperty(key);
+    Properties p = jdkProperties();
+    return p != null ? p.getProperty(key) : null;
   }
 
   @Override
@@ -41,7 +42,27 @@ public final class SystemPropertiesServiceImpl extends Extension
 
   @Override
   public void printProperties() {
-    printMap(System.getProperties());
+    Properties p = jdkProperties();
+    if (p == null) {
+      getContext()
+          .send(
+              "System properties not read: the application replaced them with an instance of "
+                  + System.getProperties().getClass().getName());
+      return;
+    }
+    printMap(p);
+  }
+
+  /**
+   * The system properties when they are a plain {@code java.util.Properties}, or {@code null} when
+   * the application has installed its own subclass with {@code System.setProperties}, whose methods
+   * are application code. Reading or locking that object would run it, so {@link #property}, {@link
+   * #classPath} and {@link #libraryPath} then return {@code null} and {@link #printProperties} says
+   * why it printed nothing.
+   */
+  private static Properties jdkProperties() {
+    Properties p = System.getProperties();
+    return p.getClass() == Properties.class ? p : null;
   }
 
   @Override
@@ -71,12 +92,12 @@ public final class SystemPropertiesServiceImpl extends Extension
 
   @Override
   public String classPath() {
-    return System.getProperty("java.class.path");
+    return property("java.class.path");
   }
 
   @Override
   public String libraryPath() {
-    return System.getProperty("java.library.path");
+    return property("java.library.path");
   }
 
   private static RuntimeMXBean runtime() {

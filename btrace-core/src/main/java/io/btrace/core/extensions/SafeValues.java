@@ -20,6 +20,7 @@ import io.btrace.core.types.AnyType;
 import io.btrace.core.types.BTraceCollection;
 import io.btrace.core.types.BTraceMap;
 import java.io.File;
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
@@ -50,14 +51,22 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li><b>values</b> ({@link #isValue}): {@code String}, the boxed primitives, {@code BigInteger},
  *       {@code BigDecimal}, {@code Class} and enum constants (by {@link Enum#name()}, since an enum
  *       may override {@code toString});
- *   <li><b>describable JDK objects</b>: threads, JDK throwables, files and paths, {@code URI},
- *       {@code UUID}, dates and {@code java.time} values, locales, the atomic numbers, and {@link
- *       ExtensionValue}s, which may be printed with their own {@code toString};
+ *   <li><b>describable JDK objects</b>: threads, JDK throwables whose text is {@code Throwable}'s
+ *       own ({@link #isPlainThrowable}), files and paths, {@code URI}, {@code UUID}, dates, the
+ *       {@code java.time} values (not formatters, nor dates of other calendar systems, which hold
+ *       objects an application may implement), locales, the atomic numbers, and {@link
+ *       ExtensionValue}s of extension classes, which may be printed with their own {@code
+ *       toString};
  *   <li><b>plain containers</b> ({@link #isPlainContainer}): arrays, BTrace's own maps and
  *       collections, and a fixed list of JDK collection classes that never call out while being
  *       iterated. They are read element by element, never locked, with nesting limited to {@value
  *       #MAX_DEPTH} levels.
  * </ul>
+ *
+ * <p>The work is bounded too, since these run on application threads: {@link #str} writes at most
+ * {@value #MAX_ELEMENTS} elements in all and ends the text with {@code ...} when there are more,
+ * and {@link #hash} and {@link #equals} treat a container with more than {@value #MAX_ELEMENTS}
+ * elements in all, counted along every path, by identity.
  *
  * <p>Everything else is handled by identity: printed as {@code class@identityHash}, hashed with
  * {@link System#identityHashCode} and compared with {@code ==}. The {@code btrace-appaccess}
@@ -69,6 +78,48 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class SafeValues {
   /** How deep containers inside containers are read before falling back to identity. */
   public static final int MAX_DEPTH = 8;
+
+  /**
+   * The most elements {@link #str} writes, and the most a container may hold, all levels and paths
+   * together, for {@link #hash} and {@link #equals} to read it rather than use its identity.
+   */
+  public static final int MAX_ELEMENTS = 1024;
+
+  // the class loaders BTrace loads extension implementations with
+  private static final Set<String> EXTENSION_LOADERS =
+      new HashSet<String>(
+          Arrays.asList(
+              "io.btrace.extension.impl.ExtensionClassLoader",
+              "io.btrace.extension.impl.NestedJarExtensionClassLoader",
+              "io.btrace.extension.impl.ClassDataLoader"));
+
+  // java.time.chrono classes that hold only JDK objects; the others (ChronoLocalDateTimeImpl and
+  // the like) delegate to a ChronoLocalDate or Chronology an application may implement
+  private static final Set<String> PLAIN_CHRONO =
+      new HashSet<String>(
+          Arrays.asList(
+              "java.time.chrono.HijrahDate",
+              "java.time.chrono.JapaneseDate",
+              "java.time.chrono.MinguoDate",
+              "java.time.chrono.ThaiBuddhistDate",
+              "java.time.chrono.JapaneseEra",
+              "java.time.chrono.HijrahChronology",
+              "java.time.chrono.IsoChronology",
+              "java.time.chrono.JapaneseChronology",
+              "java.time.chrono.MinguoChronology",
+              "java.time.chrono.ThaiBuddhistChronology",
+              "java.time.chrono.HijrahEra",
+              "java.time.chrono.IsoEra",
+              "java.time.chrono.MinguoEra",
+              "java.time.chrono.ThaiBuddhistEra"));
+
+  private static final ClassValue<Boolean> PLAIN_THROWABLE =
+      new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+          return computePlainThrowable(c);
+        }
+      };
 
   private static final Set<String> PLAIN_CONTAINERS =
       new HashSet<String>(
@@ -170,15 +221,19 @@ public final class SafeValues {
 
   // JDK classes whose toString, hashCode and equals depend only on their own state
   private static boolean isDescribable(Object o) {
-    if (o instanceof ExtensionValue) {
-      return true;
-    }
     Class<?> c = o.getClass();
+    if (o instanceof ExtensionValue) {
+      // an application class may implement the interface too: only extensions' own classes count
+      ClassLoader l = c.getClassLoader();
+      return l == null || EXTENSION_LOADERS.contains(l.getClass().getName());
+    }
     if (!isJdk(c)) {
       return false;
     }
+    if (o instanceof Throwable) {
+      return isPlainThrowable((Throwable) o);
+    }
     if (o instanceof Thread
-        || o instanceof Throwable
         || o instanceof File
         || o instanceof Path
         || o instanceof URI
@@ -190,7 +245,47 @@ public final class SafeValues {
         || c == AtomicBoolean.class) {
       return true;
     }
-    return c.getName().startsWith("java.time.");
+    String name = c.getName();
+    if (name.startsWith("java.time.chrono.")) {
+      return PLAIN_CHRONO.contains(name);
+    }
+    // a DateTimeFormatter prints the TemporalFields it was built with, which may be the
+    // application's
+    return name.startsWith("java.time.") && !name.startsWith("java.time.format.");
+  }
+
+  /**
+   * Whether {@code t} is of a JDK class whose {@code toString}, {@code getMessage}, {@code
+   * getLocalizedMessage}, {@code hashCode} and {@code equals} are those of {@code Throwable} and
+   * {@code Object}, so that its text is its class name and its own message. Some JDK throwables
+   * build their text from an object they wrap, which may be the application's: {@code
+   * PrivilegedActionException}, {@code NamingException}, {@code WriteAbortedException}, {@code
+   * RemoteException} and {@code SAXException} among them. {@code NullPointerException}'s message,
+   * which the JVM computes from the bytecode, counts as its own.
+   */
+  public static boolean isPlainThrowable(Throwable t) {
+    return t != null && PLAIN_THROWABLE.get(t.getClass());
+  }
+
+  private static boolean computePlainThrowable(Class<?> c) {
+    if (!isJdk(c)) {
+      return false;
+    }
+    try {
+      return declaredBy(c, "toString", Throwable.class)
+          && (declaredBy(c, "getMessage", Throwable.class)
+              || declaredBy(c, "getMessage", NullPointerException.class))
+          && declaredBy(c, "getLocalizedMessage", Throwable.class)
+          && declaredBy(c, "hashCode", Object.class)
+          && c.getMethod("equals", Object.class).getDeclaringClass() == Object.class;
+    } catch (NoSuchMethodException | RuntimeException e) { // swallow: not provably plain
+      return false;
+    }
+  }
+
+  private static boolean declaredBy(Class<?> c, String method, Class<?> owner)
+      throws NoSuchMethodException {
+    return c.getMethod(method).getDeclaringClass() == owner;
   }
 
   /** {@code class@identityHash}, or {@code "null"}. */
@@ -208,12 +303,27 @@ public final class SafeValues {
    */
   public static String str(Object o) {
     StringBuilder sb = new StringBuilder();
-    appendStr(sb, o, 0, null);
+    appendStr(sb, o, 0, new StrState());
     return sb.toString();
   }
 
-  private static void appendStr(
-      StringBuilder sb, Object o, int depth, IdentityHashMap<Object, Boolean> seen) {
+  /** What one {@link #str} call has seen and how many more elements it may write. */
+  private static final class StrState {
+    final IdentityHashMap<Object, Boolean> seen = new IdentityHashMap<Object, Boolean>();
+    int left = MAX_ELEMENTS;
+
+    /** Takes one element from the budget; false, after writing {@code ...}, when none is left. */
+    boolean take(StringBuilder sb, boolean first) {
+      if (left <= 0) {
+        sb.append(first ? "..." : ", ...");
+        return false;
+      }
+      left--;
+      return true;
+    }
+  }
+
+  private static void appendStr(StringBuilder sb, Object o, int depth, StrState st) {
     if (o == null) {
       sb.append("null");
       return;
@@ -234,9 +344,7 @@ public final class SafeValues {
       sb.append(identityStr(o));
       return;
     }
-    if (seen == null) {
-      seen = new IdentityHashMap<Object, Boolean>();
-    }
+    IdentityHashMap<Object, Boolean> seen = st.seen;
     if (seen.put(o, Boolean.TRUE) != null) {
       sb.append(identityStr(o));
       return;
@@ -244,29 +352,35 @@ public final class SafeValues {
     int mark = sb.length();
     try {
       if (o.getClass().isArray()) {
-        appendArray(sb, o, depth, seen);
+        appendArray(sb, o, depth, st);
       } else if (o instanceof Map) {
         sb.append('{');
         boolean first = true;
         for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) {
+          if (!st.take(sb, first)) {
+            break;
+          }
           if (!first) {
             sb.append(", ");
           }
           first = false;
-          appendStr(sb, e.getKey(), depth + 1, seen);
+          appendStr(sb, e.getKey(), depth + 1, st);
           sb.append('=');
-          appendStr(sb, e.getValue(), depth + 1, seen);
+          appendStr(sb, e.getValue(), depth + 1, st);
         }
         sb.append('}');
       } else {
         sb.append('[');
         boolean first = true;
         for (Object e : (Collection<?>) o) {
+          if (!st.take(sb, first)) {
+            break;
+          }
           if (!first) {
             sb.append(", ");
           }
           first = false;
-          appendStr(sb, e, depth + 1, seen);
+          appendStr(sb, e, depth + 1, st);
         }
         sb.append(']');
       }
@@ -278,35 +392,25 @@ public final class SafeValues {
     }
   }
 
-  private static void appendArray(
-      StringBuilder sb, Object array, int depth, IdentityHashMap<Object, Boolean> seen) {
-    if (array instanceof Object[]) {
-      Object[] a = (Object[]) array;
-      sb.append('[');
-      for (int i = 0; i < a.length; i++) {
-        if (i > 0) {
-          sb.append(", ");
-        }
-        appendStr(sb, a[i], depth + 1, seen);
+  private static void appendArray(StringBuilder sb, Object array, int depth, StrState st) {
+    int n = Array.getLength(array);
+    boolean objects = array instanceof Object[];
+    sb.append('[');
+    for (int i = 0; i < n; i++) {
+      if (!st.take(sb, i == 0)) {
+        break;
       }
-      sb.append(']');
-    } else if (array instanceof int[]) {
-      sb.append(Arrays.toString((int[]) array));
-    } else if (array instanceof long[]) {
-      sb.append(Arrays.toString((long[]) array));
-    } else if (array instanceof byte[]) {
-      sb.append(Arrays.toString((byte[]) array));
-    } else if (array instanceof short[]) {
-      sb.append(Arrays.toString((short[]) array));
-    } else if (array instanceof char[]) {
-      sb.append(Arrays.toString((char[]) array));
-    } else if (array instanceof boolean[]) {
-      sb.append(Arrays.toString((boolean[]) array));
-    } else if (array instanceof float[]) {
-      sb.append(Arrays.toString((float[]) array));
-    } else {
-      sb.append(Arrays.toString((double[]) array));
+      if (i > 0) {
+        sb.append(", ");
+      }
+      if (objects) {
+        appendStr(sb, ((Object[]) array)[i], depth + 1, st);
+      } else {
+        // a boxed primitive, whose text is that of Arrays.toString
+        sb.append(Array.get(array, i));
+      }
     }
+    sb.append(']');
   }
 
   private static String ownText(Object o) {
@@ -324,7 +428,48 @@ public final class SafeValues {
    * contents hashed by this method), and the identity hash for anything else, arrays included.
    */
   public static int hash(Object o) {
-    return hash(o, 0);
+    return isPlainContainer(o) && !withinLimit(o) ? System.identityHashCode(o) : hash(o, 0);
+  }
+
+  /**
+   * Whether {@code o} holds at most {@value #MAX_ELEMENTS} elements, counted along every path down
+   * to {@value #MAX_DEPTH} levels, as {@link #hash} and {@link #equals} would read them. Equal
+   * containers count the same, so they are both within the limit or both beyond it.
+   */
+  private static boolean withinLimit(Object o) {
+    int[] left = {MAX_ELEMENTS};
+    try {
+      return count(o, 0, left);
+    } catch (RuntimeException e) { // swallow: changed while read
+      return false;
+    }
+  }
+
+  private static boolean count(Object o, int depth, int[] left) {
+    if (o == null
+        || depth >= MAX_DEPTH
+        || isValue(o)
+        || isDescribable(o)
+        || o.getClass().isArray()
+        || !isPlainContainer(o)) {
+      return true;
+    }
+    if (o instanceof Map) {
+      for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) {
+        if (--left[0] < 0
+            || !count(e.getKey(), depth + 1, left)
+            || !count(e.getValue(), depth + 1, left)) {
+          return false;
+        }
+      }
+    } else if (o instanceof Collection) {
+      for (Object e : (Collection<?>) o) {
+        if (--left[0] < 0 || !count(e, depth + 1, left)) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   private static int hash(Object o, int depth) {
@@ -375,6 +520,10 @@ public final class SafeValues {
    * otherwise, arrays included.
    */
   public static boolean equals(Object a, Object b) {
+    if (a != b
+        && ((isPlainContainer(a) && !withinLimit(a)) || (isPlainContainer(b) && !withinLimit(b)))) {
+      return false;
+    }
     return equals(a, b, 0);
   }
 
@@ -463,6 +612,14 @@ public final class SafeValues {
    * equal} to {@code o}.
    */
   public static boolean contains(Collection<?> c, Object o) {
+    if (isPlainContainer(o) && !withinLimit(o)) {
+      for (Object e : c) {
+        if (e == o) {
+          return true;
+        }
+      }
+      return false;
+    }
     return contains(c, o, -1);
   }
 }
