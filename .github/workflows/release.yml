@@ -639,10 +639,18 @@ jobs:
           retention-days: 14
           path: release-commit.bundle
 
+      # The "Release Branch Writes" ruleset lets only admins create or update release/* (GitHub
+      # does not accept GitHub Actions as a bypass actor there), so the push uses the maintainer's
+      # RELEASE_AUTOMATION_PAT. The empty extraheader drops the checkout's GITHUB_TOKEN header,
+      # and the token is given to this step only, not to the build steps before it.
       - name: Push release branch
         if: ${{ inputs.dry_run != true && inputs.release_type != 'rc' && inputs.resume != true }}
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
         run: |
-          git push origin "${{ inputs.release_branch }}"
+          git -c http.https://github.com/.extraheader= push \
+            "https://x-access-token:${RELEASE_AUTOMATION_PAT}@github.com/${GITHUB_REPOSITORY}.git" \
+            "refs/heads/${{ inputs.release_branch }}:refs/heads/${{ inputs.release_branch }}"
           echo "Pushed release branch ${{ inputs.release_branch }}"
 
       - name: Dry run summary
@@ -1798,11 +1806,16 @@ jobs:
           echo "Updated release branch to ${NEXT_VERSION} in ${VERSION_FILE}"
           grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
 
+      # With RELEASE_AUTOMATION_PAT, as in prepare-release: only admins may update release/*.
       - name: Commit and push
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
         run: |
           git add "${VERSION_FILE}"
           git commit -m "Bump version to ${{ steps.next-version.outputs.version }} for next patch release"
-          git push origin ${{ inputs.release_branch }}
+          git -c http.https://github.com/.extraheader= push \
+            "https://x-access-token:${RELEASE_AUTOMATION_PAT}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${{ inputs.release_branch }}"
 
   # ============================================================
   # Job 11: Manage milestones

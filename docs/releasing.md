@@ -209,15 +209,18 @@ only through pull requests with the `build`, `tests-passed` and `pr-metadata` ch
 The same applies to the snapshot bump: `update-develop` (major and minor releases) opens
 `build: bump develop to <next_snapshot> after v<version>` from `release-automation/develop-v<version>`
 instead of pushing to `main`. Merge it before starting work that depends on the new version.
-`update-release-branch` still pushes, because the "Release Branches" ruleset only forbids deletion
-and force-pushes.
+`update-release-branch` still pushes, as `prepare-release` does when it creates the branch, but
+with `RELEASE_AUTOMATION_PAT` rather than `GITHUB_TOKEN`.
 
-That ruleset is also what protects the attestations of patch releases. `btracex` accepts BTrace's
-attestations from `release.yml` run on `main` or on a `release/X.Y._` branch, and the attestation
-is signed by whatever `release.yml` that branch holds. Anyone who can push to a release branch, or
-create one, can therefore change the workflow there and sign with it, without a pull request. The
-ruleset should restrict creating and updating `release/*` branches to the repository admins and
-GitHub Actions (which pushes the release commit), so that only those can.
+Two rulesets cover `release/*`. "Release Branches" forbids deletion and force-pushes. "Release
+Branch Writes" lets only repository admins create or update the branches. That is what protects
+the attestations of patch releases: `btracex` accepts BTrace's attestations from `release.yml` run
+on `main` or on a `release/X.Y._` branch, and the attestation is signed by whatever `release.yml`
+that branch holds, so anyone who could push to a release branch, or create one, could change the
+workflow there and sign with it, without a pull request. GitHub does not accept GitHub Actions as
+a bypass actor in a repository ruleset, so the two pushes use `RELEASE_AUTOMATION_PAT`, and **the
+token's owner must be a repository admin**: otherwise a release fails at "Push release branch",
+before anything is published, and a patch release's version bump fails in `update-release-branch`.
 
 `--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
 URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
@@ -302,7 +305,7 @@ resource owner `btraceio` and:
 | Repository | Permissions | Why |
 |------------|-------------|-----|
 | `btraceio/agent-plugins` | Contents: read and write; Pull requests: read and write | push the `release-automation/*` branch and open the pull request; `GITHUB_TOKEN` has no access to another repository |
-| `btraceio/btrace` | Contents: read and write; Pull requests: read and write | push to `gh-pages` so that Pages builds, and open the documentation pull request so that its checks run (a pull request opened with `GITHUB_TOKEN` starts no workflow) |
+| `btraceio/btrace` | Contents: read and write; Pull requests: read and write | push the release branch and its version bump (only admins may, see above), push to `gh-pages` so that Pages builds, and open the documentation pull request so that its checks run (a pull request opened with `GITHUB_TOKEN` starts no workflow) |
 
 `GITHUB_TOKEN` can push to `gh-pages` (no rule covers the branch), so the `btraceio/btrace` grant
 is not about access: it is what makes the push publish and the pull request testable.
