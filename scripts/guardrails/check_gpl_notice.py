@@ -97,6 +97,8 @@ def main(argv):
                 if GPL in head(root, path):
                     gpl_modules.append(path[: -len("LICENSE")])
             except OSError:
+                # An unreadable LICENSE file is treated as not GPL: its module is left
+                # out of gpl_modules rather than failing the whole check.
                 pass
     gpl_modules = tuple(gpl_modules)
     for path in paths:

@@ -507,6 +507,18 @@ class GitHubInstallTest {
     assertThrows(IOException.class, () -> Snappy.decompress(new byte[] {(byte) 0x80}));
   }
 
+  @Test
+  void snappyTagCutShortIsAnIoException() {
+    // Length 4, then a tag whose extra bytes are missing: a long literal length, and copies
+    // with 1-, 2- and 4-byte offsets.
+    for (int tag : new int[] {60 << 2, 0x01, 0x02, 0x03}) {
+      IOException e =
+          assertThrows(
+              IOException.class, () -> Snappy.decompress(new byte[] {4, (byte) tag}), "tag " + tag);
+      assertTrue(e.getMessage().contains("inside a tag"), e.getMessage());
+    }
+  }
+
   /** The SLSA provenance of the GitHub CLI's gh_2.108.0_linux_amd64.tar.gz. */
   @Test
   void selectsProvenanceForTheDigest() throws Exception {

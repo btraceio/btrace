@@ -52,7 +52,7 @@ def bucket(key):
         return "ai", None
     if not mail and name == "Thomas Mohme":
         return "contrib", "Thomas Mohme"
-    return "contrib", PERSON.get(mail, name), mail
+    return "contrib", PERSON.get(mail, name)
 
 
 def first_commit_date(ident):
