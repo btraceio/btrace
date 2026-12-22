@@ -137,6 +137,11 @@ class DslStringsTest {
 
   static final class HashesBadly {
     @Override
+    public boolean equals(Object o) {
+      throw new AssertionError("application code must not run");
+    }
+
+    @Override
     public int hashCode() {
       throw new AssertionError("application code must not run");
     }
