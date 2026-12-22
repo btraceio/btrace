@@ -792,9 +792,7 @@ public final class BTraceUtils {
   @MovedTo(extension = "btrace-utils")
   public static native boolean isPrimitive(Class<?> p0);
 
-  /**
-   * Rewritten to {@code io.btrace.utils.StackService.jstack} (extension {@code btrace-utils}).
-   */
+  /** Rewritten to {@code io.btrace.utils.StackService.jstack} (extension {@code btrace-utils}). */
   @MovedTo(extension = "btrace-utils")
   public static native void jstack();
 
@@ -2283,7 +2281,8 @@ public final class BTraceUtils {
     /**
      * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
      * btrace-reflection}), with the class looked up by {@code
-     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
+     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code
+     * btrace-classloader}).
      */
     @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
     public static native Field field(String p0, String p1);
@@ -2291,7 +2290,8 @@ public final class BTraceUtils {
     /**
      * Rewritten to {@code io.btrace.reflection.ReflectionService.field} (extension {@code
      * btrace-reflection}), with the class looked up by {@code
-     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code btrace-classloader}).
+     * io.btrace.classloader.ClassLoaderService.classForName} (extension {@code
+     * btrace-classloader}).
      */
     @MovedTo(extension = {"btrace-reflection", "btrace-classloader"})
     public static native Field field(String p0, String p1, boolean p2);
