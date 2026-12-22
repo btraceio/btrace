@@ -273,9 +273,12 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
       }
       log.debug("Added {} to bootstrap classpath", apiJar.getFileName());
 
-      // Create classloader for implementation JAR
+      // Create classloader for implementation JAR. An ExtensionClassLoader, so that the core DSL
+      // can tell the extension's own ExtensionValue classes from an application's (SafeValues).
       URL implUrl = implJar.toUri().toURL();
-      URLClassLoader classLoader = new URLClassLoader(new URL[] {implUrl}, parentClassLoader);
+      URLClassLoader classLoader =
+          new ExtensionClassLoader(
+              descriptor.getId(), descriptor.getVersion(), new URL[] {implUrl}, parentClassLoader);
 
       descriptor.setClassLoader(classLoader);
       loadedExtensions.put(descriptor.getId(), descriptor);
