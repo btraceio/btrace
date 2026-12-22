@@ -185,7 +185,7 @@ final class ClientOptions {
             i = probeIdx + 1;
             if (args.length - 1 - probeIdx >= 2 && !args[probeIdx + 1].startsWith("-")) {
               int cmdIdx = probeIdx + 1;
-              b.probeCommand = args[cmdIdx].toLowerCase();
+              b.probeCommand = args[cmdIdx].toLowerCase(Locale.ROOT);
               i = cmdIdx + 1;
               if ("event".equalsIgnoreCase(b.probeCommand) && args.length - 1 - cmdIdx >= 2) {
                 b.probeCommandArg = args[cmdIdx + 1];
