@@ -653,7 +653,8 @@ each takes the part of it that needs one set of permissions. Old probes that cal
 rewritten to them when the agent loads them, and refused when one is missing; see
 [BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones. Under
 `compat=btrace2` the 2.x map lookups go to `btrace-appaccess` instead, which uses the keys' own
-`equals` as 2.x did; without it, or without the switch, they stay with `btrace-utils`.
+`equals` as 2.x did; without it, without the switch, or when the policy blocks it, they stay with
+`btrace-utils`.
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;
 `btracex inspect <id|zip|dir>` prints the version, required permissions and services, also for a

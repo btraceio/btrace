@@ -278,6 +278,16 @@ class BTraceUtilsCallsTest {
           "io.btrace.utils.CollectionsService",
           "get",
           desc);
+      // installed but blocked by the policy (deny=APPLICATION_ACCESS, say): the switch must not
+      // send the call to an extension that cannot link, which would refuse a working probe
+      Predicate<String> linkable = BTraceUtilsCalls.compatLinkable;
+      BTraceUtilsCalls.compatLinkable = s -> !s.equals("io.btrace.appaccess.AppAccessService");
+      try {
+        assertService(
+            code(rewrite(ALL, body)).get(2), "io.btrace.utils.CollectionsService", "get", desc);
+      } finally {
+        BTraceUtilsCalls.compatLinkable = linkable;
+      }
     } finally {
       policy.setCompat("none");
     }

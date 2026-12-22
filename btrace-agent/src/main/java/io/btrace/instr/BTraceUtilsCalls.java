@@ -20,6 +20,7 @@ import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.RewrittenProbe;
+import io.btrace.extension.impl.ExtensionBridgeImpl;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -201,14 +202,23 @@ final class BTraceUtilsCalls {
   }
 
   /**
+   * Whether the policy lets the extension providing {@code service} link for a rewritten probe.
+   * Replaced in tests, which have no extension loader.
+   */
+  static Predicate<String> compatLinkable = BTraceUtilsCalls::linksForRewrittenProbe;
+
+  /**
    * The target a call is rewritten to: its {@code compat=} target when {@code compat=btrace2} is on
-   * and that target's extension is installed, so that the probe gets the 2.x results, otherwise
-   * {@code t} itself.
+   * and that target's extension is installed and allowed to link, so that the probe gets the 2.x
+   * results, otherwise {@code t} itself. A compat target the policy blocks, for example with {@code
+   * deny=APPLICATION_ACCESS}, is not used: the call stays with the extension it goes to without the
+   * switch, so turning the switch on never makes a probe fail that works without it.
    */
   static Target underPolicy(Target t, Predicate<String> installed) {
     if (t.compat != null
         && PermissionPolicy.get().isCompatBTrace2()
-        && installed.test(t.compat.service)) {
+        && installed.test(t.compat.service)
+        && compatLinkable.test(t.compat.service)) {
       return t.compat;
     }
     return t;
@@ -531,6 +541,23 @@ final class BTraceUtilsCalls {
       if (o instanceof String) {
         types.set(i, internal.apply((String) o));
       }
+    }
+  }
+
+  private static boolean linksForRewrittenProbe(String service) {
+    ExtensionLoader loader = ExtensionLoader.instance();
+    if (loader == null) {
+      return true; // no loader, no policy to apply: installed() decides
+    }
+    ExtensionDescriptorDTO descriptor = loader.findExtensionForService(service);
+    if (descriptor == null) {
+      return false;
+    }
+    try {
+      return ExtensionBridgeImpl.linkBlockReason(loader, descriptor, true) == null;
+    } catch (RuntimeException e) { // swallow: treated as blocked, so the call keeps its own target
+      log.debug("Unable to check whether the extension providing {} may link", service, e);
+      return false;
     }
   }
 

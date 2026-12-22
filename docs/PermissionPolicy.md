@@ -84,8 +84,11 @@ loads, or `btracex policy set --compat btrace2`) restores the old behaviour in o
   `remove`, `putAll`, `copy`) used the keys' own `hashCode` and `equals`. `btrace-utils` does not
   run application code, so it refuses application objects as keys and lookups in the application's
   maps. With the switch on, the agent rewrites those calls to `btrace-appaccess` instead, when it
-  is installed, and they behave as in 2.x. Without the switch they go to `btrace-utils`, which
-  gives the same results for string, number and other JDK keys.
+  is installed and the policy lets it link, and the lookups behave as in 2.x. Without the switch,
+  or when `deny=APPLICATION_ACCESS` or `denyExtensions=btrace-appaccess` blocks it, they go to
+  `btrace-utils`, which gives the same results for string, number and other JDK keys. One
+  difference remains: `putAll` and `copy` change only maps the probe made with `newHashMap()` or
+  `newWeakMap()`, never a map of the application's, which 2.x would also fill.
 - **Which probes.** Only probes whose `BTraceUtils` calls the agent rewrote. A probe written against
   the new API gets the normal policy.
 - **Extensions built before 3.1.0.** The 3.1.0 rules report `System.getenv` as `ENVIRONMENT` and

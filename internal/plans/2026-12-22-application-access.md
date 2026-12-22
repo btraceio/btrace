@@ -104,5 +104,6 @@ warning names `grant=APPLICATION_ACCESS` as the replacement.
   application's own equality get one: `get`, `containsKey`, `containsValue`, `put`, `remove`,
   `putAll`, `copy(Map, Map)`. 2.x `contains` and `printMap` already compared and printed the safe
   way, so they stay with btrace-utils. The compat target is used only under `compat=btrace2` and
-  only when btrace-appaccess is installed; otherwise the call goes to btrace-utils, so an old probe
-  with string keys keeps working without the switch.
+  only when btrace-appaccess is installed and the policy lets it link; otherwise the call goes to
+  btrace-utils, so an old probe with string keys keeps working without the switch, and with it
+  under `deny=APPLICATION_ACCESS`.

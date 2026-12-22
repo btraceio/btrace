@@ -18,6 +18,7 @@ package io.btrace.appaccess;
 
 import io.btrace.core.comm.StringMapDataCommand;
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.Permission;
 import io.btrace.core.types.BTraceMap;
 import java.util.AbstractMap;
 import java.util.ArrayList;
@@ -29,6 +30,13 @@ import java.util.Objects;
 
 /** Implementation of {@link AppAccessService}. */
 public final class AppAccessServiceImpl extends Extension implements AppAccessService {
+  // An agent older than 3.1.0 does not know APPLICATION_ACCESS: it drops the unknown name from
+  // this extension's manifest and would link it with no permission at all. On such an agent this
+  // throws, so the implementation never links there.
+  static {
+    Permission.valueOf("APPLICATION_ACCESS");
+  }
+
   @Override
   public String str(Object o) {
     return String.valueOf(o);
