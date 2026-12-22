@@ -19,10 +19,10 @@ package io.btrace.extcli;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -53,6 +53,9 @@ final class ExtensionArchive {
   private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
 
   private static final long MAX_TEXT = 1 << 20;
+
+  /** The most an extension zip may unpack to, all entries together. */
+  static final long MAX_EXTRACTED = 1L << 30;
 
   final Path zip;
   final String id;
@@ -145,8 +148,13 @@ final class ExtensionArchive {
    * by {@link #open}; each destination is checked again after resolving.
    */
   void extractTo(Path dir) throws IOException {
+    extractTo(dir, MAX_EXTRACTED);
+  }
+
+  void extractTo(Path dir, long maxBytes) throws IOException {
     Files.createDirectories(dir);
     Path root = dir.toAbsolutePath().normalize();
+    long left = maxBytes;
     try (ZipFile zf = new ZipFile(zip.toFile())) {
       for (String name : entries) {
         Path dest = root.resolve(name).normalize();
@@ -158,9 +166,29 @@ final class ExtensionArchive {
         }
         Files.createDirectories(dest.getParent());
         try (InputStream in = zf.getInputStream(zf.getEntry(name))) {
-          Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
+          left -= copyAtMost(in, dest, left, maxBytes);
         }
       }
+    }
+  }
+
+  /**
+   * Copies {@code in} to {@code dest} and returns the byte count, refusing more than {@code max}.
+   */
+  private static long copyAtMost(InputStream in, Path dest, long max, long limit)
+      throws IOException {
+    try (OutputStream out = Files.newOutputStream(dest)) {
+      byte[] buf = new byte[64 << 10];
+      long total = 0;
+      int n;
+      while ((n = in.read(buf)) > 0) {
+        total += n;
+        if (total > max) {
+          throw new IOException("Extension zip unpacks to more than " + (limit >> 20) + " MiB");
+        }
+        out.write(buf, 0, n);
+      }
+      return total;
     }
   }
 

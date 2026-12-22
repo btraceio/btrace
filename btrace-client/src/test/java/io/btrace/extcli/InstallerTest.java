@@ -167,6 +167,19 @@ class InstallerTest {
   }
 
   @Test
+  void anArchiveThatUnpacksBeyondTheLimitIsRefused() throws Exception {
+    Path zip = tempDir.resolve("big-1.0.0-extension.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "big", "1.0.0", zip, false, "Apache-2.0", Collections.emptyMap());
+    ExtensionArchive archive = ExtensionArchive.open(zip);
+    IOException e =
+        assertThrows(IOException.class, () -> archive.extractTo(tempDir.resolve("small"), 16));
+    assertTrue(e.getMessage().contains("unpacks to more than"), e.getMessage());
+    archive.extractTo(tempDir.resolve("roomy"));
+    assertTrue(ExtensionArchive.MAX_EXTRACTED >= HttpsFetcher.MAX_DOWNLOAD);
+  }
+
+  @Test
   void localZipNeedsTrustUnverified() throws Exception {
     Path zip = zip("test-ext-1.0.0-extension.zip", "test-ext");
     IllegalArgumentException e =

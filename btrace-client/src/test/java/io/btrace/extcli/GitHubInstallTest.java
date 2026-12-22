@@ -163,6 +163,10 @@ class GitHubInstallTest {
     return new String(out.toByteArray(), StandardCharsets.UTF_8);
   }
 
+  private String errors() {
+    return new String(err.toByteArray(), StandardCharsets.UTF_8);
+  }
+
   @Test
   void attestedReleaseAssetIsInstalled() throws Exception {
     release(sha);
@@ -226,8 +230,35 @@ class GitHubInstallTest {
 
     installer().run("gh:acme/ext@v1.0.0", trusted());
     assertEquals(
+        "SHA-256 against the release asset digest only (--trust-unverified)",
+        SourceRecord.read(root.resolve("test-ext")).getProperty(SourceRecord.VERIFIED));
+    assertTrue(errors().contains("only the SHA-256 checked, against the release asset digest"));
+  }
+
+  @Test
+  void anUnattestedAssetWithNoDigestIsRecordedAsNothingChecked() throws Exception {
+    release(null);
+    attestations();
+    installer().run("gh:acme/ext@v1.0.0", trusted());
+    assertEquals(
         Installer.UNVERIFIED,
         SourceRecord.read(root.resolve("test-ext")).getProperty(SourceRecord.VERIFIED));
+    assertTrue(errors().contains("installed with nothing checked"), errors());
+    assertFalse(errors().contains("only the SHA-256"), errors());
+  }
+
+  @Test
+  void anUnattestedAssetMustStillDeclareTheIdItWasAskedFor() throws Exception {
+    String other = "other-ext-1.0.0-extension.zip";
+    fetcher.files.put(DL + other, zip); // declares test-ext
+    fetcher.texts.put(RELEASE, "{\"tag_name\":\"v1.0.0\",\"assets\":[" + asset(other, sha) + "]}");
+    attestations();
+    IOException e =
+        assertThrows(
+            IOException.class, () -> installer().run("gh:acme/ext@v1.0.0/other-ext", trusted()));
+    assertTrue(e.getMessage().contains("declares extension id 'test-ext'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("test-ext")));
+    assertFalse(Files.exists(root.resolve("other-ext")));
   }
 
   @Test

@@ -74,8 +74,12 @@ whether that repository's code is any good; that is your decision when you choos
    Java 8.
 
 With neither, `btracex install gh:...` stops and tells you how to enable one. Passing
-`--trust-unverified` instead installs the zip with only its SHA-256 checked, and records it as
-unverified.
+`--trust-unverified` instead installs the zip with only its SHA-256 checked against what the
+release publishes, or with nothing checked when it publishes none, and records which. The zip must
+still declare the extension id the target names.
+
+`btracex` refuses a download larger than 256 MiB and an extension zip that unpacks to more than
+1 GiB.
 
 ### Rate limits and tokens
 

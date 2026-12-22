@@ -20,12 +20,12 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
@@ -34,6 +34,9 @@ import java.util.Map;
 /** The real {@link Fetcher}: https only, redirects only to https, bounded text reads. */
 final class HttpsFetcher implements Fetcher {
   private static final int MAX_TEXT = 4 << 20;
+
+  /** The largest download: an extension zip or the verifier bundle (about 21 MiB). */
+  static final long MAX_DOWNLOAD = 256L << 20;
 
   @Override
   public Path download(String url, Map<String, String> headers) throws IOException {
@@ -47,7 +50,10 @@ final class HttpsFetcher implements Fetcher {
       Path tmp = Files.createTempFile("btracex-download-", ".zip");
       tmp.toFile().deleteOnExit();
       try (InputStream in = new BufferedInputStream(conn.getInputStream())) {
-        Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+        copyLimited(in, tmp, MAX_DOWNLOAD, url);
+      } catch (IOException e) {
+        Files.deleteIfExists(tmp);
+        throw e;
       }
       return tmp;
     } finally {
@@ -72,6 +78,23 @@ final class HttpsFetcher implements Fetcher {
       }
     } finally {
       conn.disconnect();
+    }
+  }
+
+  /** Copies {@code in} to {@code dest}, refusing more than {@code max} bytes. */
+  static void copyLimited(InputStream in, Path dest, long max, String what) throws IOException {
+    try (OutputStream out = Files.newOutputStream(dest)) {
+      byte[] buf = new byte[64 << 10];
+      long total = 0;
+      int n;
+      while ((n = in.read(buf)) > 0) {
+        total += n;
+        if (total > max) {
+          throw new IOException(
+              "Refusing " + what + ": larger than " + (max >> 20) + " MiB; nothing was installed");
+        }
+        out.write(buf, 0, n);
+      }
     }
   }
 

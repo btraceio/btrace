@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -256,6 +257,22 @@ class HttpsFetcherTest {
             IOException.class,
             () -> HttpsFetcher.readLimited(new ByteArrayInputStream(data), 19999));
     assertEquals("Response larger than 19999 bytes", e.getMessage());
+  }
+
+  @Test
+  void downloadsAreCopiedUpToTheirLimitAndRefusedBeyondIt() throws Exception {
+    byte[] data = new byte[100_000];
+    Path ok = tempDir.resolve("ok.zip");
+    HttpsFetcher.copyLimited(new ByteArrayInputStream(data), ok, 100_000, "ok");
+    assertEquals(100_000, Files.size(ok));
+    IOException e =
+        assertThrows(
+            IOException.class,
+            () ->
+                HttpsFetcher.copyLimited(
+                    new ByteArrayInputStream(data), tempDir.resolve("big.zip"), 99_999, "big"));
+    assertTrue(e.getMessage().startsWith("Refusing big: larger than"), e.getMessage());
+    assertTrue(HttpsFetcher.MAX_DOWNLOAD >= 64L << 20, "room for the verifier bundle");
   }
 
   @Test

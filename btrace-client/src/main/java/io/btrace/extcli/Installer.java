@@ -250,6 +250,8 @@ final class Installer {
     if (bundles.isEmpty()) {
       return unattested(
           zip,
+          t,
+          asset,
           origin,
           t.repository() + " publishes no build provenance attestation for " + asset.name,
           o);
@@ -259,6 +261,8 @@ final class Installer {
     if (usable.isEmpty()) {
       return unattested(
           zip,
+          t,
+          asset,
           origin,
           "No attestation verifier can run here. " + AttestationChecks.howToEnable() + ".",
           o);
@@ -287,13 +291,43 @@ final class Installer {
         "GitHub attestation, " + check.name() + ", signer " + identity);
   }
 
-  private Fetched unattested(Path zip, String origin, String why, Options o) throws IOException {
+  /**
+   * A release asset without a usable attestation: refused unless trusted. Even trusted, the zip
+   * must still declare the id the target named, and the warning and the record say what was
+   * checked: the published SHA-256, or nothing when the release publishes none.
+   */
+  private Fetched unattested(
+      Path zip,
+      GitHubSource.Target t,
+      GitHubSource.Asset asset,
+      String origin,
+      String why,
+      Options o)
+      throws IOException {
     if (!o.trustUnverified) {
       Files.deleteIfExists(zip);
       throw new IOException(why + " Pass --trust-unverified to install it anyway.");
     }
-    err.println("Warning: " + why + " Installed with only the SHA-256 checked.");
-    return new Fetched(zip, null, origin, UNVERIFIED);
+    if (asset.sha256 != null) {
+      err.println(
+          "Warning: "
+              + why
+              + " Installed with only the SHA-256 checked, against "
+              + asset.digestSource
+              + ".");
+      return new Fetched(
+          zip,
+          t.extensionId(),
+          origin,
+          "SHA-256 against " + asset.digestSource + " only" + " (--trust-unverified)");
+    }
+    err.println(
+        "Warning: "
+            + why
+            + " The release publishes no SHA-256 for "
+            + asset.name
+            + " either: installed with nothing checked.");
+    return new Fetched(zip, t.extensionId(), origin, UNVERIFIED);
   }
 
   /**
