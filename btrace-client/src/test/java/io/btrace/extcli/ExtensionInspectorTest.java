@@ -21,11 +21,21 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.btrace.core.extensions.Permission;
 import io.btrace.core.extensions.ServiceDescriptor;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
+import java.util.Enumeration;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.AnnotationVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 class ExtensionInspectorTest {
 
@@ -179,6 +189,74 @@ class ExtensionInspectorTest {
     ExtensionReport report = ExtensionInspector.inspect(extDir);
 
     assertEquals("manifest-ext", report.id, "Should extract ID from manifest");
+  }
+
+  /**
+   * Inspecting must not run code from the extension: resolving an annotation initializes the enum
+   * classes it names, so the permissions are read from the class file instead.
+   */
+  @Test
+  void inspectionRunsNoCodeFromTheExtension() throws IOException {
+    Path extDir = tempDir.resolve("enum-extension");
+    String service = "io.btrace.extcli.GeneratedMarkedService";
+    TestExtensionBuilder.createExtensionDirectory("enum-ext", "1.0.0", extDir, false, service);
+    addClass(extDir.resolve("enum-ext-1.0.0-api.jar"), service, markedService(service));
+
+    ExtensionReport report = ExtensionInspector.inspect(extDir);
+
+    assertTrue(report.requiredPermNames.contains("THREADS"), report.requiredPermNames.toString());
+    assertFalse(InspectorFixtures.initialized, "the enum named by an annotation was initialized");
+  }
+
+  /** An interface with {@code @Marker(Evil.X)} and {@code @ServiceDescriptor(THREADS)}. */
+  private static byte[] markedService(String name) {
+    ClassWriter cw = new ClassWriter(0);
+    cw.visit(
+        Opcodes.V1_8,
+        Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT,
+        name.replace('.', '/'),
+        null,
+        "java/lang/Object",
+        null);
+    AnnotationVisitor marker =
+        cw.visitAnnotation(Type.getDescriptor(InspectorFixtures.Marker.class), true);
+    marker.visitEnum("value", Type.getDescriptor(InspectorFixtures.Evil.class), "X");
+    marker.visitEnd();
+    AnnotationVisitor sd = cw.visitAnnotation(Type.getDescriptor(ServiceDescriptor.class), true);
+    AnnotationVisitor perms = sd.visitArray("permissions");
+    perms.visitEnum(null, Type.getDescriptor(Permission.class), "THREADS");
+    perms.visitEnd();
+    sd.visitEnd();
+    cw.visitEnd();
+    return cw.toByteArray();
+  }
+
+  /** Rewrites {@code jar} with one more class file. */
+  private static void addClass(Path jar, String className, byte[] bytes) throws IOException {
+    Path copy = jar.resolveSibling(jar.getFileName() + ".tmp");
+    try (JarFile in = new JarFile(jar.toFile());
+        JarOutputStream out = new JarOutputStream(Files.newOutputStream(copy), in.getManifest())) {
+      Enumeration<JarEntry> en = in.entries();
+      while (en.hasMoreElements()) {
+        JarEntry e = en.nextElement();
+        if (e.getName().equals(JarFile.MANIFEST_NAME)) {
+          continue;
+        }
+        out.putNextEntry(new JarEntry(e.getName()));
+        try (InputStream is = in.getInputStream(e)) {
+          byte[] buf = new byte[8192];
+          int n;
+          while ((n = is.read(buf)) > 0) {
+            out.write(buf, 0, n);
+          }
+        }
+        out.closeEntry();
+      }
+      out.putNextEntry(new JarEntry(className.replace('.', '/') + ".class"));
+      out.write(bytes);
+      out.closeEntry();
+    }
+    Files.move(copy, jar, StandardCopyOption.REPLACE_EXISTING);
   }
 
   /** Stands in for a real extension's service interface, which carries its permissions. */

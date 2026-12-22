@@ -19,6 +19,7 @@ package io.btrace.extcli;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -96,6 +97,26 @@ class TestExtensionBuilder {
       jos.putNextEntry(new JarEntry("META-INF/btrace/exports.index"));
       jos.write("org.example.TestService\n".getBytes(StandardCharsets.UTF_8));
       jos.closeEntry();
+
+      // The service interfaces' class files, as a real api jar holds them, for those on the test
+      // class path: the inspector reads their @ServiceDescriptor from the jar
+      if (services != null) {
+        for (String svc : services.split(",")) {
+          String entry = svc.trim().replace('.', '/') + ".class";
+          try (InputStream in =
+              TestExtensionBuilder.class.getClassLoader().getResourceAsStream(entry)) {
+            if (in != null) {
+              jos.putNextEntry(new JarEntry(entry));
+              byte[] buf = new byte[8192];
+              int n;
+              while ((n = in.read(buf)) > 0) {
+                jos.write(buf, 0, n);
+              }
+              jos.closeEntry();
+            }
+          }
+        }
+      }
 
       // Add permissions.properties if privileged
       if (privileged) {
