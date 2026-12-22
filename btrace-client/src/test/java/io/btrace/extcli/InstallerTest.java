@@ -288,8 +288,11 @@ class InstallerTest {
   }
 
   private static Map<String, String> manifest(String... keysAndValues) {
+    if (keysAndValues.length % 2 != 0) {
+      throw new IllegalArgumentException("keys and values must come in pairs");
+    }
     Map<String, String> m = new LinkedHashMap<>();
-    for (int i = 0; i < keysAndValues.length; i += 2) {
+    for (int i = 0; i + 1 < keysAndValues.length; i += 2) {
       m.put(keysAndValues[i], keysAndValues[i + 1]);
     }
     return m;
