@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 /**
  * {@code btracex install}: fetches an extension zip, checks it, and puts it into the extensions
@@ -66,6 +67,9 @@ import java.util.Properties;
  * moved into place only when complete, so a failed install leaves an installed version as it was.
  */
 final class Installer {
+  /** A groupId, artifactId or version: these become path segments of the repository URL. */
+  private static final Pattern COORDINATE_PART = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._+-]*");
+
   static final String UNVERIFIED = "nothing (--trust-unverified)";
   static final String BTRACE_ID_PREFIX = "btrace-";
   static final String BTRACE_SOURCE = "gh:" + GitHubSource.BTRACE_REPO;
@@ -150,16 +154,18 @@ final class Installer {
       return; // dry run
     }
     ExtensionArchive archive = ExtensionArchive.open(fetched.zip);
-    String expected = o.id != null ? o.id : fetched.expectedId;
-    if (expected != null && !expected.equals(archive.id)) {
-      throw new IOException(
-          "The zip from "
-              + fetched.origin
-              + " declares extension id '"
-              + archive.id
-              + "', not '"
-              + expected
-              + "'; nothing was installed");
+    // every id the command names must be the one the zip declares: --id adds to the target's id
+    for (String expected : new String[] {o.id, fetched.expectedId}) {
+      if (expected != null && !expected.equals(archive.id)) {
+        throw new IOException(
+            "The zip from "
+                + fetched.origin
+                + " declares extension id '"
+                + archive.id
+                + "', not '"
+                + expected
+                + "'; nothing was installed");
+      }
     }
     checkSource(archive.id, target, fetched.origin, o);
     String accepted = LicenseGate.check(archive, o.acceptLicense, prompt, out);
@@ -439,6 +445,15 @@ final class Installer {
     String[] parts = target.split(":");
     if (parts.length != 3) {
       throw new IllegalArgumentException("Invalid coordinate. Expected groupId:artifactId:version");
+    }
+    for (String part : parts) {
+      if (!COORDINATE_PART.matcher(part).matches() || part.contains("..")) {
+        throw new IllegalArgumentException(
+            "Invalid coordinate part '"
+                + part
+                + "': use only letters, digits and . _ - + (no '..'), starting with a letter or"
+                + " digit");
+      }
     }
     String groupPath = parts[0].replace('.', '/');
     String artifactId = parts[1];

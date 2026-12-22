@@ -454,13 +454,7 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
   /** Find the API JAR in the extension directory. */
   private java.nio.file.Path findApiJar(java.nio.file.Path extensionDir)
       throws java.io.IOException {
-    try (java.nio.file.DirectoryStream<java.nio.file.Path> stream =
-        java.nio.file.Files.newDirectoryStream(extensionDir, "*-api.jar")) {
-      for (java.nio.file.Path path : stream) {
-        return path;
-      }
-    }
-    return null;
+    return FileSystemExtensionRepository.findOnlyJar(extensionDir, "*-api.jar");
   }
 
   /**
@@ -474,6 +468,10 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
         java.util.jar.Manifest manifest = jar.getManifest();
         if (manifest != null) {
           String implJarName = manifest.getMainAttributes().getValue("BTrace-Extension-Impl");
+          if (implJarName != null && !FileSystemExtensionRepository.isPlainFileName(implJarName)) {
+            throw new IOException(
+                "BTrace-Extension-Impl must name a jar in the extension directory: " + implJarName);
+          }
           if (implJarName != null) {
             java.nio.file.Path implPath = extensionDir.resolve(implJarName);
             if (java.nio.file.Files.exists(implPath)) {
@@ -485,13 +483,7 @@ public final class ExtensionLoaderImpl extends ExtensionLoader implements java.i
     }
 
     // Fallback: scan directory for *-impl.jar
-    try (java.nio.file.DirectoryStream<java.nio.file.Path> stream =
-        java.nio.file.Files.newDirectoryStream(extensionDir, "*-impl.jar")) {
-      for (java.nio.file.Path path : stream) {
-        return path;
-      }
-    }
-    return null;
+    return FileSystemExtensionRepository.findOnlyJar(extensionDir, "*-impl.jar");
   }
 
   /**

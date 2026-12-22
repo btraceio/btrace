@@ -174,16 +174,23 @@ final class GitHubSource {
    * not the tag. For any other repository, any workflow of that repository, run from a branch or a
    * tag. The attestation's subject is the zip's SHA-256, which is what ties it to this download;
    * the tag only selects the release. Anchored, since both verifiers search rather than match.
+   *
+   * <p>GitHub finds a repository whatever the case of its name, but the certificate carries the
+   * name as GitHub spells it, so the owner and repository match in any case. BTrace's own is
+   * spelled as it is on GitHub.
    */
   static String identityRegex(Target t) {
-    String repoUrl = quote("https://github.com/" + t.repository() + "/");
     if (t.repository().equalsIgnoreCase(BTRACE_REPO)) {
       return "^"
-          + repoUrl
+          + quote("https://github.com/" + BTRACE_REPO + "/")
           + quote(BTRACE_WORKFLOW)
           + "@refs/heads/(main|release/[0-9]+\\.[0-9]+\\._)$";
     }
-    return "^" + repoUrl + "\\.github/workflows/[^/@]+@refs/(heads|tags)/[^@]+$";
+    return "^"
+        + quote("https://github.com/")
+        + "(?i:"
+        + quote(t.repository())
+        + ")/\\.github/workflows/[^/@]+@refs/(heads|tags)/[^@]+$";
   }
 
   /**

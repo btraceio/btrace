@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
-import java.util.jar.JarInputStream;
+import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -43,10 +43,15 @@ import java.util.zip.ZipFile;
  * extensions directory.
  *
  * <p>Opening it checks the entries: every name must stay inside the directory it is extracted to,
- * and there must be exactly one {@code *-api.jar} and one {@code *-impl.jar}. The extension's id,
- * version and license come from the api jar's manifest ({@code BTrace-Extension-*}), never from the
- * file name. License texts are the zip's top-level {@code LICENSE*} and {@code NOTICE*} files, or
- * else those under {@code META-INF/} in the api jar.
+ * and there must be exactly one {@code *-api.jar} and one {@code *-impl.jar}, both at the top
+ * level, where the agent looks for them. Any other entry whose name ends in either suffix, in any
+ * case or directory, is refused, because the agent's file matching may ignore case. The extension's
+ * id, version and license come from the api jar's manifest ({@code BTrace-Extension-*}), never from
+ * the file name. The manifest must carry both the id and the version: without either, the agent
+ * reads the id from {@code META-INF/btrace-extension.properties} instead, which could name another
+ * extension. The manifest is read through {@link JarFile}, as the agent reads it. License texts are
+ * the zip's top-level {@code LICENSE*} and {@code NOTICE*} files, or else those under {@code
+ * META-INF/} in the api jar.
  */
 final class ExtensionArchive {
   /** An extension id is used as a directory name, so it is limited to these characters. */
@@ -100,15 +105,18 @@ final class ExtensionArchive {
         }
         names.add(name);
         String base = baseName(name);
-        if (base.endsWith("-api.jar")) {
+        String lower = base.toLowerCase(Locale.ROOT);
+        if (lower.endsWith("-api.jar")) {
           if (api != null) {
             throw new IOException("Invalid extension zip: more than one *-api.jar (" + name + ")");
           }
+          checkTopLevelJar(name, base, "-api.jar");
           api = name;
-        } else if (base.endsWith("-impl.jar")) {
+        } else if (lower.endsWith("-impl.jar")) {
           if (impl != null) {
             throw new IOException("Invalid extension zip: more than one *-impl.jar (" + name + ")");
           }
+          checkTopLevelJar(name, base, "-impl.jar");
           impl = name;
         } else if (name.indexOf('/') < 0 && isLicenseFile(base)) {
           texts.put(base, readText(zf, e));
@@ -118,12 +126,20 @@ final class ExtensionArchive {
         throw new IOException("Invalid extension zip: missing *-api.jar or *-impl.jar");
       }
       Attributes attrs;
-      try (JarInputStream jar = new JarInputStream(zf.getInputStream(zf.getEntry(api)))) {
-        Manifest mf = jar.getManifest();
-        attrs = mf != null ? mf.getMainAttributes() : new Attributes();
-        if (texts.isEmpty()) {
-          readJarLicenseTexts(jar, texts);
+      Path apiCopy = Files.createTempFile("btracex-api", ".jar");
+      try {
+        try (InputStream in = zf.getInputStream(zf.getEntry(api))) {
+          copyAtMost(in, apiCopy, MAX_EXTRACTED, MAX_EXTRACTED);
         }
+        try (JarFile jar = new JarFile(apiCopy.toFile())) {
+          Manifest mf = jar.getManifest();
+          attrs = mf != null ? mf.getMainAttributes() : new Attributes();
+          if (texts.isEmpty()) {
+            readJarLicenseTexts(jar, texts);
+          }
+        }
+      } finally {
+        Files.deleteIfExists(apiCopy);
       }
       String id = trimToNull(attrs.getValue("BTrace-Extension-Id"));
       if (id == null) {
@@ -133,10 +149,25 @@ final class ExtensionArchive {
       if (!ID.matcher(id).matches()) {
         throw new IOException("Invalid extension id in manifest: '" + id + "'");
       }
+      String version = trimToNull(attrs.getValue("BTrace-Extension-Version"));
+      if (version == null) {
+        throw new IOException(
+            "Invalid extension zip: " + api + " has no BTrace-Extension-Version in its manifest");
+      }
+      String implAttr = trimToNull(attrs.getValue("BTrace-Extension-Impl"));
+      if (implAttr != null && !implAttr.equals(impl)) {
+        throw new IOException(
+            "Invalid extension zip: "
+                + api
+                + " names "
+                + implAttr
+                + " as its implementation, but the zip's *-impl.jar is "
+                + impl);
+      }
       return new ExtensionArchive(
           zip,
           id,
-          trimToNull(attrs.getValue("BTrace-Extension-Version")),
+          version,
           trimToNull(attrs.getValue("BTrace-Extension-License")),
           Collections.unmodifiableMap(texts),
           Collections.unmodifiableList(names));
@@ -207,14 +238,34 @@ final class ExtensionArchive {
     }
   }
 
-  private static void readJarLicenseTexts(JarInputStream jar, Map<String, String> texts)
+  /**
+   * The agent looks for {@code *-api.jar} and {@code *-impl.jar} only at the top of the extension
+   * directory, so a jar anywhere else, or with the suffix in another case, would be one the
+   * installer checked and the agent never reads, or the reverse.
+   */
+  private static void checkTopLevelJar(String name, String base, String suffix) throws IOException {
+    if (name.indexOf('/') >= 0 || !base.endsWith(suffix)) {
+      throw new IOException(
+          "Invalid extension zip: "
+              + name
+              + " must be a top-level *"
+              + suffix
+              + ", with the suffix in lower case");
+    }
+  }
+
+  private static void readJarLicenseTexts(JarFile jar, Map<String, String> texts)
       throws IOException {
-    for (JarEntry e = jar.getNextJarEntry(); e != null; e = jar.getNextJarEntry()) {
+    Enumeration<JarEntry> en = jar.entries();
+    while (en.hasMoreElements()) {
+      JarEntry e = en.nextElement();
       String name = e.getName();
       if (name.startsWith("META-INF/") && name.indexOf('/', "META-INF/".length()) < 0) {
         String base = baseName(name);
         if (isLicenseFile(base)) {
-          texts.put(base, readLimited(jar));
+          try (InputStream in = jar.getInputStream(e)) {
+            texts.put(base, readLimited(in));
+          }
         }
       }
     }

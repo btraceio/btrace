@@ -37,7 +37,18 @@ one `*-extension.zip`. BTrace's own releases attach one zip per extension, so na
 `gh:btraceio/btrace@v3.0.0/btrace-jmx`.
 
 The extension id always comes from the zip's manifest. If you name one (an id in a `gh:` target, the
-artifactId of a coordinate, or `--id`), the manifest must declare the same id.
+artifactId of a coordinate, or `--id`), the manifest must declare the same id; with `--id` and a
+target that names one too, both must match.
+
+`btracex install` reads the zip the way the agent will, so that both see the same extension: the
+zip holds exactly one `*-api.jar` and one `*-impl.jar`, at its top level, with the suffix in lower
+case (no other entry may end in either suffix, in any case); the api jar's manifest declares both
+`BTrace-Extension-Id` and `BTrace-Extension-Version`; and a `BTrace-Extension-Impl` attribute, when
+present, names the zip's `*-impl.jar`. A zip that breaks any of these is refused. The agent, too,
+skips an extension directory that holds more than one `*-api.jar` or `*-impl.jar`.
+
+Coordinate parts may use only letters, digits and `.` `_` `-` `+`, start with a letter or digit, and
+contain no `..`.
 
 `--dry-run` prints what would be downloaded and checked, and installs nothing.
 

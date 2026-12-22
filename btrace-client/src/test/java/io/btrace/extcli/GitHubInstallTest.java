@@ -557,6 +557,33 @@ class GitHubInstallTest {
     }
   }
 
+  /**
+   * GitHub finds a repository whatever the case it is typed in, and its certificates spell the name
+   * as GitHub does: a target typed in another case still matches.
+   */
+  @Test
+  void signerPatternsIgnoreTheCaseTheRepositoryIsTypedIn() {
+    Pattern btrace =
+        Pattern.compile(
+            GitHubSource.identityRegex(GitHubSource.Target.parse("gh:BTraceIO/BTrace@v3.1.0")));
+    assertTrue(
+        btrace
+            .matcher(
+                "https://github.com/btraceio/btrace/.github/workflows/release.yml@refs/heads/main")
+            .find());
+    Pattern other =
+        Pattern.compile(GitHubSource.identityRegex(GitHubSource.Target.parse("gh:ACME/Ext@v1.0")));
+    assertTrue(
+        other
+            .matcher("https://github.com/acme/ext/.github/workflows/build.yml@refs/tags/v1.0")
+            .find());
+    // only the repository is matched in any case, not the rest of the SAN
+    assertFalse(
+        other
+            .matcher("https://github.com/acme/ext/.GITHUB/workflows/build.yml@refs/tags/v1.0")
+            .find());
+  }
+
   private static byte[] resource(String name) throws IOException {
     try (InputStream in = GitHubInstallTest.class.getResourceAsStream(name)) {
       ByteArrayOutputStream b = new ByteArrayOutputStream();

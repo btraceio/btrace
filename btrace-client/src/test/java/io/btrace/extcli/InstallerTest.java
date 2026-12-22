@@ -34,10 +34,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -243,6 +250,140 @@ class InstallerTest {
     TestExtensionBuilder.createExtensionZip("test-ext", "1.0.0", zip, false, null, extra);
     IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
     assertTrue(e.getMessage().contains("more than one *-api.jar"), e.getMessage());
+  }
+
+  /**
+   * A zip with an api jar whose manifest has {@code attrs}, an impl jar, and {@code extra} entries
+   * (name to content); {@code apiName} is the api jar's entry name.
+   */
+  private Path rawZip(String apiName, Map<String, String> attrs, Map<String, byte[]> extra)
+      throws IOException {
+    Manifest mf = new Manifest();
+    mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+    for (Map.Entry<String, String> a : attrs.entrySet()) {
+      mf.getMainAttributes().putValue(a.getKey(), a.getValue());
+    }
+    ByteArrayOutputStream api = new ByteArrayOutputStream();
+    try (JarOutputStream jos = new JarOutputStream(api, mf)) {
+      jos.putNextEntry(new JarEntry("META-INF/btrace-extension.properties"));
+      jos.write(
+          "extension.id=btrace-statsd\nextension.version=9.9\n".getBytes(StandardCharsets.UTF_8));
+      jos.closeEntry();
+    }
+    Path zip = tempDir.resolve("raw-" + Math.abs(apiName.hashCode()) + ".zip");
+    try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip))) {
+      zos.putNextEntry(new ZipEntry(apiName));
+      zos.write(api.toByteArray());
+      zos.closeEntry();
+      zos.putNextEntry(new ZipEntry("x-1.0-impl.jar"));
+      zos.write(new byte[] {0});
+      zos.closeEntry();
+      for (Map.Entry<String, byte[]> e : extra.entrySet()) {
+        zos.putNextEntry(new ZipEntry(e.getKey()));
+        zos.write(e.getValue());
+        zos.closeEntry();
+      }
+    }
+    return zip;
+  }
+
+  private static Map<String, String> manifest(String... keysAndValues) {
+    Map<String, String> m = new LinkedHashMap<>();
+    for (int i = 0; i < keysAndValues.length; i += 2) {
+      m.put(keysAndValues[i], keysAndValues[i + 1]);
+    }
+    return m;
+  }
+
+  /**
+   * Without a version in the manifest the agent reads the id from btrace-extension.properties
+   * instead, so the installer would check one id and the agent load another.
+   */
+  @Test
+  void aManifestWithoutAVersionIsRefused() throws Exception {
+    Path zip =
+        rawZip("x-1.0-api.jar", manifest("BTrace-Extension-Id", "my-ext"), Collections.emptyMap());
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("no BTrace-Extension-Version"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("my-ext")));
+  }
+
+  /** The agent's file matching may ignore case, so 0-API.JAR could be the api jar it reads. */
+  @Test
+  void anApiJarSuffixInAnotherCaseIsRefused() throws Exception {
+    Map<String, byte[]> extra = new HashMap<>();
+    extra.put("0-API.JAR", new byte[] {0});
+    Path zip =
+        rawZip(
+            "x-1.0-api.jar",
+            manifest("BTrace-Extension-Id", "my-ext", "BTrace-Extension-Version", "1.0"),
+            extra);
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("more than one *-api.jar"), e.getMessage());
+  }
+
+  /** The agent looks for the api jar only at the top of the extension directory. */
+  @Test
+  void anApiJarBelowTheTopLevelIsRefused() throws Exception {
+    Path zip =
+        rawZip(
+            "lib/x-1.0-api.jar",
+            manifest("BTrace-Extension-Id", "my-ext", "BTrace-Extension-Version", "1.0"),
+            Collections.emptyMap());
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("must be a top-level *-api.jar"), e.getMessage());
+  }
+
+  /** The agent loads the jar BTrace-Extension-Impl names, which must be the one in the zip. */
+  @Test
+  void anImplementationNamedElsewhereIsRefused() throws Exception {
+    Path zip =
+        rawZip(
+            "x-1.0-api.jar",
+            manifest(
+                "BTrace-Extension-Id",
+                "my-ext",
+                "BTrace-Extension-Version",
+                "1.0",
+                "BTrace-Extension-Impl",
+                "../btrace-statsd/btrace-statsd-impl.jar"),
+            Collections.emptyMap());
+    IOException e = assertThrows(IOException.class, () -> installer.run(zip.toString(), trusted()));
+    assertTrue(e.getMessage().contains("as its implementation"), e.getMessage());
+  }
+
+  /** --id adds to the id the target names: both must be the one the zip declares. */
+  @Test
+  void idOptionDoesNotReplaceTheArtifactId() throws Exception {
+    Path zip = zip("dl.zip", "other");
+    fetcher.files.put(ZIP_URL, zip);
+    fetcher.texts.put(ZIP_URL + ".sha256", HttpsFetcher.digest(zip, "SHA-256"));
+    Installer.Options o = options();
+    o.id = "other";
+    IOException e =
+        assertThrows(IOException.class, () -> installer.run("org.example:test-ext:1.0.0", o));
+    assertTrue(
+        e.getMessage().contains("declares extension id 'other', not 'test-ext'"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("other")));
+  }
+
+  /** Coordinate parts become URL path segments: '..' or '/' could leave the group's directory. */
+  @Test
+  void coordinatePartsThatAreNotPlainNamesAreRefused() {
+    for (String target :
+        new String[] {
+          "io.btrace:btrace-x:1/../../../com/evil/art/1/art-1",
+          "io.btrace:btrace-x:1..0",
+          "io..btrace:btrace-x:1.0",
+          "io.btrace:btrace-x:1.0?x",
+          "io.btrace:btrace-x:1.0#x"
+        }) {
+      IllegalArgumentException e =
+          assertThrows(
+              IllegalArgumentException.class, () -> installer.run(target, options()), target);
+      assertTrue(e.getMessage().contains("Invalid coordinate part"), target + ": " + e);
+    }
+    assertTrue(fetcher.seenHeaders.isEmpty(), String.valueOf(fetcher.seenHeaders.keySet()));
   }
 
   @Test
