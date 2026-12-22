@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.btrace.core.types.AnyType;
 import io.btrace.core.types.BTraceDeque;
 import io.btrace.core.types.BTraceMap;
 import java.math.BigDecimal;
@@ -175,6 +176,7 @@ class SafeValuesTest {
     assertEquals("42", SafeValues.str(42));
     assertEquals("RED", SafeValues.str(Colour.RED));
     assertEquals("class java.lang.String", SafeValues.str(String.class));
+    assertEquals("void", SafeValues.str(AnyType.VOID), "a void method's return placeholder");
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("a", Arrays.asList(1, null));
     m.put("b", new long[] {7});

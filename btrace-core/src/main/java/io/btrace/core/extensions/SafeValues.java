@@ -16,6 +16,7 @@
  */
 package io.btrace.core.extensions;
 
+import io.btrace.core.types.AnyType;
 import io.btrace.core.types.BTraceCollection;
 import io.btrace.core.types.BTraceMap;
 import java.io.File;
@@ -104,10 +105,15 @@ public final class SafeValues {
   /**
    * Whether {@code o} is a value whose {@code toString}, {@code hashCode} and {@code equals} are
    * the JDK's own: {@code null}, a {@code String}, a boxed primitive, a {@code BigInteger} or
-   * {@code BigDecimal} (not a subclass), a {@code Class} or an enum constant.
+   * {@code BigDecimal} (not a subclass), a {@code Class}, an enum constant, or {@link
+   * AnyType#VOID}, the placeholder passed for the return value of a void method.
    */
   public static boolean isValue(Object o) {
-    if (o == null || o instanceof String || o instanceof Class || o instanceof Enum) {
+    if (o == null
+        || o instanceof String
+        || o instanceof Class
+        || o instanceof Enum
+        || o == AnyType.VOID) {
       return true;
     }
     Class<?> c = o.getClass();
