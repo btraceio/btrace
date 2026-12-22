@@ -74,6 +74,7 @@ injected with `@Injected`. The helpers moved like this:
 | `classForName`, `contextClassLoader`, ... | `btrace-classloader`: `io.btrace.classloader.ClassLoaderService` | privileged |
 | `Sys.Env.getenv` | `btrace-env`: `io.btrace.env.EnvironmentService` | privileged |
 | `Sys.Memory.gc`, `runFinalization` | `btrace-jvmcontrol`: `io.btrace.jvmcontrol.JvmControlService` | privileged |
+| map lookups with application objects as keys (2.x `get`, `containsKey`, `put`, ... used their `equals`) | `btrace-appaccess`: `io.btrace.appaccess.AppAccessService` | privileged |
 | `Sys.Memory.dumpHeap`, `Export.serialize` | `btrace-dump`: `io.btrace.dump.DumpService` | privileged |
 
 Standard extensions link unless the policy denies them. A privileged one links only when the
@@ -107,10 +108,30 @@ public class SlowCharges {
 
 Compiled probes need nothing: when the agent loads a probe it rewrites each `BTraceUtils` call to
 the flat DSL or to the service that took the method over. The extension must be installed (the
-ten that replace `BTraceUtils` ship in `$BTRACE_HOME/extensions`); without it the agent refuses the
+ten that replace `BTraceUtils` ship in `$BTRACE_HOME/extensions`, with `btrace-appaccess`); without it the agent refuses the
 probe and names the extensions it needs. A probe whose calls land in a privileged extension needs
 that extension allowed, or the `compat=btrace2` switch; see
 [BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility).
+
+### Application objects are never called
+
+`str`, `compare` and the `btrace-utils` services do not run application code, as in 2.x, and 3.1
+closes the ways around that rule. 2.x trusted every JDK object, but a JDK list calls its elements'
+`toString`, `Collections.unmodifiableMap(m)` passes every call on to `m`, and a `TreeMap` calls its
+comparator. Since 3.1:
+
+- `str` lists arrays and plain JDK collections (`ArrayList`, `HashMap` and the like) element by
+  element itself, so an application object inside one prints as `class@identityHash`; a JDK
+  wrapper or sorted collection prints as its own identity. `compare` and `ClassInfoService.hash`
+  follow the same rules.
+- `CollectionsService` reads the application's plain JDK maps and collections but no longer looks
+  them up by key, and refuses wrappers and sorted maps. The keys of the probe's own maps must be
+  strings, numbers, enum constants, classes, threads or similar JDK values: `put` refuses an
+  application object as a key. Use `identityStr(o)` as the key, or `btrace-appaccess`.
+
+A probe that needs the application's own `toString`, `hashCode`, `equals` or `compareTo` calls
+`AppAccessService` of `btrace-appaccess`, which needs the privileged `APPLICATION_ACCESS`
+permission. Under `compat=btrace2` the agent sends the 2.x map lookups there itself.
 
 ## Maven and Gradle Coordinates
 

@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.btrace.core.extensions.Permission;
 import io.btrace.core.extensions.PermissionSet;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -184,6 +185,9 @@ class PermissionPolicyTest {
     policy.setCompat("btrace2");
     policy.grantPermissions(PermissionSet.of(CLASSLOADER, THREADS));
     assertTrue(policy.allowedOnlyByCompat("btrace-reflection", PermissionSet.of(REFLECTION)));
+    assertTrue(
+        policy.allowedOnlyByCompat(
+            "btrace-appaccess", PermissionSet.of(Permission.APPLICATION_ACCESS)));
     assertFalse(
         policy.allowedOnlyByCompat("btrace-classloader", PermissionSet.of(CLASSLOADER, THREADS)));
     assertFalse(policy.allowedOnlyByCompat("btrace-utils", PermissionSet.of(MESSAGING)));
@@ -195,6 +199,8 @@ class PermissionPolicyTest {
     policy.setCompat("BTrace2");
     assertEquals("btrace2", policy.getCompat());
     assertTrue(policy.compatWarning().contains("btrace-reflection"));
+    assertTrue(policy.compatWarning().contains("btrace-appaccess"));
+    assertTrue(policy.compatWarning().contains("APPLICATION_ACCESS"));
     policy.setCompat("btrace9");
     assertEquals("btrace2", policy.getCompat(), "an unknown level is ignored");
     policy.setCompat("none");

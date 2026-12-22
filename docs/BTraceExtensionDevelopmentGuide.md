@@ -442,7 +442,10 @@ same rules the plugin's build-time scan uses, and compares the result with
 `THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`, `UNLIMITED_MEMORY`, `ENVIRONMENT`,
 `JVM_CONTROL`) that the manifest does not declare, the
 extension is treated as privileged and blocked unless the operator has allowed it, and the client is
-told which permissions were missing. An extension the operator has allowed still links, with a
+told which permissions were missing. `APPLICATION_ACCESS` is the exception: a call to an
+application's `toString` or `equals` looks the same in bytecode as a call to a JDK one, so no scan
+can find it. An extension that calls application code declares it itself, as `btrace-appaccess`
+does. An extension the operator has allowed still links, with a
 warning naming the undeclared permissions. See
 [Permission Policy](PermissionPolicy.md#the-declaration-is-checked-against-the-code).
 
@@ -641,13 +644,16 @@ privileged ones only need to be allowed (`allowExtensions=<id>` or the policy fi
 | `btrace-reflection` | BTrace Reflection | `io.btrace.reflection.ReflectionService` | yes (`REFLECTION`) |
 | `btrace-classloader` | BTrace Class Loader | `io.btrace.classloader.ClassLoaderService` | yes (`CLASSLOADER`, `THREADS`) |
 | `btrace-dump` | BTrace Dump | `io.btrace.dump.DumpService` | yes (`FILE_WRITE`) |
+| `btrace-appaccess` | BTrace Application Access | `io.btrace.appaccess.AppAccessService` | yes (`APPLICATION_ACCESS`) |
 | `btrace-jvmstat` | BTrace jvmstat | `io.btrace.jvmstat.PerfCounters` | yes (`REFLECTION`, `CLASSLOADER`) |
 | `btrace-jmx` | BTrace JMX | `io.btrace.jmx.PropertyMBeans` | yes (`REFLECTION`, `CLASSLOADER`) |
 
 The ten extensions from `btrace-utils` to `btrace-dump` replace the removed `BTraceUtils` class:
 each takes the part of it that needs one set of permissions. Old probes that call `BTraceUtils` are
 rewritten to them when the agent loads them, and refused when one is missing; see
-[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones.
+[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones. Under
+`compat=btrace2` the 2.x map lookups go to `btrace-appaccess` instead, which uses the keys' own
+`equals` as 2.x did; without it, or without the switch, they stay with `btrace-utils`.
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;
 `btracex inspect <id|zip|dir>` prints the version, required permissions and services, also for a

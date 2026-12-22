@@ -29,7 +29,7 @@ class PermissionTiersTest {
   @ParameterizedTest
   @EnumSource(
       value = Permission.class,
-      names = {"ENVIRONMENT", "JVM_CONTROL"})
+      names = {"ENVIRONMENT", "JVM_CONTROL", "APPLICATION_ACCESS"})
   void newPermissionsArePrivileged(Permission p) {
     assertTrue(p.isPrivileged());
     assertFalse(p.isDefault());
@@ -41,7 +41,7 @@ class PermissionTiersTest {
   @ParameterizedTest
   @EnumSource(
       value = Permission.class,
-      names = {"ENVIRONMENT", "JVM_CONTROL"})
+      names = {"ENVIRONMENT", "JVM_CONTROL", "APPLICATION_ACCESS"})
   void newPermissionsParse(Permission p) {
     assertEquals(PermissionSet.of(p), PermissionSet.parse(p.name()));
   }

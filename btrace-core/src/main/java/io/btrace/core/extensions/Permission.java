@@ -96,7 +96,16 @@ public enum Permission {
    *
    * @since 3.1.0
    */
-  JVM_CONTROL;
+  JVM_CONTROL,
+  /**
+   * Permission to run application code from a probe: the application's own {@code toString}, {@code
+   * hashCode}, {@code equals} and {@code compareTo}, and map and collection lookups that use them.
+   * The bytecode scanner cannot tell such a call from a JDK one, so an extension declares this
+   * permission itself.
+   *
+   * @since 3.1.0
+   */
+  APPLICATION_ACCESS;
 
   // New constants go at the end: the tier checks below compare ordinals.
 
@@ -170,6 +179,10 @@ public enum Permission {
         return "Read environment variables. Risk: Credential disclosure.";
       case JVM_CONTROL:
         return "Trigger GC and finalization in the target JVM. Risk: Pauses, performance impact.";
+      case APPLICATION_ACCESS:
+        return "Run application code (toString, hashCode, equals, compareTo, collection lookups)"
+            + " inside a probe. Risk: Side effects, application locks, re-entering instrumented"
+            + " code, exceptions.";
       default:
         return "Unknown permission.";
     }

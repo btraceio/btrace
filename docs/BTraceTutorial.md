@@ -805,6 +805,7 @@ These permissions have security implications. An extension that declares one lin
 * **UNLIMITED_MEMORY** - Unlimited buffer allocation
 * **ENVIRONMENT** - Read environment variables (since 3.1.0)
 * **JVM_CONTROL** - Trigger GC and finalization in the target JVM (since 3.1.0)
+* **APPLICATION_ACCESS** - Run the application's own `toString`, `hashCode`, `equals` and `compareTo` (since 3.1.0)
 
 ##### Permission Model
 

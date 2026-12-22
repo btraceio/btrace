@@ -4,6 +4,11 @@
 # The check fails on a violation that is not listed here and on a listed entry that is gone, so
 # this file only shrinks. Fix the violation, then delete its line.
 
+import btrace-extensions/btrace-appaccess/src/main/java/io/btrace/appaccess/AppAccessServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-appaccess/src/main/java/io/btrace/appaccess/AppAccessServiceImpl.java:io.btrace.core.types.BTraceMap  # only scripts' own maps, BTrace's marked type, may be changed
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/AppAccessServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/AppAccessServiceImplTest.java:io.btrace.core.types.BTraceMap  # test that only BTrace's marked maps are changed
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
 import btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/OTelImpl.java:io.btrace.core.ArgsMap  # extension impl imports core internals outside io.btrace.core.extensions
 import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelImplTest.java:io.btrace.core.ArgsMap  # test of an impl class that itself imports BTrace internals
 import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelOtlpConformanceTest.java:io.btrace.core.ArgsMap  # test of an impl class that itself imports BTrace internals

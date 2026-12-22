@@ -74,12 +74,18 @@ needs a grant it never needed before.
 `compat=btrace2` (agent option, policy file, `btrace --compat btrace2` for an agent the client
 loads, or `btracex policy set --compat btrace2`) restores the old behaviour in one step:
 
-- **What it allows.** The ten extensions `BTraceUtils` calls are rewritten to (`btrace-utils`,
+- **What it allows.** The eleven extensions `BTraceUtils` calls are rewritten to (`btrace-utils`,
   `btrace-jfr`, `btrace-threads`, `btrace-memory`, `btrace-sysprops`, `btrace-env`,
-  `btrace-jvmcontrol`, `btrace-reflection`, `btrace-classloader`, `btrace-dump`) link even when
-  privileged. That unlocks `REFLECTION`, `CLASSLOADER`, `THREADS`, `FILE_WRITE`, `ENVIRONMENT` and
-  `JVM_CONTROL` for them, and for nothing else: other privileged extensions stay blocked.
-  `denyExtensions` and `deny=` still win.
+  `btrace-jvmcontrol`, `btrace-reflection`, `btrace-classloader`, `btrace-dump`,
+  `btrace-appaccess`) link even when privileged. That unlocks `REFLECTION`, `CLASSLOADER`,
+  `THREADS`, `FILE_WRITE`, `ENVIRONMENT`, `JVM_CONTROL` and `APPLICATION_ACCESS` for them, and for
+  nothing else: other privileged extensions stay blocked. `denyExtensions` and `deny=` still win.
+- **Map lookups as in 2.x.** The 2.x map methods (`get`, `containsKey`, `containsValue`, `put`,
+  `remove`, `putAll`, `copy`) used the keys' own `hashCode` and `equals`. `btrace-utils` does not
+  run application code, so it refuses application objects as keys and lookups in the application's
+  maps. With the switch on, the agent rewrites those calls to `btrace-appaccess` instead, when it
+  is installed, and they behave as in 2.x. Without the switch they go to `btrace-utils`, which
+  gives the same results for string, number and other JDK keys.
 - **Which probes.** Only probes whose `BTraceUtils` calls the agent rewrote. A probe written against
   the new API gets the normal policy.
 - **Extensions built before 3.1.0.** The 3.1.0 rules report `System.getenv` as `ENVIRONMENT` and
@@ -161,5 +167,8 @@ or add the missing permissions to `requiredPermissions`. See
   that reaches an API through reflection, a class loaded by name, or a method handle looked up by
   name shows up as needing `REFLECTION` or `CLASSLOADER`, both privileged, not as the permission of
   the API it ends up calling, and a lookup through `java.lang.invoke.MethodHandles` alone is not
-  flagged at all. The check makes an inaccurate declaration visible and closes the easy path past
-  the policy; it is not a sandbox. Allow only extensions you trust.
+  flagged at all. A call to application code (an object's own `toString`, `hashCode` or `equals`)
+  cannot be told from a call to a JDK class, so `APPLICATION_ACCESS` is never found by the check:
+  it is only as good as the extension's declaration. The check makes an inaccurate declaration
+  visible and closes the easy path past the policy; it is not a sandbox. Allow only extensions you
+  trust.

@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.btrace.BTrace;
 import io.btrace.core.BTraceUtils;
 import io.btrace.core.VerifierException;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.RewrittenProbe;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -89,6 +90,12 @@ class BTraceUtilsCallsTest {
             t.core ? dsl : signatures(Class.forName(t.service, false, getClass().getClassLoader()));
         if (!available.contains(t.name + t.desc)) {
           broken.add(c.getSimpleName() + "." + m.getName() + " -> " + t.name + t.desc);
+        }
+        BTraceUtilsCalls.Target compat = t.compat;
+        if (compat != null
+            && !signatures(Class.forName(compat.service, false, getClass().getClassLoader()))
+                .contains(compat.name + compat.desc)) {
+          broken.add(c.getSimpleName() + "." + m.getName() + " -> compat " + compat.name);
         }
       }
     }
@@ -165,6 +172,40 @@ class BTraceUtilsCallsTest {
         insns.get(1), "io.btrace.utils.CollectionsService", "printMap", "(Ljava/util/Map;)V");
     assertService(insns.get(2), "io.btrace.utils.RuntimeInfoService", "availableProcessors", "()I");
     assertEquals(Opcodes.I2L, insns.get(3).getOpcode());
+  }
+
+  /** A 2.x map lookup used the application's own equals: under compat=btrace2 it still does. */
+  @Test
+  void mapLookupsGoToAppAccessOnlyUnderCompat() {
+    Consumer<MethodVisitor> body =
+        mv -> {
+          mv.visitInsn(Opcodes.ACONST_NULL);
+          mv.visitInsn(Opcodes.ACONST_NULL);
+          mv.visitMethodInsn(
+              Opcodes.INVOKESTATIC,
+              UTILS,
+              "get",
+              "(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;",
+              false);
+          mv.visitInsn(Opcodes.POP);
+        };
+    String desc = "(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;";
+    assertService(
+        code(rewrite(ALL, body)).get(2), "io.btrace.utils.CollectionsService", "get", desc);
+    PermissionPolicy policy = PermissionPolicy.get();
+    policy.setCompat("btrace2");
+    try {
+      assertService(
+          code(rewrite(ALL, body)).get(2), "io.btrace.appaccess.AppAccessService", "get", desc);
+      Predicate<String> noAppAccess = s -> !s.equals("io.btrace.appaccess.AppAccessService");
+      assertService(
+          code(rewrite(noAppAccess, body)).get(2),
+          "io.btrace.utils.CollectionsService",
+          "get",
+          desc);
+    } finally {
+      policy.setCompat("none");
+    }
   }
 
   @Test

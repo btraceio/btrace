@@ -15,7 +15,7 @@ public class GenStub {
     String src = new String(Files.readAllBytes(Paths.get(a[0])), "UTF-8");
     Matcher sm = Pattern.compile("\\{\"(\\w+)\", \"([\\w.]+)\", \"([\\w-]+)\"\\}").matcher(src);
     while (sm.find()) services.put(sm.group(1), new String[] {sm.group(2), sm.group(3)});
-    Matcher m = Pattern.compile("\"(\\S+) (\\S+) (\\S+)\"").matcher(src);
+    Matcher m = Pattern.compile("\"(\\S+) (\\S+) (\\S+)(?: compat=\\S+)?\"").matcher(src);
     while (m.find()) table.put(m.group(1) + " " + m.group(2), m.group(3));
     System.err.println("entries " + table.size());
     Class<?> c = Class.forName("io.btrace.core.BTraceUtils", false, GenStub.class.getClassLoader());

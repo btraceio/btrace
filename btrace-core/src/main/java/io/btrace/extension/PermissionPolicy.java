@@ -57,7 +57,8 @@ public final class PermissionPolicy {
   /**
    * The extensions {@code BTraceUtils} calls are rewritten to; under {@code compat=btrace2} they
    * link for rewritten probes. The privileged ones among them need {@code REFLECTION}, {@code
-   * CLASSLOADER}, {@code THREADS}, {@code FILE_WRITE}, {@code ENVIRONMENT} and {@code JVM_CONTROL}.
+   * CLASSLOADER}, {@code THREADS}, {@code FILE_WRITE}, {@code ENVIRONMENT}, {@code JVM_CONTROL} and
+   * {@code APPLICATION_ACCESS} (the map lookups of 2.x used the application's own {@code equals}).
    */
   public static final Set<String> BTRACE2_EXTENSIONS =
       Collections.unmodifiableSet(
@@ -72,7 +73,8 @@ public final class PermissionPolicy {
                   "btrace-jvmcontrol",
                   "btrace-reflection",
                   "btrace-classloader",
-                  "btrace-dump")));
+                  "btrace-dump",
+                  "btrace-appaccess")));
 
   public static PermissionPolicy get() {
     return INSTANCE;
@@ -243,7 +245,8 @@ public final class PermissionPolicy {
         + " is on: probes written against BTraceUtils may link "
         + String.join(", ", BTRACE2_EXTENSIONS)
         + " whatever the other rules say (deny= and denyExtensions still apply), which unlocks"
-        + " REFLECTION, CLASSLOADER, THREADS, FILE_WRITE, ENVIRONMENT and JVM_CONTROL for them;"
+        + " REFLECTION, CLASSLOADER, THREADS, FILE_WRITE, ENVIRONMENT, JVM_CONTROL and"
+        + " APPLICATION_ACCESS for them;"
         + " extensions built before 3.1.0 are not refused for ENVIRONMENT or JVM_CONTROL. Each"
         + " probe that relies on it is logged with the grants that would replace it.";
   }

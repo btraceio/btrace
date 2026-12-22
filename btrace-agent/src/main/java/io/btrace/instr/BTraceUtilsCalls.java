@@ -18,6 +18,7 @@ package io.btrace.instr;
 
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.RewrittenProbe;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,6 +98,8 @@ final class BTraceUtilsCalls {
     return ExtensionLoader.instance() != null;
   }
 
+  private static final String COMPAT_PREFIX = "compat=";
+
   private static final Map<String, String[]> SERVICES = new HashMap<>();
   // owner suffix + name + descriptor -> target
   private static final Map<String, Target> BY_OWNER = new HashMap<>();
@@ -111,6 +114,12 @@ final class BTraceUtilsCalls {
       String[] parts = entry.split(" ");
       String owner = "-".equals(parts[0]) ? "" : parts[0];
       Target t = Target.parse(parts[1], parts[2]);
+      if (parts.length > 3) {
+        if (!parts[3].startsWith(COMPAT_PREFIX)) {
+          throw new IllegalStateException("Unknown option in " + entry);
+        }
+        t.compat = Target.parse(parts[1], parts[3].substring(COMPAT_PREFIX.length()));
+      }
       BY_OWNER.put(owner + "." + parts[1], t);
       BY_SIGNATURE.putIfAbsent(parts[1], t);
     }
@@ -126,6 +135,8 @@ final class BTraceUtilsCalls {
     final String name;
     final String desc;
     final String adapter;
+    // the target under compat=btrace2, when its extension is installed; null for none
+    Target compat;
 
     private Target(
         boolean core,
@@ -187,6 +198,20 @@ final class BTraceUtilsCalls {
     }
     Target t = entryFor(owner, name, desc);
     return t != null ? t : BY_SIGNATURE.get(name + desc);
+  }
+
+  /**
+   * The target a call is rewritten to: its {@code compat=} target when {@code compat=btrace2} is on
+   * and that target's extension is installed, so that the probe gets the 2.x results, otherwise
+   * {@code t} itself.
+   */
+  static Target underPolicy(Target t, Predicate<String> installed) {
+    if (t.compat != null
+        && PermissionPolicy.get().isCompatBTrace2()
+        && installed.test(t.compat.service)) {
+      return t.compat;
+    }
+    return t;
   }
 
   /** The table entry for {@code owner.name desc} exactly, or {@code null}. */
@@ -370,6 +395,7 @@ final class BTraceUtilsCalls {
       if (t == null || t.removed) {
         continue;
       }
+      t = underPolicy(t, installed);
       if (!t.core && !installed.test(t.service)) {
         missing.computeIfAbsent(t.extension, k -> new TreeSet<>()).add(min.name);
         continue;

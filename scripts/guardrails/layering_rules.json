@@ -62,6 +62,10 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-appaccess"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-classloader"
     ],
     [
@@ -191,6 +195,10 @@
     [
       "btrace-dist",
       "btrace-legacy-api"
+    ],
+    [
+      "btrace-extensions:btrace-appaccess",
+      "btrace-core"
     ],
     [
       "btrace-extensions:btrace-classloader",

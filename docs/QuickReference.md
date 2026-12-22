@@ -695,11 +695,12 @@ import io.btrace.utils.CollectionsService;
 ```
 
 In the sections below `collections`, `classInfo`, `stack`, `text`, `threads`, `sysprops`, `env`,
-`memory`, `reflection` and `jfr` stand for such fields. The `btrace-utils` services
+`memory`, `reflection`, `jfr` and `appAccess` stand for such fields. The `btrace-utils` services
 (`CollectionsService`, `ClassInfoService`, `StackService`, `TextService` and others) need no
 permission. `btrace-jfr`, `btrace-threads`, `btrace-memory` and `btrace-sysprops` are granted
-unless denied. `btrace-reflection` and `btrace-env` are privileged: the permission policy must
-allow them, e.g. `btracex policy set --allowExtensions btrace-reflection,btrace-env`.
+unless denied. `btrace-reflection`, `btrace-env` and `btrace-appaccess` are privileged: the
+permission policy must allow them, e.g. `btracex policy set --allowExtensions
+btrace-reflection,btrace-env`.
 
 `io.btrace.core.BTraceUtils` is gone from the runtime since 3.1.0. Old scripts compile against a
 stub (the compiler warns which extensions they need), and the agent rewrites their calls to the
@@ -723,6 +724,16 @@ classInfo.classOf(Object)    // Get object's class (io.btrace.utils.ClassInfoSer
 classInfo.name(Class)        // Class name
 reflection.field(Class, String)  // Look up a field, as io.btrace.reflection.FieldRef (ReflectionService)
 reflection.get(String, Object)   // Read a named field of an object
+```
+
+### Application Code
+```java
+str(Object)              // Never runs application code: application objects print as class@identityHash
+appAccess.str(Object)        // The object's own toString (io.btrace.appaccess.AppAccessService, APPLICATION_ACCESS)
+appAccess.hash(Object)       // The object's own hashCode
+appAccess.equals(a, b)       // The object's own equals
+appAccess.compareTo(a, b)    // The object's own compareTo
+appAccess.get(Map, key)      // Map lookup with the keys' own equals, on any map
 ```
 
 ### Time Functions

@@ -37,6 +37,11 @@ package io.btrace.instr;
  * an {@code int} result to {@code long}, {@code classForName} resolves the leading class name
  * argument to a {@code Class} first, and an adapter starting with {@code (} is the target's
  * descriptor.
+ *
+ * <p>An entry may end with {@code compat=target}, in the same form: the target under {@code
+ * compat=btrace2} when its extension is installed. The 2.x map methods looked keys and values up
+ * with the application's own {@code equals}, which {@code btrace-utils} refuses to run; their
+ * {@code compat=} target is {@code btrace-appaccess}, which does.
  */
 final class BTraceUtilsCallTable {
   /** Short service names used in {@link #ENTRIES}: name, service interface, extension id. */
@@ -57,6 +62,7 @@ final class BTraceUtilsCallTable {
     {"Environment", "io.btrace.env.EnvironmentService", "btrace-env"},
     {"Dump", "io.btrace.dump.DumpService", "btrace-dump"},
     {"JvmControl", "io.btrace.jvmcontrol.JvmControlService", "btrace-jvmcontrol"},
+    {"AppAccess", "io.btrace.appaccess.AppAccessService", "btrace-appaccess"},
   };
 
   static final String[] ENTRIES = {
@@ -90,11 +96,11 @@ final class BTraceUtilsCallTable {
     "$Collections clear(Ljava/util/Map;)V svc:Collections",
     "$Collections contains(Ljava/util/Collection;Ljava/lang/Object;)Z svc:Collections",
     "$Collections contains([Ljava/lang/Object;Ljava/lang/Object;)Z svc:Collections",
-    "$Collections containsKey(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections",
-    "$Collections containsValue(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections",
+    "$Collections containsKey(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections compat=svc:AppAccess",
+    "$Collections containsValue(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections compat=svc:AppAccess",
     "$Collections copy(Ljava/util/Collection;Ljava/util/Collection;)V svc:Collections",
-    "$Collections copy(Ljava/util/Map;Ljava/util/Map;)V svc:Collections",
-    "$Collections get(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
+    "$Collections copy(Ljava/util/Map;Ljava/util/Map;)V svc:Collections compat=svc:AppAccess",
+    "$Collections get(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
     "$Collections isEmpty(Ljava/util/Collection;)Z svc:Collections",
     "$Collections isEmpty(Ljava/util/Map;)Z svc:Collections",
     "$Collections newDeque()Ljava/util/Deque; svc:Collections",
@@ -105,9 +111,9 @@ final class BTraceUtilsCallTable {
     "$Collections peekLast(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "$Collections poll(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "$Collections push(Ljava/util/Deque;Ljava/lang/Object;)V svc:Collections",
-    "$Collections put(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
-    "$Collections putAll(Ljava/util/Map;Ljava/util/Map;)V svc:Collections",
-    "$Collections remove(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
+    "$Collections put(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
+    "$Collections putAll(Ljava/util/Map;Ljava/util/Map;)V svc:Collections compat=svc:AppAccess",
+    "$Collections remove(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
     "$Collections removeFirst(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "$Collections removeLast(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "$Collections size(Ljava/util/Collection;)I svc:Collections",
@@ -364,8 +370,8 @@ final class BTraceUtilsCallTable {
     "- concat(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; core",
     "- contains(Ljava/util/Collection;Ljava/lang/Object;)Z svc:Collections",
     "- contains([Ljava/lang/Object;Ljava/lang/Object;)Z svc:Collections",
-    "- containsKey(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections",
-    "- containsValue(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections",
+    "- containsKey(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections compat=svc:AppAccess",
+    "- containsValue(Ljava/util/Map;Ljava/lang/Object;)Z svc:Collections compat=svc:AppAccess",
     "- contextClassLoader()Ljava/lang/ClassLoader; svc:ClassLoader",
     "- currentThread()Ljava/lang/Thread; core",
     "- currentThreadCpuTime()J svc:RuntimeInfo",
@@ -393,7 +399,7 @@ final class BTraceUtilsCallTable {
     "- gc()V svc:JvmControl",
     "- get(Ljava/lang/reflect/Field;)Ljava/lang/Object; svc:Reflection",
     "- get(Ljava/lang/reflect/Field;Ljava/lang/Object;)Ljava/lang/Object; svc:Reflection",
-    "- get(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
+    "- get(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
     "- get(Ljava/util/concurrent/atomic/AtomicInteger;)I svc:Collections",
     "- get(Ljava/util/concurrent/atomic/AtomicLong;)J svc:Collections",
     "- getAndAdd(Ljava/util/concurrent/atomic/AtomicInteger;I)I svc:Collections",
@@ -531,11 +537,11 @@ final class BTraceUtilsCallTable {
     "- properties()Ljava/util/Properties; svc:SystemProperties",
     "- property(Ljava/lang/String;)Ljava/lang/String; svc:SystemProperties",
     "- push(Ljava/util/Deque;Ljava/lang/Object;)V svc:Collections",
-    "- put(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
+    "- put(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
     "- random()D svc:Numbers",
     "- regexp(Ljava/lang/String;)Ljava/util/regex/Pattern; svc:Text",
     "- regexp(Ljava/lang/String;I)Ljava/util/regex/Pattern; svc:Text",
-    "- remove(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections",
+    "- remove(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object; svc:Collections compat=svc:AppAccess",
     "- removeFirst(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "- removeLast(Ljava/util/Deque;)Ljava/lang/Object; svc:Collections",
     "- runFinalization()V svc:JvmControl",

@@ -45,6 +45,7 @@ class BTraceJarPackagingTest {
       Collections.unmodifiableSet(
           new HashSet<>(
               Arrays.asList(
+                  "btrace-appaccess",
                   "btrace-classloader",
                   "btrace-contracts",
                   "btrace-dump",

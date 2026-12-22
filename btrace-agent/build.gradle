@@ -104,6 +104,7 @@ dependencies {
     testImplementation project(':btrace-extensions:btrace-sysprops')
     testImplementation project(':btrace-extensions:btrace-env')
     testImplementation project(':btrace-extensions:btrace-dump')
+    testImplementation project(':btrace-extensions:btrace-appaccess')
     testImplementation project(':btrace-extensions:btrace-jvmcontrol')
 }
 
