@@ -87,8 +87,11 @@ never to download hosts.
 
 Once an extension is installed from a GitHub repository, `btracex install` replaces it only with a
 zip from the same repository. Extension ids starting with `btrace-` are BTrace's: they install only
-from `gh:btraceio/btrace` or an `io.btrace` Maven coordinate, so a zip from elsewhere cannot replace
-an extension BTrace ships. To install from another source anyway, pass `--replace-source`.
+from `gh:btraceio/btrace` or an `io.btrace` Maven coordinate from Maven Central (another `--repo` can
+publish under any group), so a zip from elsewhere cannot replace an extension BTrace ships. To
+install from another source anyway, pass `--replace-source`. An id that differs only in case from an
+installed one (`BTrace-metrics` next to `btrace-metrics`) is always refused: on Windows and macOS it
+would replace that extension's directory.
 
 ## Licenses
 

@@ -20,6 +20,7 @@ import java.io.Console;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +49,8 @@ import java.util.Properties;
  *       {@link VerifierBundle}, or else with the {@code gh} CLI; with neither, the install is
  *       refused. An extension installed from a GitHub repository is only replaced from the same
  *       repository, and an id starting with {@code btrace-} only from {@code gh:btraceio/btrace} or
- *       an {@code io.btrace} coordinate, unless {@code --replace-source} is given.
+ *       an {@code io.btrace} coordinate from Maven Central, unless {@code --replace-source} is
+ *       given. An id that differs only in case from an installed one is refused.
  *   <li>{@code groupId:artifactId:version}: downloaded over https from each {@code --repo} in turn;
  *       the zip must match the {@code .sha256} (or else {@code .sha1}) file published next to it.
  *   <li>A local {@code .zip} or an https URL: nothing can be checked, so these need {@code
@@ -68,10 +70,11 @@ final class Installer {
   static final String BTRACE_ID_PREFIX = "btrace-";
   static final String BTRACE_SOURCE = "gh:" + GitHubSource.BTRACE_REPO;
   static final String BTRACE_GROUP = "io.btrace";
+  static final String MAVEN_CENTRAL = "https://repo1.maven.org/maven2";
 
   /** Command-line options of {@code btracex install}. */
   static final class Options {
-    List<String> repos = Collections.singletonList("https://repo1.maven.org/maven2");
+    List<String> repos = Collections.singletonList(MAVEN_CENTRAL);
     String id;
     boolean dryRun;
     boolean trustUnverified;
@@ -295,21 +298,33 @@ final class Installer {
 
   /**
    * Refuses to replace an extension installed from one GitHub repository with one from anywhere
-   * else, unless {@code --replace-source} is given. Ids starting with {@code btrace-} are BTrace's:
-   * unless a record says otherwise, they come only from {@code gh:btraceio/btrace} or an {@code
-   * io.btrace} Maven coordinate, so a zip from elsewhere cannot replace one shipped with BTrace.
+   * else, unless {@code --replace-source} is given. Ids starting with {@code btrace-}, in any case,
+   * are BTrace's: unless a record says otherwise, they come only from {@code gh:btraceio/btrace} or
+   * an {@code io.btrace} coordinate from Maven Central, so a zip from elsewhere cannot replace one
+   * shipped with BTrace. An id that differs only in case from an installed one is refused even with
+   * {@code --replace-source}: on a case-insensitive file system it would replace that extension's
+   * directory under another id.
    */
   private void checkSource(String id, String target, String origin, Options o) throws IOException {
+    Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
+    String installed = installedCaseVariant(root, id);
+    if (installed != null) {
+      throw new IOException(
+          "Extension id '"
+              + id
+              + "' differs only in case from the installed '"
+              + installed
+              + "'; nothing was installed");
+    }
     if (o.replaceSource) {
       return;
     }
-    Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
     Properties existing = SourceRecord.read(root.resolve(id));
     String before =
         existing != null ? sourceRepository(existing.getProperty(SourceRecord.ORIGIN)) : null;
     String now = sourceRepository(origin);
-    if (before == null && id.startsWith(BTRACE_ID_PREFIX)) {
-      if (BTRACE_SOURCE.equals(now) || target.startsWith(BTRACE_GROUP + ":")) {
+    if (before == null && id.toLowerCase(Locale.ROOT).startsWith(BTRACE_ID_PREFIX)) {
+      if (BTRACE_SOURCE.equals(now) || (target.startsWith(BTRACE_GROUP + ":") && onlyCentral(o))) {
         return;
       }
       throw new IOException(
@@ -327,8 +342,8 @@ final class Installer {
               + BTRACE_GROUP
               + ":"
               + id
-              + ":<version>, or pass --replace-source to take it from here; nothing was"
-              + " installed");
+              + ":<version> from Maven Central, or pass --replace-source to take it from here;"
+              + " nothing was installed");
     }
     if (before == null || before.equals(now)) {
       return;
@@ -341,6 +356,40 @@ final class Installer {
             + "; this one comes from "
             + origin
             + ". Pass --replace-source to switch; nothing was installed");
+  }
+
+  /**
+   * The name of an installed extension directory that equals {@code id} ignoring case but not
+   * exactly, or {@code null}.
+   */
+  private static String installedCaseVariant(Path root, String id) throws IOException {
+    if (!Files.isDirectory(root)) {
+      return null;
+    }
+    try (DirectoryStream<Path> dirs = Files.newDirectoryStream(root, Files::isDirectory)) {
+      for (Path d : dirs) {
+        String name = d.getFileName().toString();
+        if (name.equalsIgnoreCase(id) && !name.equals(id)) {
+          return name;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether every {@code --repo} is Maven Central, where the {@code io.btrace} group is BTrace's;
+   * any other repository can publish under that group, and the checksum it serves proves nothing
+   * about where the zip came from.
+   */
+  private static boolean onlyCentral(Options o) {
+    for (String repo : o.repos) {
+      String base = repo.endsWith("/") ? repo.substring(0, repo.length() - 1) : repo;
+      if (!MAVEN_CENTRAL.equalsIgnoreCase(base)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** {@code gh:owner/repo} for a GitHub origin, lower-cased; {@code null} for any other. */

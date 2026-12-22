@@ -379,17 +379,61 @@ class GitHubInstallTest {
         "gh:btraceio/btrace@v1.0.0/" + name,
         SourceRecord.read(root.resolve("btrace-jmx")).getProperty(SourceRecord.ORIGIN));
 
-    String maven = "https://repo.example.com/m2/io/btrace/btrace-jmx/1.0.0/btrace-jmx-1.0.0";
+    String maven = Installer.MAVEN_CENTRAL + "/io/btrace/btrace-jmx/1.0.0/btrace-jmx-1.0.0";
     fetcher.files.put(maven + "-extension.zip", btraceZip);
     fetcher.texts.put(maven + "-extension.zip.sha256", sha);
-    Installer.Options o = new Installer.Options();
-    o.repos = Collections.singletonList("https://repo.example.com/m2");
     root.resolve("btrace-jmx").resolve(SourceRecord.FILE).toFile().delete();
-    installer().run("io.btrace:btrace-jmx:1.0.0", o);
+    installer().run("io.btrace:btrace-jmx:1.0.0", new Installer.Options());
     assertTrue(
         SourceRecord.read(root.resolve("btrace-jmx"))
             .getProperty(SourceRecord.ORIGIN)
             .startsWith(maven));
+  }
+
+  /** Any repository can publish under io.btrace, and the checksum it serves is its own. */
+  @Test
+  void btraceIdsComeFromIoBtraceCoordinatesOnlyOnMavenCentral() throws Exception {
+    Path btraceZip = tempDir.resolve("btrace-jmx-1.0.0-extension.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "btrace-jmx", "1.0.0", btraceZip, false, "Apache-2.0", Collections.emptyMap());
+    String maven = "https://repo.example.com/m2/io/btrace/btrace-jmx/1.0.0/btrace-jmx-1.0.0";
+    fetcher.files.put(maven + "-extension.zip", btraceZip);
+    fetcher.texts.put(maven + "-extension.zip.sha256", HttpsFetcher.digest(btraceZip, "SHA-256"));
+    Installer.Options o = new Installer.Options();
+    o.repos = Arrays.asList(Installer.MAVEN_CENTRAL, "https://repo.example.com/m2");
+    IOException e =
+        assertThrows(IOException.class, () -> installer().run("io.btrace:btrace-jmx:1.0.0", o));
+    assertTrue(e.getMessage().contains("are BTrace's"), e.getMessage());
+    assertFalse(Files.exists(root.resolve("btrace-jmx")));
+  }
+
+  /**
+   * On a case-insensitive file system, BTrace-jmx would replace the directory of an installed
+   * btrace-jmx that has no source record, as a bundled extension has none.
+   */
+  @Test
+  void anIdDifferingOnlyInCaseFromAnInstalledOneIsRefused() throws Exception {
+    Path installed = Files.createDirectories(root.resolve("btrace-jmx"));
+    Files.write(installed.resolve("bundled"), new byte[0]);
+    Path upper = tempDir.resolve("upper.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "BTrace-jmx", "1.0.0", upper, false, "Apache-2.0", Collections.emptyMap());
+    Installer.Options replace = trusted();
+    replace.replaceSource = true;
+    IOException e =
+        assertThrows(IOException.class, () -> installer().run(upper.toString(), replace));
+    assertTrue(e.getMessage().contains("differs only in case"), e.getMessage());
+    assertTrue(Files.exists(installed.resolve("bundled")));
+  }
+
+  @Test
+  void theBTracePrefixIsMatchedInAnyCase() throws Exception {
+    Path upper = tempDir.resolve("upper.zip");
+    TestExtensionBuilder.createExtensionZip(
+        "BTrace-jmx", "1.0.0", upper, false, "Apache-2.0", Collections.emptyMap());
+    IOException e =
+        assertThrows(IOException.class, () -> installer().run(upper.toString(), trusted()));
+    assertTrue(e.getMessage().contains("are BTrace's"), e.getMessage());
   }
 
   @Test
