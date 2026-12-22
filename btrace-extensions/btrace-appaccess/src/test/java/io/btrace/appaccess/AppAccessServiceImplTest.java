@@ -29,6 +29,7 @@ import io.btrace.core.types.BTraceMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
@@ -109,8 +110,7 @@ class AppAccessServiceImplTest {
     assertFalse(s.contains(new Object[] {new Key("b")}, new Key("a")));
     assertFalse(s.contains((Object[]) null, "a"));
     assertThrows(IllegalArgumentException.class, () -> s.get(null, "k"));
-    assertThrows(
-        IllegalArgumentException.class, () -> s.contains((java.util.List<String>) null, "k"));
+    assertThrows(IllegalArgumentException.class, () -> s.contains((List<String>) null, "k"));
   }
 
   @Test

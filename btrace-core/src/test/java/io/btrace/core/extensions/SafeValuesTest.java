@@ -98,6 +98,11 @@ class SafeValuesTest {
     }
 
     @Override
+    public boolean equals(Object o) {
+      throw new IllegalStateException();
+    }
+
+    @Override
     public int hashCode() {
       throw new IllegalStateException();
     }
