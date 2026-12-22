@@ -160,15 +160,26 @@ task compileTestProbes {
         // Keep compiler resource lookups aligned with the loader that resolved the compiler classes.
         def prev = Thread.currentThread().contextClassLoader
         def oldCp = System.getProperty('java.class.path')
+        // ResourceBundle reads the compiler's messages through jar: URL connections, which the JVM
+        // caches by URL for its lifetime: with caching on, a later build in this daemon would read a
+        // rebuilt btrace-core jar through the stale cached one
+        def jarCaches = URLConnection.getDefaultUseCaches('jar')
+        URLConnection.setDefaultUseCaches('jar', false)
         try {
             Thread.currentThread().contextClassLoader = loader
             System.setProperty('btrace.allow.undeclared.services', 'true')
             System.setProperty('java.class.path', cpPath)
-            compiler.main(args as String[])
+            // run, not main: main exits the JVM on a failed compile, here the Gradle daemon
+            int status = compiler.run(args as String[])
+            if (status != 0) {
+                throw new GradleException("btracec failed (status ${status}) compiling the test probes")
+            }
         } finally {
             Thread.currentThread().contextClassLoader = prev
             if (oldCp != null) System.setProperty('java.class.path', oldCp)
             System.clearProperty('btrace.allow.undeclared.services')
+            URLConnection.setDefaultUseCaches('jar', jarCaches)
+            loader.close()
         }
     }
 }

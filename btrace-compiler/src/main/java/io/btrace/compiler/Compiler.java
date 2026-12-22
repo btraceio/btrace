@@ -63,6 +63,18 @@ public class Compiler {
     }
   }
 
+  /**
+   * Runs {@code btracec} with the command-line arguments {@code args} and returns its exit status,
+   * without exiting. For callers that run the compiler inside a longer-lived JVM, such as a build
+   * tool's daemon, where {@link #main} would end that JVM on a failed compile.
+   *
+   * @param args the {@code btracec} command-line arguments
+   * @return 0 on success, otherwise the status {@code btracec} would exit with
+   */
+  public static int run(String[] args) {
+    return BtracecCommand.run(args, System.err);
+  }
+
   private static final String DSL_IMPORT = "import static io.btrace.BTrace.*; ";
   private static final String ANNOTATIONS_IMPORT = "import io.btrace.core.annotations.*; ";
 
