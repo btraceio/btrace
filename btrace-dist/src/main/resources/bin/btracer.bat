@@ -21,8 +21,7 @@ if "%JAVA_HOME%" == "" goto noJavaHome
 set "JAVA_ARGS=-XX:+IgnoreUnrecognizedVMOptions"
 
 if exist "%JAVA_HOME%\lib\modules" (
-  set "JAVA_ARGS=%JAVA_ARGS% -XX:+AllowRedefinitionToAddDeleteMethods"
-  set "JAVA_ARGS=%JAVA_ARGS% --add-exports jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"
+  set "JAVA_ARGS=-XX:+IgnoreUnrecognizedVMOptions -XX:+AllowRedefinitionToAddDeleteMethods --add-exports jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"
 )
 
 if "%1" == "--version" (
