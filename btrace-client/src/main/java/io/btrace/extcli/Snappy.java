@@ -54,11 +54,8 @@ final class Snappy {
         int n = tag >>> 2;
         if (n >= 60) {
           int bytes = n - 59;
-          need(in, p, bytes);
-          n = 0;
-          for (int k = 0; k < bytes; k++) {
-            n |= (in[p++] & 0xff) << (8 * k);
-          }
+          n = le(in, p, bytes);
+          p += bytes;
         }
         n += 1;
         if (n < 0 || p + n > in.length || o + n > out.length) {
@@ -72,21 +69,15 @@ final class Snappy {
         int off;
         if (type == 1) {
           n = ((tag >>> 2) & 7) + 4;
-          need(in, p, 1);
-          off = ((tag >>> 5) << 8) | (in[p++] & 0xff);
+          off = ((tag >>> 5) << 8) | le(in, p, 1);
+          p += 1;
         } else if (type == 2) {
           n = (tag >>> 2) + 1;
-          need(in, p, 2);
-          off = (in[p] & 0xff) | ((in[p + 1] & 0xff) << 8);
+          off = le(in, p, 2);
           p += 2;
         } else {
           n = (tag >>> 2) + 1;
-          need(in, p, 4);
-          off =
-              (in[p] & 0xff)
-                  | ((in[p + 1] & 0xff) << 8)
-                  | ((in[p + 2] & 0xff) << 16)
-                  | ((in[p + 3] & 0xff) << 24);
+          off = le(in, p, 4);
           p += 4;
         }
         if (off <= 0 || off > o || o + n > out.length) {
@@ -104,11 +95,19 @@ final class Snappy {
     return out;
   }
 
-  /** Fails unless {@code in} holds {@code count} more bytes from {@code p}. */
-  private static void need(byte[] in, int p, int count) throws IOException {
-    if (count > in.length - p) {
-      throw new IOException("Snappy data ends inside a tag");
+  /**
+   * Reads a {@code count}-byte little-endian value at {@code p}, failing if the data ends first.
+   */
+  private static int le(byte[] in, int p, int count) throws IOException {
+    int v = 0;
+    for (int k = 0; k < count; k++) {
+      int i = p + k;
+      if (i >= in.length) {
+        throw new IOException("Snappy data ends inside a tag");
+      }
+      v |= (in[i] & 0xff) << (8 * k);
     }
+    return v;
   }
 
   private static long varint(byte[] in, int[] pos) throws IOException {
