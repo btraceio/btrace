@@ -18,6 +18,7 @@ package io.btrace.sysprops;
 
 import io.btrace.core.comm.StringMapDataCommand;
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.SafeValues;
 import java.lang.management.ManagementFactory;
 import java.lang.management.RuntimeMXBean;
 import java.util.HashMap;
@@ -97,15 +98,7 @@ public final class SystemPropertiesServiceImpl extends Extension
     getContext().send(new StringMapDataCommand(null, text));
   }
 
-  /**
-   * A key or value as text without running application code: {@code toString()} is called only on
-   * classes of the JDK (the bootstrap class loader); any other object becomes its class name and
-   * identity hash.
-   */
   private static String asText(Object o) {
-    if (o == null || o.getClass().getClassLoader() == null) {
-      return String.valueOf(o);
-    }
-    return o.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(o));
+    return SafeValues.str(o);
   }
 }

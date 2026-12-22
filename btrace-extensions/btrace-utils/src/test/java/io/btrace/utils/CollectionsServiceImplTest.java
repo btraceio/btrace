@@ -37,9 +37,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
@@ -125,10 +128,112 @@ class CollectionsServiceImplTest {
     s.clear(copy);
     assertTrue(s.isEmpty(copy));
     Map<String, Integer> jdk = new HashMap<>(Collections.singletonMap("j", 7));
-    assertEquals(Integer.valueOf(7), s.get(jdk, "j"));
     assertEquals(1, s.size(jdk));
+    assertTrue(s.containsValue(jdk, 7));
     s.putAll(jdk, copy);
     assertEquals(Integer.valueOf(7), s.get(copy, "j"));
+  }
+
+  /** A lookup in an application map may call its keys' equals: btrace-appaccess does those. */
+  @Test
+  void looksUpOnlyItsOwnMaps() throws Exception {
+    CollectionsServiceImpl s = service();
+    Map<String, Integer> jdk = new HashMap<>(Collections.singletonMap("j", 7));
+    IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class, () -> s.get(jdk, "j"));
+    assertTrue(e.getMessage().contains("btrace-appaccess"), e.getMessage());
+    assertThrows(IllegalArgumentException.class, () -> s.containsKey(jdk, "j"));
+  }
+
+  @Test
+  void refusesApplicationKeysWithoutCallingThem() throws Exception {
+    CollectionsServiceImpl s = service();
+    AppValue key = new AppValue();
+    Map<Object, Object> own = s.newHashMap();
+    IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class, () -> s.put(own, key, "v"));
+    assertTrue(e.getMessage().contains(identity(key)), e.getMessage());
+    assertTrue(e.getMessage().contains("identityStr"), e.getMessage());
+    assertNull(s.get(own, key));
+    assertFalse(s.containsKey(own, key));
+    assertNull(s.remove(own, key));
+    Map<Object, Object> src = new IdentityHashMap<>();
+    src.put(key, "v");
+    assertThrows(IllegalArgumentException.class, () -> s.putAll(src, own));
+    assertThrows(IllegalArgumentException.class, () -> s.copy(src, own));
+    assertTrue(s.isEmpty(own));
+    s.put(own, Thread.currentThread(), "describable JDK keys are safe");
+    assertEquals(1, s.size(own));
+  }
+
+  @Test
+  void comparesApplicationValuesByReference() throws Exception {
+    CollectionsServiceImpl s = service();
+    AppValue v = new AppValue();
+    Map<String, Object> own = s.newHashMap();
+    s.put(own, "k", v);
+    assertTrue(s.containsValue(own, v));
+    assertFalse(s.containsValue(own, new AppValue()));
+    List<Object> app = new CopyOnWriteArrayList<>(Arrays.asList("a", v));
+    assertTrue(s.contains(app, v));
+    assertFalse(s.contains(app, new AppValue()));
+    assertArrayEquals(new Object[] {"a", v}, s.toArray(app));
+  }
+
+  /** A JDK wrapper or sorted map passes calls to application code, so it is refused. */
+  @Test
+  void refusesJdkWrappersAndSortedMaps() throws Exception {
+    CollectionsServiceImpl s = service();
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> s.size(Collections.unmodifiableMap(new HashMap<String, String>())));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> s.size(Collections.synchronizedList(new ArrayList<String>())));
+    assertThrows(IllegalArgumentException.class, () -> s.size(new TreeMap<String, String>()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> s.printStringMap("m", Collections.unmodifiableMap(new HashMap<String, String>())));
+    Map<Object, Object> wrapper = Collections.unmodifiableMap(new HashMap<>());
+    s.printMap(wrapper);
+    assertEquals(identity(wrapper), ctx.sent.get(0));
+  }
+
+  @Test
+  void sendsOnlyJdkNumbers() throws Exception {
+    CollectionsServiceImpl s = service();
+    s.printNumber("a", new AtomicInteger(3));
+    assertEquals(3, ((NumberDataCommand) ctx.sent.get(0)).getValue());
+    s.printNumber("l", new AtomicLong(4));
+    assertEquals(4L, ((NumberDataCommand) ctx.sent.get(1)).getValue());
+    s.printNumber("n", null);
+    assertNull(((NumberDataCommand) ctx.sent.get(2)).getValue());
+    Number app =
+        new Number() {
+          @Override
+          public int intValue() {
+            throw new AssertionError("application code ran");
+          }
+
+          @Override
+          public long longValue() {
+            throw new AssertionError("application code ran");
+          }
+
+          @Override
+          public float floatValue() {
+            throw new AssertionError("application code ran");
+          }
+
+          @Override
+          public double doubleValue() {
+            throw new AssertionError("application code ran");
+          }
+        };
+    assertThrows(IllegalArgumentException.class, () -> s.printNumber("x", app));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> s.printNumberMap("m", Collections.singletonMap("x", app)));
   }
 
   @Test
@@ -261,7 +366,7 @@ class CollectionsServiceImplTest {
     CollectionsServiceImpl s = service();
     IllegalArgumentException e =
         assertThrows(IllegalArgumentException.class, () -> s.size(new AppMap<String, String>()));
-    assertEquals("unsupported map: " + AppMap.class.getName(), e.getMessage());
+    assertTrue(e.getMessage().startsWith("unsupported map: " + AppMap.class.getName()));
     e = assertThrows(IllegalArgumentException.class, () -> s.size((Map<String, String>) null));
     assertEquals("map is null", e.getMessage());
     e = assertThrows(IllegalArgumentException.class, () -> s.put(null, "k", "v"));
@@ -271,7 +376,7 @@ class CollectionsServiceImplTest {
         "only maps from newHashMap() or newWeakMap() can be changed, not java.util.HashMap",
         e.getMessage());
     e = assertThrows(IllegalArgumentException.class, () -> s.size(new AppList<String>()));
-    assertEquals("unsupported collection: " + AppList.class.getName(), e.getMessage());
+    assertTrue(e.getMessage().startsWith("unsupported collection: " + AppList.class.getName()));
     e = assertThrows(IllegalArgumentException.class, () -> s.size((List<String>) null));
     assertEquals("collection is null", e.getMessage());
     e = assertThrows(IllegalArgumentException.class, () -> s.push(null, "v"));

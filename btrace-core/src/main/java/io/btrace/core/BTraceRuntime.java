@@ -117,26 +117,6 @@ public final class BTraceRuntime {
     getRt().handleException(th);
   }
 
-  /**
-   * Indicates whether two given objects are "equal to" one another. For bootstrap classes, returns
-   * the result of calling Object.equals() override. For non-bootstrap classes, the reference
-   * identity comparison is done.
-   *
-   * @param obj1 first object to compare equality
-   * @param obj2 second object to compare equality
-   * @return <code>true</code> if the given objects are equal; <code>false</code> otherwise.
-   */
-  public static boolean compare(Object obj1, Object obj2) {
-    if (obj1 instanceof String) {
-      return obj1.equals(obj2);
-    } else if (obj1.getClass().getClassLoader() == null) {
-      if (obj2 == null || obj2.getClass().getClassLoader() == null) {
-        return obj1.equals(obj2);
-      } // else fall through..
-    }
-    return obj1 == obj2;
-  }
-
   // BTrace exit built-in function
   public static void exit(int exitCode) {
     getRt().exit(exitCode);

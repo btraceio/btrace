@@ -17,6 +17,7 @@
 package io.btrace;
 
 import io.btrace.core.BTraceRuntime;
+import io.btrace.core.extensions.SafeValues;
 
 /**
  * Flat core DSL for BTrace scripts. All methods are auto-imported by the compiler. At runtime,
@@ -123,8 +124,10 @@ public final class BTrace {
   // --- Strings ---
 
   /**
-   * Text for a value without running application code: JDK objects describe themselves, enum
-   * constants give their name and other objects give {@link #identityStr(Object)}.
+   * Text for a value without running application code: values and describable JDK objects describe
+   * themselves, enum constants give their name, arrays and plain JDK collections are listed element
+   * by element, and other objects give {@link #identityStr(Object)}. The {@code btrace-appaccess}
+   * extension's {@code str} calls the object's own {@code toString}.
    */
   public static String str(Object o) {
     return DslStrings.str(o);
@@ -296,9 +299,14 @@ public final class BTrace {
     return o != null && BTraceRuntime.instanceOf(o, className);
   }
 
-  /** Whether two objects are equal: by {@code equals} for JDK objects, by reference for others. */
+  /**
+   * Whether two objects are equal without running application code: by {@code equals} for values
+   * and describable JDK objects, element by element for plain JDK collections, by reference for
+   * others. The {@code btrace-appaccess} extension's {@code equals} calls the object's own {@code
+   * equals}.
+   */
   public static boolean compare(Object a, Object b) {
-    return a == null ? b == null : BTraceRuntime.compare(a, b);
+    return SafeValues.equals(a, b);
   }
 
   // --- Probe context ---

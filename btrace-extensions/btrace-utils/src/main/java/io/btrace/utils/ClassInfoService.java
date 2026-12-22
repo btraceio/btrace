@@ -57,8 +57,10 @@ public interface ClassInfoService {
   @Nullable Class<?> getComponentType(Class<?> c);
 
   /**
-   * A hash code that never runs application code: {@code hashCode()} for JDK objects, the identity
-   * hash for others.
+   * A hash code that never runs application code: {@code hashCode()} of values and describable JDK
+   * objects, the {@code List}, {@code Set} and {@code Map} contracts for plain JDK collections, and
+   * the identity hash for anything else. See {@code SafeValues.hash}; the {@code btrace-appaccess}
+   * extension's {@code hash} calls the object's own {@code hashCode}.
    */
   int hash(Object o);
 }

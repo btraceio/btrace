@@ -118,6 +118,7 @@ io.btrace.core.extensions.PermissionSet
 io.btrace.core.extensions.ProbeConfiguration
 io.btrace.core.extensions.RequiresExports
 io.btrace.core.extensions.RuntimeEnvironment
+io.btrace.core.extensions.SafeValues
 io.btrace.core.extensions.ServiceDescriptor
 io.btrace.core.handlers.ErrorHandler
 io.btrace.core.handlers.EventHandler

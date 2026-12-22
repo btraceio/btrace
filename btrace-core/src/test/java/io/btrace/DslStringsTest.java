@@ -17,12 +17,12 @@
 package io.btrace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.btrace.core.extensions.ExtensionValue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Acceptance test for the clean-room {@code DslStrings} (internal/cleanroom/dsl). */
@@ -77,16 +77,25 @@ class DslStringsTest {
     assertEquals("[a, b]", DslStrings.str(new ArrayList<>(Arrays.asList("a", "b"))));
   }
 
+  /** A JDK list calls its elements' toString; str lists them itself, by identity. */
   @Test
-  void npeFromAJdkToStringGivesNull() {
-    assertEquals("null", DslStrings.str(Collections.singletonList(new ThrowsNpe())));
+  void applicationElementsOfAJdkListGiveTheirIdentity() {
+    ThrowsIse e = new ThrowsIse();
+    assertEquals(
+        "[" + DslStrings.identityStr(e) + "]", DslStrings.str(Collections.singletonList(e)));
+  }
+
+  /** A JDK wrapper passes every call to the application's collection, so it is not read. */
+  @Test
+  void jdkWrappersGiveTheirIdentity() {
+    List<ThrowsNpe> wrapped = Collections.unmodifiableList(new ArrayList<>());
+    assertEquals(DslStrings.identityStr(wrapped), DslStrings.str(wrapped));
   }
 
   @Test
-  void otherExceptionsFromAJdkToStringPropagate() {
-    assertThrows(
-        IllegalStateException.class,
-        () -> DslStrings.str(Collections.singletonList(new ThrowsIse())));
+  void nestedArraysAreListedToo() {
+    assertEquals(
+        "[[1, 2], [a]]", DslStrings.str(new Object[] {new int[] {1, 2}, new String[] {"a"}}));
   }
 
   @Test

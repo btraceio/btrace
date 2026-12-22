@@ -31,16 +31,35 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Maps, deques, atomics and references for a probe's own data, and printing of maps and numbers.
  *
- * <p>Only BTrace's own collections (from this service) and JDK classes are accepted; anything else
- * is refused with {@link IllegalArgumentException}, so a probe never runs application code through
- * these methods. The methods that change a map or collection ({@code put}, {@code remove}, {@code
- * clear}, the destination of {@code putAll} and {@code copy}, and the deque methods that add or
- * remove) accept only BTrace's own: a JDK map or collection taken from the application is only
- * read, never changed.
+ * <p>A probe never runs application code through these methods. They accept BTrace's own maps and
+ * collections (from this service) and, for reading only, plain JDK maps and collections of the
+ * application: {@code ArrayList}, {@code HashMap} and the other classes {@code
+ * SafeValues.isPlainContainer} lists. Anything else, a JDK wrapper such as {@code
+ * Collections.unmodifiableMap} or a sorted map included, is refused with {@link
+ * IllegalArgumentException}.
+ *
+ * <ul>
+ *   <li>The methods that change a map or collection ({@code put}, {@code remove}, {@code clear},
+ *       the destination of {@code putAll} and {@code copy}, and the deque methods that add or
+ *       remove) accept only BTrace's own.
+ *   <li>Keys of BTrace's own maps must be values ({@code String}, boxed numbers, {@code Class},
+ *       enum constants) or describable JDK objects such as threads; {@code put} refuses an
+ *       application object as a key, since a hash map calls its keys' {@code hashCode} and {@code
+ *       equals}. {@code get}, {@code containsKey} and {@code remove} work on BTrace's own maps only
+ *       and find nothing for such a key.
+ *   <li>{@code containsValue} and {@code contains} compare by {@code SafeValues.equals}: {@code
+ *       equals} for values, by reference for application objects.
+ * </ul>
+ *
+ * <p>The {@code btrace-appaccess} extension (permission {@code APPLICATION_ACCESS}) has the same
+ * lookups with the application's own {@code equals} and {@code hashCode}, on any map.
  */
 @ServiceDescriptor(permissions = {Permission.MESSAGING})
 public interface CollectionsService {
-  /** Prints a map: as key-value data for a BTrace or JDK map, otherwise as text. */
+  /**
+   * Prints a map: as key-value data, each through {@code SafeValues.str}, for a BTrace or plain JDK
+   * map, otherwise its identity.
+   */
   void printMap(Map<?, ?> map);
 
   /** Prints a named number. */
@@ -61,16 +80,16 @@ public interface CollectionsService {
   /** A new deque for the probe's own data. */
   @Nullable <V> Deque<V> newDeque();
 
-  /** {@link Map#get}. */
+  /** {@link Map#get} on one of BTrace's own maps; {@code null} for an application object key. */
   @Nullable <K, V> V get(Map<K, V> map, K key);
 
-  /** {@link Map#containsKey}. */
+  /** {@link Map#containsKey} on one of BTrace's own maps. */
   <K, V> boolean containsKey(Map<K, V> map, K key);
 
-  /** {@link Map#containsValue}. */
+  /** Whether the map holds a value {@code SafeValues.equals} to {@code value}. */
   <K, V> boolean containsValue(Map<K, V> map, V value);
 
-  /** {@link Map#put}. */
+  /** {@link Map#put}; the key must not be an application object. */
   @Nullable <K, V> V put(Map<K, V> map, K key, V value);
 
   /** {@link Map#remove}. */

@@ -18,6 +18,7 @@ package io.btrace.reflection;
 
 import io.btrace.core.extensions.Extension;
 import io.btrace.core.extensions.ExtensionValue;
+import io.btrace.core.extensions.SafeValues;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
@@ -492,24 +493,8 @@ public final class ReflectionServiceImpl extends Extension implements Reflection
     return valueText(value);
   }
 
+  // a field value as text without running application code
   private static String valueText(Object value) {
-    if (value == null) {
-      return "null";
-    }
-    if (value instanceof String) {
-      return (String) value;
-    }
-    Class<?> c = value.getClass();
-    if (c.getClassLoader() == null) {
-      try {
-        return String.valueOf(value.toString());
-      } catch (RuntimeException e) { // swallow: printed as ?
-        return "?";
-      }
-    }
-    if (value instanceof Enum) {
-      return ((Enum<?>) value).name();
-    }
-    return c.getName() + "@" + Integer.toHexString(System.identityHashCode(value));
+    return SafeValues.str(value);
   }
 }

@@ -20,25 +20,31 @@ import io.btrace.core.comm.NumberDataCommand;
 import io.btrace.core.comm.NumberMapDataCommand;
 import io.btrace.core.comm.StringMapDataCommand;
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.SafeValues;
 import io.btrace.core.types.BTraceCollection;
 import io.btrace.core.types.BTraceDeque;
 import io.btrace.core.types.BTraceMap;
 import java.lang.ref.Reference;
 import java.lang.ref.SoftReference;
 import java.lang.ref.WeakReference;
+import java.util.AbstractMap;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Collections, atomics and references for a probe's own data; only BTrace's own collections and JDK
- * classes are operated on, so no application code is run. Only BTrace's own maps and collections
- * are changed: a JDK map or collection the probe got from the application is only read.
+ * Collections, atomics and references for a probe's own data, without running application code.
+ * BTrace's own maps and collections are read and changed; their keys must be {@linkplain
+ * SafeValues#isSafeKey safe}. Plain JDK maps and collections of the application ({@link
+ * SafeValues#isPlainContainer}) are only read, never locked and never looked up by key. Values are
+ * compared and printed by the {@link SafeValues} rules.
  */
 public final class CollectionsServiceImpl extends Extension implements CollectionsService {
 
@@ -46,16 +52,28 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   // ---- acceptance helpers ----
 
+  private static final String APPACCESS =
+      "; the btrace-appaccess extension (permission APPLICATION_ACCESS) can";
+
   private static boolean isJdk(Object o) {
     return o.getClass().getClassLoader() == null;
   }
 
+  /**
+   * A map that may be read: BTrace's own, or a plain JDK map ({@link SafeValues#isPlainContainer})
+   * of the application. Wrappers, sorted maps and other classes may run application code when read.
+   */
   private static <M extends Map<?, ?>> M checkMap(M map) {
     if (map == null) {
       throw new IllegalArgumentException("map is null");
     }
-    if (!(map instanceof BTraceMap) && !isJdk(map)) {
-      throw new IllegalArgumentException("unsupported map: " + map.getClass().getName());
+    if (!SafeValues.isPlainContainer(map)) {
+      throw new IllegalArgumentException(
+          "unsupported map: "
+              + map.getClass().getName()
+              + " may run application code when read"
+              + APPACCESS
+              + " read it");
     }
     return map;
   }
@@ -64,8 +82,13 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
     if (c == null) {
       throw new IllegalArgumentException("collection is null");
     }
-    if (!(c instanceof BTraceCollection) && !isJdk(c)) {
-      throw new IllegalArgumentException("unsupported collection: " + c.getClass().getName());
+    if (!SafeValues.isPlainContainer(c)) {
+      throw new IllegalArgumentException(
+          "unsupported collection: "
+              + c.getClass().getName()
+              + " may run application code when read"
+              + APPACCESS
+              + " read it");
     }
     return c;
   }
@@ -81,6 +104,41 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
               + map.getClass().getName());
     }
     return map;
+  }
+
+  /**
+   * A map that may be looked up by key: only BTrace's own, whose keys are all {@linkplain
+   * SafeValues#isSafeKey safe}. A lookup in an application map calls its keys' {@code equals} or
+   * changes an access-ordered map.
+   */
+  private static <M extends Map<?, ?>> M lookupMap(M map) {
+    if (map == null) {
+      throw new IllegalArgumentException("map is null");
+    }
+    if (!(map instanceof BTraceMap)) {
+      throw new IllegalArgumentException(
+          "only maps from newHashMap() or newWeakMap() can be looked up by key, not "
+              + map.getClass().getName()
+              + APPACCESS
+              + " look up application maps");
+    }
+    return map;
+  }
+
+  /**
+   * A key for one of BTrace's own maps: a hash map calls its keys' {@code hashCode} and {@code
+   * equals}, so an application object is refused.
+   */
+  private static <K> K checkKey(K key) {
+    if (!SafeValues.isSafeKey(key)) {
+      throw new IllegalArgumentException(
+          "an application object cannot be a map key: "
+              + SafeValues.identityStr(key)
+              + " (use identityStr(o) as the key"
+              + APPACCESS
+              + " use it as it is)");
+    }
+    return key;
   }
 
   /** A collection the probe may change: one created by {@link #newDeque()}. */
@@ -113,31 +171,51 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
     return checkJdk(a, "atomic");
   }
 
-  private static boolean safeEquals(Object a, Object b) {
-    if (a == null) {
-      return b == null;
+  /** A number that can be sent without running application code. */
+  private static Number number(Object n) {
+    if (n == null || (n instanceof Number && SafeValues.isValue(n))) {
+      return (Number) n;
     }
-    if (a instanceof String) {
-      return a.equals(b);
+    if (n.getClass() == AtomicInteger.class) {
+      return Integer.valueOf(((AtomicInteger) n).get());
     }
-    if (isJdk(a) && (b == null || isJdk(b))) {
-      return a.equals(b);
+    if (n.getClass() == AtomicLong.class) {
+      return Long.valueOf(((AtomicLong) n).get());
     }
-    return a == b;
+    throw new IllegalArgumentException("not a JDK number: " + SafeValues.identityStr(n));
   }
 
+  // a key or value as text; null stays null
   private static String text(Object o) {
-    if (o == null) {
-      return null;
-    }
-    if (isJdk(o)) {
-      return o.toString();
-    }
-    return o.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(o));
+    return o == null ? null : SafeValues.str(o);
   }
 
-  private static boolean isAcceptedMap(Map<?, ?> map) {
-    return map instanceof BTraceMap || isJdk(map);
+  /** The entries of a readable map; BTrace's own is locked while copied, an application's never. */
+  private static List<Map.Entry<Object, Object>> entries(Map<?, ?> map) {
+    List<Map.Entry<Object, Object>> out = new ArrayList<Map.Entry<Object, Object>>();
+    if (map instanceof BTraceMap) {
+      synchronized (map) {
+        copyEntries(map, out);
+      }
+    } else {
+      copyEntries(map, out);
+    }
+    return out;
+  }
+
+  private static void copyEntries(Map<?, ?> map, List<Map.Entry<Object, Object>> out) {
+    for (Map.Entry<?, ?> e : map.entrySet()) {
+      out.add(new AbstractMap.SimpleImmutableEntry<Object, Object>(e.getKey(), e.getValue()));
+    }
+  }
+
+  private static <E> List<Object> elements(Collection<E> c) {
+    if (c instanceof BTraceCollection) {
+      synchronized (c) {
+        return new ArrayList<Object>(c);
+      }
+    }
+    return new ArrayList<Object>(c);
   }
 
   // ---- printing ----
@@ -148,32 +226,38 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
       getContext().send("null");
       return;
     }
-    if (isAcceptedMap(map)) {
-      Map<String, String> data = new HashMap<String, String>();
-      synchronized (map) {
-        for (Map.Entry<?, ?> e : map.entrySet()) {
-          data.put(text(e.getKey()), text(e.getValue()));
-        }
-      }
-      getContext().send(new StringMapDataCommand(null, data));
-    } else {
-      getContext().send(text(map));
+    if (!SafeValues.isPlainContainer(map)) {
+      getContext().send(SafeValues.identityStr(map));
+      return;
     }
+    Map<String, String> data = new HashMap<String, String>();
+    for (Map.Entry<Object, Object> e : entries(map)) {
+      data.put(text(e.getKey()), text(e.getValue()));
+    }
+    getContext().send(new StringMapDataCommand(null, data));
   }
 
   @Override
   public void printNumber(String name, Number value) {
-    getContext().send(new NumberDataCommand(name, value));
+    getContext().send(new NumberDataCommand(name, number(value)));
   }
 
   @Override
   public void printNumberMap(String name, Map<String, ? extends Number> data) {
-    getContext().send(new NumberMapDataCommand(name, data));
+    Map<String, Number> copy = new HashMap<String, Number>();
+    for (Map.Entry<Object, Object> e : entries(checkMap(data))) {
+      copy.put(text(e.getKey()), number(e.getValue()));
+    }
+    getContext().send(new NumberMapDataCommand(name, copy));
   }
 
   @Override
   public void printStringMap(String name, Map<String, String> data) {
-    getContext().send(new StringMapDataCommand(name, data));
+    Map<String, String> copy = new HashMap<String, String>();
+    for (Map.Entry<Object, Object> e : entries(checkMap(data))) {
+      copy.put(text(e.getKey()), text(e.getValue()));
+    }
+    getContext().send(new StringMapDataCommand(name, copy));
   }
 
   // ---- factories ----
@@ -197,27 +281,35 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <K, V> V get(Map<K, V> map, K key) {
-    return checkMap(map).get(key);
+    lookupMap(map);
+    return SafeValues.isSafeKey(key) ? map.get(key) : null;
   }
 
   @Override
   public <K, V> boolean containsKey(Map<K, V> map, K key) {
-    return checkMap(map).containsKey(key);
+    lookupMap(map);
+    return SafeValues.isSafeKey(key) && map.containsKey(key);
   }
 
   @Override
   public <K, V> boolean containsValue(Map<K, V> map, V value) {
-    return checkMap(map).containsValue(value);
+    for (Map.Entry<Object, Object> e : entries(checkMap(map))) {
+      if (SafeValues.equals(e.getValue(), value)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override
   public <K, V> V put(Map<K, V> map, K key, V value) {
-    return ownMap(map).put(key, value);
+    return ownMap(map).put(checkKey(key), value);
   }
 
   @Override
   public <K, V> V remove(Map<K, V> map, K key) {
-    return ownMap(map).remove(key);
+    ownMap(map);
+    return SafeValues.isSafeKey(key) ? map.remove(key) : null;
   }
 
   @Override
@@ -237,27 +329,50 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <K, V> void putAll(Map<K, V> src, Map<K, V> dst) {
-    checkMap(src);
+    List<Map.Entry<Object, Object>> entries = keyedEntries(src);
     ownMap(dst);
-    dst.putAll(src);
+    putEntries(entries, dst);
   }
 
   @Override
   public <K, V> void copy(Map<K, V> src, Map<K, V> dst) {
-    checkMap(src);
+    List<Map.Entry<Object, Object>> entries = keyedEntries(src);
     ownMap(dst);
-    dst.clear();
-    dst.putAll(src);
+    synchronized (dst) {
+      dst.clear();
+      putEntries(entries, dst);
+    }
+  }
+
+  // the entries of src, all of whose keys may go into one of BTrace's own maps
+  private static List<Map.Entry<Object, Object>> keyedEntries(Map<?, ?> src) {
+    List<Map.Entry<Object, Object>> entries = entries(checkMap(src));
+    for (Map.Entry<Object, Object> e : entries) {
+      checkKey(e.getKey());
+    }
+    return entries;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <K, V> void putEntries(List<Map.Entry<Object, Object>> entries, Map<K, V> dst) {
+    synchronized (dst) {
+      for (Map.Entry<Object, Object> e : entries) {
+        dst.put((K) e.getKey(), (V) e.getValue());
+      }
+    }
   }
 
   // ---- collections ----
 
   @Override
+  @SuppressWarnings("unchecked")
   public <V> void copy(Collection<V> src, Collection<V> dst) {
-    checkCollection(src);
+    List<Object> elements = elements(checkCollection(src));
     ownCollection(dst);
-    dst.clear();
-    dst.addAll(src);
+    synchronized (dst) {
+      dst.clear();
+      dst.addAll((Collection<? extends V>) elements);
+    }
   }
 
   @Override
@@ -272,8 +387,8 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
 
   @Override
   public <E> boolean contains(Collection<E> c, Object o) {
-    for (Object e : checkCollection(c)) {
-      if (safeEquals(e, o)) {
+    for (Object e : elements(checkCollection(c))) {
+      if (SafeValues.equals(e, o)) {
         return true;
       }
     }
@@ -286,7 +401,7 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
       return false;
     }
     for (Object e : array) {
-      if (safeEquals(e, o)) {
+      if (SafeValues.equals(e, o)) {
         return true;
       }
     }
@@ -298,7 +413,7 @@ public final class CollectionsServiceImpl extends Extension implements Collectio
     if (c == null) {
       return new Object[0];
     }
-    return checkCollection(c).toArray();
+    return elements(checkCollection(c)).toArray();
   }
 
   // ---- deques ----

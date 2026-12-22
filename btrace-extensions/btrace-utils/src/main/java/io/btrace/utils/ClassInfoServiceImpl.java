@@ -17,6 +17,7 @@
 package io.btrace.utils;
 
 import io.btrace.core.extensions.Extension;
+import io.btrace.core.extensions.SafeValues;
 
 /** Reports public metadata of classes and objects that tracing scripts already hold. */
 public final class ClassInfoServiceImpl extends Extension implements ClassInfoService {
@@ -73,13 +74,7 @@ public final class ClassInfoServiceImpl extends Extension implements ClassInfoSe
 
   @Override
   public int hash(Object o) {
-    if (o == null) {
-      return 0;
-    }
-    if (o.getClass().getClassLoader() == null) {
-      return o.hashCode();
-    }
-    return System.identityHashCode(o);
+    return SafeValues.hash(o);
   }
 
   private static Class<?> requireClass(Class<?> c) {
