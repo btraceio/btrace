@@ -27,8 +27,13 @@ import java.lang.reflect.Modifier;
 import org.junit.jupiter.api.Test;
 
 class ClassInfoServiceImplTest {
-  /** hashCode must never be called. */
+  /** Neither hashCode nor equals may be called. */
   static final class AppValue {
+    @Override
+    public boolean equals(Object o) {
+      throw new AssertionError("application equals ran");
+    }
+
     @Override
     public int hashCode() {
       throw new AssertionError("application hashCode ran");

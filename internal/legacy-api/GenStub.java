@@ -96,7 +96,7 @@ public class GenStub {
           Type[] b = tps[i].getBounds();
           if (!(b.length == 1 && b[0] == Object.class)) {
             out.append(" extends ");
-            for (int j = 0; j < b.length; j++) { if (j > 0) out.append(" & "); out.append(t(b[j])); }
+            for (int j = 0; j < b.length; j++) { if (j > 0) { out.append(" & "); } out.append(t(b[j])); }
           }
         }
         out.append("> ");
@@ -113,7 +113,7 @@ public class GenStub {
       Type[] ex = mt.getGenericExceptionTypes();
       if (ex.length > 0) {
         out.append(" throws ");
-        for (int i = 0; i < ex.length; i++) { if (i > 0) out.append(", "); out.append(t(ex[i])); }
+        for (int i = 0; i < ex.length; i++) { if (i > 0) { out.append(", "); } out.append(t(ex[i])); }
       }
       out.append(";\n");
     }
@@ -174,7 +174,7 @@ public class GenStub {
       ParameterizedType p = (ParameterizedType) ty;
       StringBuilder b = new StringBuilder(t(p.getRawType())).append("<");
       Type[] as = p.getActualTypeArguments();
-      for (int i = 0; i < as.length; i++) { if (i > 0) b.append(", "); b.append(t(as[i])); }
+      for (int i = 0; i < as.length; i++) { if (i > 0) { b.append(", "); } b.append(t(as[i])); }
       return b.append(">").toString();
     }
     if (ty instanceof TypeVariable) return ((TypeVariable<?>) ty).getName();
