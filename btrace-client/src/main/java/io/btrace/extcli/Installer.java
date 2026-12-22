@@ -451,18 +451,29 @@ final class Installer {
 
   /** Extracts into a staging directory and swaps it with any installed version. */
   private Path place(ExtensionArchive archive, Properties record) throws IOException {
-    Path root = extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot();
+    Path root =
+        (extensionsRoot != null ? extensionsRoot : defaultExtensionsRoot())
+            .toAbsolutePath()
+            .normalize();
     Files.createDirectories(root);
+    // The id is checked against ExtensionArchive's id pattern; this guard keeps the one path built
+    // from it inside the extensions directory whatever that pattern allows.
+    Path target = root.resolve(archive.id).normalize();
+    if (!target.startsWith(root)) {
+      throw new IOException("Extension id '" + archive.id + "' escapes " + root);
+    }
+    if (target.equals(root)) {
+      throw new IOException("Extension id '" + archive.id + "' names " + root + " itself");
+    }
     Path work = root.resolveSibling(".btracex-work");
     Files.createDirectories(work);
-    Path staging = Files.createTempDirectory(work, archive.id + "-new-");
-    Path target = root.resolve(archive.id);
+    Path staging = Files.createTempDirectory(work, "new-");
     Path old = null;
     try {
       archive.extractTo(staging);
       SourceRecord.write(staging, record);
       if (Files.exists(target)) {
-        old = work.resolve(archive.id + "-old-" + Long.toHexString(System.nanoTime()));
+        old = work.resolve("old-" + Long.toHexString(System.nanoTime()));
         Files.move(target, old);
       }
       try {
