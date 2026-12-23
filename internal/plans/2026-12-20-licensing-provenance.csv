@@ -1,0 +1,1238 @@
+path,header,code_lines,own,sun,sun_pct,oracle,datadog,unravel,kenai,contrib_pre,contrib_post,ai,bot,contributors,actions
+.github/FUNDING.yml,none,10,10,0,0.0,0,0,0,0,0,0,0,0,,
+.github/release.yml,none,4,4,0,0.0,0,0,0,0,0,0,0,0,,
+.github/workflows/codeql-analysis.yml,none,43,38,0,0.0,0,0,0,0,0,0,0,5,,
+.github/workflows/continuous.yml,none,443,399,0,0.0,0,0,0,0,0,0,0,43,,
+.github/workflows/coverage.yml,none,201,179,0,0.0,0,0,0,0,0,0,0,19,,
+.github/workflows/dependency-auto-merge.yml,none,159,154,0,0.0,0,0,0,0,0,0,0,0,,
+.github/workflows/pr-metadata.yml,none,26,25,0,0.0,0,0,0,0,0,0,0,1,,
+.github/workflows/release.yml,none,1629,1537,0,0.0,0,0,0,0,0,0,0,75,,
+.github/workflows/sdkman-set-default.yml,none,53,47,0,0.0,0,0,0,0,0,0,0,6,,
+.github/workflows/stale.yml,none,15,14,0,0.0,0,0,0,0,0,0,0,1,,
+.github/workflows/update-jdk-versions.yml,none,44,40,0,0.0,0,0,0,0,0,0,0,2,,
+.github/workflows/v2-protocol-tests.yml,none,361,322,0,0.0,0,0,0,0,0,0,0,39,,
+.github/workflows/validate-renovate-config.yml,none,20,19,0,0.0,0,0,0,0,0,0,0,1,,
+benchmarks/agent-benchmark/build.gradle,none,39,26,0,0.0,0,0,0,0,10,0,0,0,Thomas Mohme (6); ElNounch (AlxNu) (4),"CONSENT: ElNounch (AlxNu), Thomas Mohme"
+benchmarks/agent-benchmark/src/jmh/btrace/TraceScript.java,apache,87,39,0,0.0,5,37,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+benchmarks/agent-benchmark/src/jmh/java/benchmark/BTraceBench.java,apache,205,127,1,0.5,23,11,0,0,1,0,0,0,Thomas Mohme (1),SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | CONSENT: Thomas Mohme
+benchmarks/instrumentation-backends/build.gradle,none,30,27,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/AllCalls.java,apache,10,7,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/AllEntry.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/AllLines.java,apache,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/AllReturnDuration.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/Call.java,apache,18,12,0,0.0,0,4,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/Entry.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/FieldGet.java,apache,14,8,0,0.0,0,4,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/NoMatch.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/btrace/backendbench/ReturnDuration.java,apache,16,14,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/java/io/btrace/instr/ColdStart.java,apache,170,137,1,0.6,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+benchmarks/instrumentation-backends/src/jmh/java/io/btrace/instr/InstrumentationBackendBenchmark.java,apache,98,83,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/instrumentation-backends/src/jmh/java/io/btrace/instr/bench/BenchTarget.java,apache,62,36,0,0.0,0,0,0,6,0,0,0,0,,EMP-kenai: confirm employer terms
+benchmarks/runtime-benchmarks/build.gradle,none,46,33,0,0.0,0,0,0,0,9,0,0,0,Thomas Mohme (6); ElNounch (AlxNu) (3),"CONSENT: ElNounch (AlxNu), Thomas Mohme"
+benchmarks/runtime-benchmarks/src/jmh/btrace/TraceScript.java,apache,89,43,0,0.0,5,35,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/ClassFilterBenchmark.java,apache,56,38,1,1.8,8,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/DispatchBenchmark.java,apache,42,36,0,0.0,0,0,0,0,0,0,0,0,,
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/OnMethodTemplateBenchmark.java,apache,37,22,1,2.7,6,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/ProbeLoadingBenchmark.java,apache,38,27,1,2.6,1,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/ProfilerBenchmark.java,apache,80,68,1,1.2,0,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StatsdBenchmark.java,apache,32,22,1,3.1,0,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StringOpBenchmark.java,apache,44,10,1,2.3,24,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/build.gradle,none,200,148,0,0.0,0,0,0,0,8,0,0,2,ElNounch (AlxNu) (8),CONSENT: ElNounch (AlxNu)
+btrace-agent/src/main/java/io/btrace/agent/AgentHandOver.java,apache,117,82,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/AgentManifestLibs.java,apache,214,143,0,0.0,0,0,0,0,0,0,2,0,,
+btrace-agent/src/main/java/io/btrace/agent/AgentOptionWarnings.java,apache,84,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/AgentRuntimeEnvironment.java,apache,41,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/AgentTrust.java,apache,52,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/BudgetGovernor.java,apache,230,149,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/BudgetLimits.java,apache,87,63,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/Client.java,apache,691,435,10,1.4,3,28,0,0,2,4,2,0,WANYUEZI (4); Joachim Haagen Skeie (1); mfilser (1),"SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | CONSENT: Joachim Haagen Skeie, mfilser"
+btrace-agent/src/main/java/io/btrace/agent/ClientContext.java,apache,30,21,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/agent/ControlServer.java,apache,141,89,1,0.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-agent/src/main/java/io/btrace/agent/FileClient.java,apache,103,62,6,5.8,0,1,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/agent/InjectedServiceUse.java,apache,66,51,0,0.0,0,3,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/agent/InvalidAgentOptionException.java,apache,16,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/Main.java,apache,1424,892,35,2.5,1,46,0,12,5,0,0,0,Joachim Haagen Skeie (5),SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: Joachim Haagen Skeie
+btrace-agent/src/main/java/io/btrace/agent/PreparedModeCredentials.java,apache,195,138,1,0.5,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-agent/src/main/java/io/btrace/agent/RemoteClient.java,apache,555,309,13,2.3,1,10,0,0,0,0,9,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/agent/StartupScriptReport.java,apache,30,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/Telemetry.java,apache,130,92,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/agent/TraceOutputWriter.java,apache,154,37,0,0.0,0,2,0,46,7,0,0,0,Joachim Haagen Skeie (7),EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: Joachim Haagen Skeie
+btrace-agent/src/main/java/io/btrace/instr/ArrayAccessInstrumentor.java,apache,69,19,18,26.1,0,13,0,0,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/ArrayAllocInstrumentor.java,apache,56,5,15,26.8,1,10,0,9,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/AsmInstrumentationBackend.java,apache,17,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/Assembler.java,apache,502,131,38,7.6,148,37,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceBCPClassLoader.java,apache,33,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/BTraceClassReader.java,apache,158,102,0,0.0,0,4,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceClassWriter.java,apache,52,37,1,1.9,0,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceMethodNode.java,apache,349,107,6,1.7,72,61,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceMethodVisitor.java,apache,27,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/BTraceProbe.java,apache,32,24,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceProbeFactory.java,apache,102,58,0,0.0,0,6,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceProbeNode.java,apache,371,234,1,0.3,0,18,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceProbePersisted.java,apache,606,385,6,1.0,0,33,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceProbeSupport.java,apache,237,145,4,1.7,0,9,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BTraceTransformer.java,apache,291,175,1,0.3,0,14,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BackendSelector.java,apache,99,72,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/BailoutException.java,apache,8,2,0,0.0,0,3,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/BootstrapCallGraph.java,apache,115,82,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/CallGraph.java,apache,225,70,0,0.0,0,4,0,79,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/CatchInstrumentor.java,apache,33,7,7,21.2,1,9,0,0,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/ClassCache.java,apache,105,76,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ClassFilter.java,apache,226,97,41,18.1,0,9,0,1,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ClassHeader.java,apache,24,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/ClassHeaderReader.java,apache,90,63,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/ClassInfo.java,apache,273,147,6,2.2,0,18,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ClassMeta.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/Constants.java,apache,124,67,32,25.8,0,24,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ErrorReturnInstrumentor.java,apache,37,7,7,18.9,2,11,0,0,1,0,0,0,yanfeipeng (1),SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | CONSENT: yanfeipeng
+btrace-agent/src/main/java/io/btrace/instr/ExtensionCalls.java,apache,29,24,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/FieldAccessInstrumentor.java,apache,39,3,10,25.6,1,13,0,2,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/HandlerCallVerifier.java,apache,53,27,0,0.0,0,5,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/HandlerRepositoryImpl.java,apache,178,112,0,0.0,0,4,0,0,0,0,11,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/IndyScanner.java,apache,39,28,1,2.6,1,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/InstrPackGenerator.java,apache,17,10,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/InstrumentUtils.java,apache,151,59,26,17.2,0,17,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/InstrumentationBackend.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/InstrumentationException.java,apache,8,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/InstrumentingMethodVisitor.java,apache,1685,915,8,0.5,17,137,0,5,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/Instrumentor.java,apache,1612,588,76,4.7,120,261,0,184,0,0,2,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/LastFrameAtOffsetVisitor.java,apache,98,56,4,4.1,1,3,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/LegacyExtensionUsageRewriter.java,apache,215,150,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/Level.java,apache,18,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/LineNumberInstrumentor.java,apache,120,58,9,7.5,2,9,0,0,0,0,1,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/LinkerInstrumentor.java,apache,115,75,1,0.9,0,2,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/Location.java,apache,71,2,36,50.7,0,15,0,0,0,0,1,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/MethodCallInstrumentor.java,apache,34,8,3,8.8,2,11,0,1,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodEntryExitInstrumentor.java,apache,17,1,1,5.9,2,9,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodEntryInstrumentor.java,apache,20,3,2,10.0,1,9,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodInstrumentor.java,apache,588,155,25,4.3,55,102,0,98,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodInstrumentorHelper.java,apache,15,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/MethodReturnInstrumentor.java,apache,36,9,6,16.7,1,9,0,0,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/MethodTracker.java,apache,121,4,0,0.0,80,2,0,0,0,0,6,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodTrackingContext.java,apache,275,163,0,0.0,22,10,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/MethodVerifier.java,apache,271,92,47,17.3,28,6,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ObjectAllocInstrumentor.java,apache,52,9,4,7.7,0,20,0,3,0,0,4,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/OnMethod.java,apache,271,130,29,10.7,7,32,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/PersistedProbeVerifier.java,apache,241,90,35,14.5,1,28,0,2,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/Preprocessor.java,apache,1519,953,2,0.1,0,168,0,0,0,0,5,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ProbeBudgets.java,apache,59,44,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/ProbeDump.java,apache,13,6,1,7.7,0,4,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ProbePackageMigrator.java,apache,354,223,1,0.3,2,12,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ProbeRenameVisitor.java,apache,75,17,0,0.0,1,33,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/ProbeUpgradeVisitor_1_2.java,apache,118,49,1,0.8,4,28,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/RandomIntProvider.java,apache,30,9,0,0.0,7,2,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/SpecialParameterHolder.java,apache,65,21,0,0.0,15,0,0,10,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/StackTrackingMethodVisitor.java,apache,1194,154,6,0.5,474,116,0,25,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/SynchronizedInstrumentor.java,apache,63,11,18,28.6,4,9,0,0,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/ThrowInstrumentor.java,apache,24,1,7,29.2,0,10,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/TypeCheckInstrumentor.java,apache,29,4,8,27.6,0,9,0,0,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/TypeUtils.java,apache,267,156,47,17.6,0,5,0,3,0,0,0,0,,CLEANROOM: rewritten in batch instr; blame matches are coincident lines
+btrace-agent/src/main/java/io/btrace/instr/UnhandledKindReport.java,apache,37,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/VariableMapper.java,apache,210,153,0,0.0,0,5,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/Verifier.java,apache,135,38,16,11.9,16,13,0,3,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/main/java/io/btrace/instr/random/SharedRandomIntProvider.java,apache,7,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java/io/btrace/instr/random/ThreadLocalRandomIntProvider.java,apache,6,1,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-agent/src/main/java24/io/btrace/instr/ClassFileApiBackend.java,apache,3320,2646,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java24/io/btrace/instr/ClassFileApiClassHeaderReader.java,apache,11,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java24/io/btrace/instr/ClassFileApiContexts.java,apache,134,113,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/main/java24/io/btrace/instr/ClassFileApiLinkerGuard.java,apache,57,43,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/ExportTest.java,gpl,18,12,0,0.0,4,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/InterestingVarsTest.java,none,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/OnTimerTest.java,gpl,14,7,1,7.1,2,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/TLSTest.java,gpl,18,9,0,0.0,7,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/TraceAllTest.java,gpl,15,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE106.java,gpl,20,9,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE189.java,gpl,10,4,0,0.0,0,3,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE22.java,gpl,10,0,0,0.0,0,4,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE256.java,none,22,13,0,0.0,0,5,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/btrace/issues/BTRACE28.java,gpl,9,0,0,0.0,0,0,0,7,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE53.java,gpl,10,0,0,0.0,0,4,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE69.java,gpl,14,9,0,0.0,0,2,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE87.java,gpl,11,5,0,0.0,0,3,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/issues/BTRACE_333.java,none,10,7,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/btrace/issues/TezSplitter.java,gpl,9,4,0,0.0,0,3,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/AllLines.java,gpl,9,5,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/AnytypeArgs.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/AnytypeArgsNoSelf.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Args.java,gpl,14,5,0,0.0,1,1,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Args2Sampled.java,gpl,13,0,0,0.0,8,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsBadSelf.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDuration.java,gpl,17,0,0,0.0,0,12,0,3,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDuration2.java,gpl,31,0,0,0.0,0,24,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDuration2Err.java,gpl,17,6,0,0.0,0,8,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDuration2Sampled.java,gpl,33,4,0,0.0,2,24,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationBoxed.java,gpl,17,0,0,0.0,0,12,0,3,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationBoxedErr.java,gpl,10,4,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationConstructor.java,gpl,10,0,0,0.0,0,4,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationConstructorErr.java,gpl,10,4,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationErr.java,gpl,10,4,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationMultiReturn.java,gpl,17,3,0,0.0,0,12,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsDurationSampled.java,gpl,18,3,0,0.0,1,12,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsMismatch.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsMismatchTwice.java,apache,17,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsNoSelf.java,gpl,8,0,0,0.0,0,2,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturn.java,gpl,11,0,0,0.0,0,6,0,3,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnAugmented.java,gpl,11,5,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnAugmented1.java,gpl,12,4,0,0.0,0,6,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnBoxed.java,gpl,11,3,0,0.0,0,6,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnSampled.java,gpl,12,0,0,0.0,4,6,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnTypeMatch.java,gpl,12,6,0,0.0,0,3,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnTypeNoMatch.java,gpl,12,6,0,0.0,0,3,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsReturnVoid.java,gpl,10,4,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsSampled.java,gpl,9,0,0,0.0,5,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsSampledAdaptive.java,gpl,9,0,0,0.0,5,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsSampledNoSampling.java,gpl,14,0,0,0.0,11,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsShared.java,gpl,23,13,0,0.0,1,1,0,3,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsSigMatch.java,gpl,15,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArgsUnsafe.java,gpl,14,3,0,0.0,4,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArrayGetAfter.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArrayGetAfterAny.java,gpl,11,3,0,0.0,0,5,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArrayGetBefore.java,gpl,10,1,0,0.0,0,3,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArrayGetBeforeAny.java,gpl,10,5,0,0.0,0,3,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArraySetAfter.java,gpl,10,1,0,0.0,0,3,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArraySetAfterAny.java,gpl,11,3,0,0.0,0,5,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArraySetBefore.java,gpl,10,1,0,0.0,0,3,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ArraySetBeforeAny.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/CallBeforeCtorOnly.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/CallBeforeCtorOrMismatch.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Catch.java,gpl,10,1,0,0.0,0,3,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/CatchBareThrowable.java,apache,10,4,0,0.0,0,3,0,1,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/test/btrace/onmethod/CheckcastAfter.java,gpl,14,0,0,0.0,0,8,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/CheckcastBefore.java,gpl,14,0,0,0.0,0,8,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ConstructorArgs.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Error.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ErrorBareThrowable.java,gpl,11,5,0,0.0,0,4,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ErrorCaught.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ErrorDuration.java,gpl,14,4,0,0.0,0,8,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/FieldGetAfter.java,gpl,19,0,0,0.0,0,12,0,3,2,0,0,0,yewton (2),
+btrace-agent/src/test/btrace/onmethod/FieldGetAfterStatic.java,gpl,19,3,0,0.0,0,12,0,0,2,0,0,0,yewton (2),
+btrace-agent/src/test/btrace/onmethod/FieldGetBefore.java,gpl,11,0,0,0.0,0,5,0,3,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/FieldGetBeforeStatic.java,gpl,11,3,0,0.0,0,5,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/FieldSetAfter.java,gpl,19,0,0,0.0,0,13,0,3,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/FieldSetAfterStatic.java,gpl,19,3,0,0.0,0,13,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/FieldSetBefore.java,gpl,14,0,0,0.0,0,8,0,3,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/FieldSetBeforeStatic.java,gpl,14,3,0,0.0,0,8,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/InstanceofAfter.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/InstanceofBefore.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Line.java,gpl,10,0,0,0.0,0,3,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/LineInMethod.java,gpl,10,6,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MatchAnnotated.java,gpl,9,6,0,0.0,0,1,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MatchAnnotatedRegex.java,gpl,9,4,0,0.0,0,3,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MatchDerived.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCall.java,gpl,17,0,0,0.0,0,10,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallAnySiteDuration.java,apache,11,6,0,0.0,0,3,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/btrace/onmethod/MethodCallDuration.java,gpl,15,4,0,0.0,0,9,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallDuration2.java,gpl,27,6,0,0.0,0,18,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallDurationSampled.java,gpl,16,3,0,0.0,2,9,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallDurationSampledMulti.java,gpl,16,3,0,0.0,2,9,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallInBranchDuration.java,apache,11,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallNoArgs.java,gpl,10,0,0,0.0,4,3,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallReturn.java,gpl,15,0,0,0.0,0,9,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallReturnAugmented.java,gpl,16,5,0,0.0,0,9,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallReturnAugmented1.java,gpl,16,5,0,0.0,0,9,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallSampled.java,gpl,18,0,0,0.0,4,10,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallSampledAdaptive.java,gpl,18,0,0,0.0,4,10,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/MethodCallStatic.java,gpl,18,1,0,0.0,0,11,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NativeWithReturn.java,gpl,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NativeWithoutReturn.java,gpl,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewAfter.java,gpl,10,0,0,0.0,0,3,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewArrayIntAfter.java,gpl,10,0,0,0.0,0,3,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewArrayIntBefore.java,gpl,10,0,0,0.0,0,3,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewArrayStringAfter.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewArrayStringBefore.java,gpl,10,1,0,0.0,0,3,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NewBefore.java,gpl,10,0,0,0.0,0,3,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NoArgs.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NoArgsEntryReturn.java,gpl,14,1,0,0.0,0,4,0,6,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/NoArgsEntryReturnNoCapture.java,gpl,14,2,0,0.0,0,4,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ServicesTest.java,gpl,12,6,0,0.0,4,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticArgs.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticArgsReturn.java,gpl,10,0,0,0.0,0,4,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticArgsSelf.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticMethodCall.java,gpl,16,0,0,0.0,0,9,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticMethodCallStatic.java,gpl,16,0,0,0.0,0,10,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticNoArgs.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/StaticNoArgsSelf.java,gpl,7,0,0,0.0,0,0,0,5,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/SyncEntry.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/SyncExit.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/SyncMEntry.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/SyncMExit.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/Throw.java,gpl,14,0,0,0.0,0,8,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/ThrowBareThrowable.java,apache,10,4,0,0.0,0,3,0,1,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-agent/src/test/btrace/onmethod/leveled/AnytypeArgs.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/AnytypeArgsNoSelf.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Args.java,gpl,14,8,0,0.0,1,1,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Args2Sampled.java,gpl,13,4,0,0.0,4,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDuration.java,gpl,18,3,0,0.0,0,13,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDuration2.java,gpl,33,4,0,0.0,0,26,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDuration2Err.java,gpl,19,6,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDuration2Sampled.java,gpl,35,6,0,0.0,0,26,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationBoxed.java,gpl,18,3,0,0.0,0,13,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationBoxedErr.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationConstructor.java,gpl,11,0,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationConstructorErr.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationErr.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationMultiReturn.java,gpl,18,3,0,0.0,0,13,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsDurationSampled.java,gpl,19,4,0,0.0,0,13,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsNoSelf.java,gpl,8,4,0,0.0,0,2,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsReturn.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsReturnAugmented.java,gpl,12,5,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsReturnAugmented1.java,gpl,13,4,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsReturnSampled.java,gpl,13,4,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsSampled.java,gpl,9,3,0,0.0,2,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsSampledAdaptive.java,gpl,9,3,0,0.0,2,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsSampledNoSampling.java,gpl,14,4,0,0.0,7,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsShared.java,gpl,23,14,0,0.0,1,1,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArgsUnsafe.java,gpl,14,6,0,0.0,2,0,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArrayGetAfter.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArrayGetAfterAny.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArrayGetBefore.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArrayGetBeforeAny.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArraySetAfter.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArraySetAfterAny.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArraySetBefore.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ArraySetBeforeAny.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Catch.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/CheckcastAfter.java,gpl,15,3,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/CheckcastBefore.java,gpl,15,3,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ConstructorArgs.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Error.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ErrorCaught.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/ErrorDuration.java,gpl,15,3,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/FieldGetAfter.java,gpl,20,3,0,0.0,0,13,0,0,2,0,0,0,yewton (2),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldGetAfterStatic.java,gpl,20,4,0,0.0,0,12,0,0,2,0,0,0,yewton (2),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldGetBefore.java,gpl,12,3,0,0.0,0,6,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldGetBeforeStatic.java,gpl,12,4,0,0.0,0,5,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldSetAfter.java,gpl,20,3,0,0.0,0,14,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldSetAfterStatic.java,gpl,20,4,0,0.0,0,13,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldSetBefore.java,gpl,15,3,0,0.0,0,9,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/FieldSetBeforeStatic.java,gpl,15,4,0,0.0,0,8,0,0,1,0,0,0,yewton (1),
+btrace-agent/src/test/btrace/onmethod/leveled/InstanceofAfter.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/InstanceofBefore.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Line.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MatchDerived.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCall.java,gpl,18,3,0,0.0,0,12,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallDuration.java,gpl,16,3,0,0.0,1,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallDuration2.java,gpl,29,6,0,0.0,0,20,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallDurationSampled.java,gpl,17,3,0,0.0,2,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallDurationSampledMulti.java,gpl,17,3,0,0.0,2,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallNoArgs.java,gpl,11,4,0,0.0,0,5,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallReturn.java,gpl,16,2,0,0.0,0,10,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallReturnAugmented.java,gpl,17,5,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallReturnAugmented1.java,gpl,17,5,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallSampled.java,gpl,19,4,0,0.0,0,12,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallSampledAdaptive.java,gpl,19,2,0,0.0,2,12,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/MethodCallStatic.java,gpl,18,3,0,0.0,0,12,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NativeWithReturn.java,gpl,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NativeWithoutReturn.java,gpl,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewAfter.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewArrayIntAfter.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewArrayIntBefore.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewArrayStringAfter.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewArrayStringBefore.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NewBefore.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NoArgs.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/NoArgsEntryReturn.java,gpl,15,3,0,0.0,0,5,0,4,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticArgs.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticArgsReturn.java,gpl,11,2,0,0.0,0,5,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticArgsSelf.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticMethodCall.java,gpl,17,3,0,0.0,0,11,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticMethodCallStatic.java,gpl,17,3,0,0.0,0,11,0,1,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticNoArgs.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/StaticNoArgsSelf.java,gpl,7,3,0,0.0,0,0,0,2,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/SyncEntry.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/SyncExit.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/SyncMEntry.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/SyncMExit.java,gpl,12,3,0,0.0,0,7,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/onmethod/leveled/Throw.java,gpl,15,3,0,0.0,0,10,0,0,0,0,0,0,,
+btrace-agent/src/test/btrace/verifier/VerifierScript.java,gpl,47,29,0,0.0,0,1,0,1,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/ArgsMapTest.java,apache,62,1,0,0.0,0,0,34,0,0,17,0,0,WANYUEZI (17),EMP-unravel: confirm employer terms
+btrace-agent/src/test/java/io/btrace/agent/AgentArgsPropertyTest.java,apache,176,140,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/AgentManifestLibsTest.java,apache,323,281,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/AgentOptionWarningsTest.java,apache,102,84,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/BudgetGovernorTest.java,apache,789,656,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/BudgetLimitsTest.java,apache,112,91,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/BundledProbeResourceTest.java,apache,66,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/ClientSettingsIsolationTest.java,apache,103,92,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/ClientSysPropReplacementTest.java,apache,40,0,0,0.0,0,0,0,0,0,33,0,0,WANYUEZI (33),
+btrace-agent/src/test/java/io/btrace/agent/ControlServerTest.java,apache,82,65,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/CoreOpRegistrationTest.java,apache,81,72,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/MainTest.java,apache,435,341,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/PreparedModeCredentialsTest.java,apache,75,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/PropertyRunner.java,apache,50,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/QueueProcessorStackSizeTest.java,apache,33,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/RemoteClientAuthenticationTest.java,apache,144,106,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/RemoteClientHeartbeatTest.java,apache,95,75,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/RemoteClientReconnectTest.java,apache,78,61,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/RemoteClientTerminalExitTest.java,apache,513,401,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/RequiredInjectedServiceTest.java,apache,123,113,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/agent/TelemetryTest.java,apache,87,72,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/AsmInstrumentationBackendTest.java,apache,34,26,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/BTraceClassReaderTest.java,apache,53,47,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BTraceProbeFactoryTest.java,apache,36,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BTraceTransformerEarlyExitTest.java,apache,97,87,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BTraceTransformerFailureReportTest.java,apache,165,132,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BTraceTransformerFilterTest.java,apache,69,56,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BackendParityTest.java,apache,426,310,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/BackendSelectorTest.java,apache,115,87,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BareThrowableBindingTest.java,apache,16,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BootstrapCallGraphTest.java,apache,107,82,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/BootstrapPathIndyFreedomTest.java,apache,40,36,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/CallGraphTest.java,apache,52,46,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/CallSiteInstrumentationTest.java,apache,16,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ClassCacheTest.java,apache,34,29,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ClassFileApiBackendTest.java,apache,4463,3995,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ClassFilterSensitiveTest.java,apache,29,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ClassHeaderReaderTest.java,apache,79,66,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ClassInfoTest.java,apache,14,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ExportPreprocessingTest.java,apache,61,46,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ExtensionBootstrapTest.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/HandlerAnnotationClassificationTest.java,apache,122,94,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/HandlerCallVerifierTest.java,apache,62,55,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/HandlerMismatchReportTest.java,apache,109,93,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/HandlerRepositoryImplTest.java,apache,538,400,0,0.0,0,0,0,0,0,0,2,0,,
+btrace-agent/src/test/java/io/btrace/instr/IndyScannerTest.java,apache,40,30,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/InstrStackTest.java,apache,960,826,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/InstrumentUtilsTest.java,apache,75,70,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/InstrumentingMethodVisitorTest.java,apache,1773,1581,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/InstrumentorTestBase.java,apache,311,180,1,0.3,7,13,0,31,1,0,0,0,Thomas Mohme (1),SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: Thomas Mohme
+btrace-agent/src/test/java/io/btrace/instr/LegacyExtensionUsageRewriterTest.java,apache,397,348,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/LegacyProbeLoadingTest.java,apache,142,120,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/LineInstrumentationTest.java,apache,30,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/LowMemoryHandlerEmissionTest.java,apache,52,40,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/MethodCounterTest.java,apache,26,4,0,0.0,14,5,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/MethodVerifierDslTest.java,apache,208,179,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/MultiProbeInstrumentationTest.java,apache,24,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/OnMethodInstrumenterTest.java,apache,64,53,0,0.0,3,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/OnMethodTest.java,apache,13,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/PersistedProbeVerifierTest.java,apache,53,46,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ProbeBudgetsTest.java,apache,45,39,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/ProbeClassUnloadingTest.java,apache,103,81,0,0.0,0,8,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ProbeLoaderNewTest.java,apache,26,17,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ProbeLoaderOldTest.java,apache,26,17,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ProbeLoaderUpgradeTest.java,apache,45,27,0,0.0,0,9,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ProbePackageMigratorTest.java,apache,232,193,0,0.0,0,7,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/ProbeRegistrationOrderTest.java,apache,74,58,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/RemovedOnProbeTest.java,apache,71,62,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/StackTrackingMethodVisitorTest.java,apache,37,5,0,0.0,12,11,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/io/btrace/instr/TypeUtilsCharacterizationTest.java,apache,160,142,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/UnhandledKindReportTest.java,apache,91,75,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/io/btrace/instr/VariableMapperTest.java,apache,176,157,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/AbstractClass.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/CallInBranchTarget.java,apache,52,30,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/DerivedClass.java,apache,23,8,0,0.0,0,0,0,4,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/resources/InterestingVarsClass.java,apache,25,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/Main.java,apache,31,8,1,3.2,10,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+btrace-agent/src/test/java/resources/OnMethodTest.java,apache,114,38,0,0.0,0,0,0,37,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/resources/StackTrackerTest.java,apache,33,1,0,0.0,19,1,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-agent/src/test/java/resources/TestApp.java,apache,42,26,0,0.0,7,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-agent/src/test/java/resources/TestPrinter.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/issues/BTRACE106.java,apache,10,7,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/java/resources/issues/BTRACE22.java,apache,7,0,0,0.0,0,0,0,5,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/resources/issues/BTRACE256.java,apache,25,14,1,4.0,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-agent/src/test/java/resources/issues/BTRACE28.java,apache,17,3,0,0.0,0,0,0,9,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-agent/src/test/java/resources/issues/BTRACE87.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/resources/legacy/SlowChargeProbe.java,none,12,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/resources/resources/classdata/AllStuff.btrc,none,63,63,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/resources/resources/classdata/OnMethodTest.btrc,none,46,46,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/resources/resources/classdata/PackVersion1.btrc,none,60,60,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-agent/src/test/resources/resources/classdata/ProbeScript.btrc,none,38,38,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-boot/build.gradle,none,21,13,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-boot/src/main/java/io/btrace/boot/Loader.java,apache,137,97,1,0.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-boot/src/main/java/io/btrace/boot/MaskedClassLoader.java,apache,146,92,1,0.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-boot/src/main/java/io/btrace/boot/MaskedJarUtils.java,apache,38,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-boot/src/test/java/io/btrace/boot/MaskedClassLoaderTest.java,apache,208,196,0,0.0,1,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-client/build.gradle,none,37,22,0,0.0,0,0,0,0,6,0,0,1,ElNounch (AlxNu) (4); yewton (2),"CONSENT: ElNounch (AlxNu), yewton"
+btrace-client/src/main/java/io/btrace/client/Client.java,apache,1310,749,74,5.6,0,29,0,18,2,0,0,0,陵隅 (1); Oliver Schrenk (1),"SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: Oliver Schrenk, 陵隅"
+btrace-client/src/main/java/io/btrace/client/Doctor.java,apache,559,445,1,0.2,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-client/src/main/java/io/btrace/client/JpsUtils.java,apache,219,133,0,0.0,0,5,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-client/src/main/java/io/btrace/client/JvmstatVms.java,apache,25,13,0,0.0,0,3,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-client/src/main/java/io/btrace/client/Main.java,apache,457,218,75,16.4,0,31,0,2,6,0,7,0,陵隅 (6),SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: 陵隅
+btrace-client/src/main/java/io/btrace/client/ProbePrinter.java,apache,28,22,1,3.6,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-client/src/main/java/io/btrace/extcli/ExtensionInspector.java,apache,194,138,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/ExtensionLister.java,apache,38,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/ExtensionReport.java,apache,91,80,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/Installer.java,apache,188,155,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/Main.java,apache,143,97,1,0.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-client/src/main/java/io/btrace/extcli/PolicyFile.java,apache,221,166,0,0.0,0,0,0,0,0,0,3,0,,
+btrace-client/src/main/java/io/btrace/extcli/RepoBrowser.java,apache,131,87,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/RepoScanner.java,apache,18,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/tui/ExtRepoBrowser.java,apache,673,513,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/tui/ExtensionInspectorLite.java,apache,138,99,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/tui/PolicyFileLite.java,apache,78,58,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/tui/RepoScannerLite.java,apache,13,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/main/java/io/btrace/extcli/tui/TuiState.java,apache,45,30,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/ClientAgentArgsTest.java,apache,63,55,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/ClientHeartbeatTest.java,apache,195,155,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/ClientTest.java,apache,489,393,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/ConsoleSelectionTest.java,apache,36,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/DoctorTest.java,apache,207,177,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/JpsUtilsTest.java,apache,185,158,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/client/MainTest.java,apache,23,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/ExtensionInspectorTest.java,apache,116,103,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/ExtensionListerTest.java,apache,38,32,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/InstallerTest.java,apache,76,65,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/MainTest.java,apache,58,49,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/PolicyFileTest.java,apache,121,106,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-client/src/test/java/io/btrace/extcli/TestExtensionBuilder.java,apache,128,104,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/build.gradle,none,21,15,0,0.0,0,0,0,0,2,0,0,0,ElNounch (AlxNu) (2),CONSENT: ElNounch (AlxNu)
+btrace-compiler/src/main/java/io/btrace/compiler/AnnotationSerializer.java,apache,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/ClassDataJavaFileObject.java,apache,91,54,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/Compiler.java,apache,231,91,59,25.5,0,20,0,0,5,0,0,0,A4Vision (5),SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-datadog: confirm employer terms | CONSENT: A4Vision
+btrace-compiler/src/main/java/io/btrace/compiler/CompilerClassWriter.java,apache,49,29,1,2.0,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-compiler/src/main/java/io/btrace/compiler/CompilerHelper.java,apache,268,136,18,6.7,0,8,0,4,16,0,4,0,A4Vision (16),SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: A4Vision
+btrace-compiler/src/main/java/io/btrace/compiler/MaskedJavaFileManager.java,apache,91,66,1,1.1,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-compiler/src/main/java/io/btrace/compiler/MemoryJavaFileManager.java,apache,77,13,26,33.8,0,7,0,1,0,0,0,0,,CLEANROOM: rewritten in batch small; blame matches are coincident lines
+btrace-compiler/src/main/java/io/btrace/compiler/Postprocessor.java,apache,690,79,23,3.3,1,71,0,295,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-compiler/src/main/java/io/btrace/compiler/Printer.java,apache,44,3,7,15.9,0,2,0,0,17,0,0,0,A4Vision (17),SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-datadog: confirm employer terms | CONSENT: A4Vision
+btrace-compiler/src/main/java/io/btrace/compiler/Verifier.java,apache,155,32,39,25.2,1,8,0,16,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-compiler/src/main/java/io/btrace/compiler/VerifierVisitor.java,apache,697,280,69,9.9,20,39,0,21,0,0,2,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerAST.java,apache,96,70,0,0.0,0,0,0,0,0,0,1,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerCodeGenerator.java,apache,291,219,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerException.java,apache,33,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerLexer.java,apache,260,209,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerParser.java,apache,286,202,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/main/java/io/btrace/compiler/oneliner/OnelinerValidator.java,apache,117,84,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/AutoImportTest.java,apache,217,204,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/BTraceDslVerifierTest.java,apache,186,172,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/CompilerHelperBTraceHomeTest.java,apache,31,26,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/ImportDiagnosticsTest.java,apache,52,45,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/JfrEventsTest.java,apache,29,24,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/MemoryJavaFileManagerCharacterizationTest.java,apache,123,109,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/PostprocessorDslRewriteTest.java,apache,149,119,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/TypeErasureTest.java,apache,29,22,0,0.0,1,0,0,1,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-compiler/src/test/java/io/btrace/compiler/oneliner/OnelinerCodeGeneratorTest.java,apache,208,179,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/oneliner/OnelinerIntegrationTest.java,apache,110,91,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/java/io/btrace/compiler/oneliner/OnelinerParserTest.java,apache,175,150,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/resources/HistoProbe.java,none,18,9,4,22.2,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-compiler/src/test/resources/JfrEventsProbe.java,none,25,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-compiler/src/test/resources/MetricsExtensionProbe.java,none,22,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/build.gradle,none,90,60,0,0.0,0,0,0,0,7,0,0,1,ElNounch (AlxNu) (5); yewton (2),"CONSENT: ElNounch (AlxNu), yewton"
+btrace-core/src/jmh/java/io/btrace/core/comm/v2/BinaryProtocolBenchmark.java,apache,257,201,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/BTrace.java,apache,125,84,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/Args.java,apache,36,15,0,0.0,0,20,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/ArgsMap.java,apache,98,51,0,0.0,0,2,7,0,0,2,0,0,WANYUEZI (2),EMP-datadog: confirm employer terms | EMP-unravel: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/BTraceRuntime.java,apache,859,371,100,11.6,4,54,0,30,4,0,0,0,Joachim Haagen Skeie (4),SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms | CONSENT: Joachim Haagen Skeie
+btrace-core/src/main/java/io/btrace/core/BTraceRuntimeAccess.java,apache,72,46,0,0.0,0,12,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/BTraceRuntimeBridge.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/BTraceUtils.java,gpl,1999,177,647,32.4,2,56,0,417,6,0,0,0,Raghuram Devarakonda (3); Joachim Haagen Skeie (2); ggggght (1),
+btrace-core/src/main/java/io/btrace/core/CircularBuffer.java,apache,45,9,0,0.0,0,0,0,0,0,0,20,0,,
+btrace-core/src/main/java/io/btrace/core/DebugSupport.java,apache,74,43,7,9.5,0,0,0,1,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/Function.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/HandlerRepository.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/JavaVersionCheck.java,apache,60,39,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/LinkingFlag.java,apache,18,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/Messages.java,apache,12,4,4,33.3,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch small; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/MethodID.java,apache,10,4,0,0.0,2,0,0,1,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/NoRuntimeAccessor.java,apache,6,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/PackGenerator.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/PrefixMap.java,apache,47,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/Profiler.java,apache,148,25,0,0.0,0,49,0,43,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/SharedSettings.java,apache,183,122,0,0.0,0,2,0,0,0,0,15,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/VerifierException.java,apache,9,3,3,33.3,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch small; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/BTrace.java,apache,9,4,3,33.3,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/Duration.java,apache,3,0,0,0.0,0,1,0,2,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Event.java,apache,52,43,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Injected.java,apache,6,3,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/InjectionMode.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/annotations/Kind.java,apache,19,1,17,89.5,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/Level.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/annotations/Location.java,apache,11,0,10,90.9,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnError.java,apache,3,0,2,66.7,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnEvent.java,apache,5,0,4,80.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnExit.java,apache,3,0,2,66.7,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnLowMemory.java,apache,6,3,2,33.3,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnMethod.java,apache,10,3,6,60.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/OnTimer.java,apache,6,2,3,50.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/PeriodicEvent.java,apache,10,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/annotations/ProbeClassName.java,apache,3,0,0,0.0,0,1,0,2,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/ProbeMethodName.java,apache,5,0,0,0.0,0,0,0,4,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Return.java,apache,3,0,0,0.0,0,1,0,2,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Sampled.java,apache,12,2,0,0.0,8,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Self.java,apache,3,0,0,0.0,0,1,0,2,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/TLS.java,apache,3,0,2,66.7,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/annotations/TargetInstance.java,apache,3,0,0,0.0,0,1,0,2,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/TargetMethodOrField.java,apache,5,0,0,0.0,0,0,0,4,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/annotations/Where.java,apache,4,0,3,75.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch core-annotations; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/BinaryWireProtocol.java,apache,77,41,1,1.3,0,0,0,1,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/Command.java,apache,57,22,18,31.6,0,4,0,2,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/CommandListener.java,apache,3,1,1,33.3,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/ConnectionAuthenticator.java,apache,122,83,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/DataCommand.java,apache,10,3,4,40.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/DisconnectCommand.java,apache,29,15,2,6.9,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/ErrorCommand.java,apache,67,36,9,13.4,0,0,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header
+btrace-core/src/main/java/io/btrace/core/comm/EventCommand.java,apache,21,1,11,52.4,0,1,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/ExitCommand.java,apache,21,1,12,57.1,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/GridDataCommand.java,apache,182,100,23,12.6,0,0,0,2,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/HeartbeatCommand.java,apache,21,11,2,9.5,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/main/java/io/btrace/core/comm/HeartbeatMonitor.java,apache,128,93,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/InstrumentCommand.java,apache,58,28,14,24.1,0,0,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header
+btrace-core/src/main/java/io/btrace/core/comm/JavaSerializationProtocol.java,apache,96,50,1,1.0,0,0,0,1,0,0,3,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/ListFailedExtensionsCommand.java,apache,50,28,2,4.0,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/ListProbesCommand.java,apache,37,20,2,5.4,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/MessageCommand.java,apache,79,25,20,25.3,7,3,0,0,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/NumberDataCommand.java,apache,31,5,13,41.9,0,0,0,2,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/NumberMapDataCommand.java,apache,52,19,15,28.8,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/PrintableCommand.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/ProtocolConfig.java,apache,115,89,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/ProtocolNegotiator.java,apache,107,75,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/ProtocolVersion.java,apache,52,34,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/ReconnectCommand.java,apache,23,12,2,8.7,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/RenameCommand.java,apache,21,1,12,57.1,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/RetransformClassNotification.java,apache,25,6,2,8.0,0,0,0,7,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/RetransformationStartNotification.java,apache,22,1,2,9.1,0,1,0,10,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/SetSettingsCommand.java,apache,36,21,2,5.6,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/SocketKeepAlive.java,apache,36,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/StatusCommand.java,apache,26,14,2,7.7,0,1,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/StringMapDataCommand.java,apache,49,18,15,30.6,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/TypedEncoding.java,apache,224,202,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/ValidatingObjectInputStream.java,apache,123,100,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/WireIO.java,apache,69,33,16,23.2,1,3,0,2,0,0,2,0,,CLEANROOM: rewritten in batch comm; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/core/comm/WireProtocol.java,apache,39,30,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryClient.java,apache,85,53,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryCommand.java,apache,78,55,10,12.8,0,0,0,2,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryDataCommand.java,apache,24,11,4,16.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryDisconnectCommand.java,apache,17,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryErrorCommand.java,apache,47,33,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryEventCommand.java,apache,17,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryExitCommand.java,apache,27,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryGridDataCommand.java,apache,87,60,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryHeartbeatCommand.java,apache,21,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryInstrumentCommand.java,apache,47,28,5,10.6,0,0,0,0,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryListFailedExtensionsCommand.java,apache,33,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryListProbesCommand.java,apache,31,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryMessageCommand.java,apache,87,66,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryNumberDataCommand.java,apache,31,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryNumberMapDataCommand.java,apache,46,32,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryProtocol.java,apache,135,99,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryReconnectCommand.java,apache,18,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryRenameCommand.java,apache,17,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryRetransformClassNotification.java,apache,47,32,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryRetransformationStartNotification.java,apache,28,17,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinarySetSettingsCommand.java,apache,43,31,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryStatusCommand.java,apache,41,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryStringCommand.java,apache,24,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryStringMapDataCommand.java,apache,44,30,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryWireIO.java,apache,31,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/CommandAdapter.java,apache,183,168,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/CommandDeserializationException.java,apache,15,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/MalformedCommandException.java,apache,14,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/NumberEncoding.java,apache,73,62,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/ProtocolVersionMismatchException.java,apache,17,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/RemoteException.java,apache,33,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/comm/v2/ScalarEncoding.java,apache,73,62,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ClientMessage.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/Extension.java,apache,15,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ExtensionConfigurator.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ExtensionContext.java,apache,10,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ExtensionDescriptor.java,apache,10,9,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ExtensionException.java,apache,8,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ExternalType.java,apache,37,28,4,10.8,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/main/java/io/btrace/core/extensions/ExternalTypeResolutionException.java,apache,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/Permission.java,apache,67,60,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/PermissionSet.java,apache,114,71,2,1.8,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/main/java/io/btrace/core/extensions/ProbeConfiguration.java,apache,64,46,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/RequiresExports.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/RuntimeEnvironment.java,apache,8,7,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/extensions/ServiceDescriptor.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/handlers/ErrorHandler.java,apache,9,5,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/handlers/EventHandler.java,apache,15,10,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/handlers/ExitHandler.java,apache,9,5,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/handlers/LowMemoryHandler.java,apache,33,16,0,0.0,0,4,0,0,0,0,5,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/handlers/TimerHandler.java,apache,13,9,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/jfr/JfrEvent.java,apache,166,119,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/types/AnyType.java,apache,9,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/core/types/BTraceCollection.java,apache,1,0,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/types/BTraceDeque.java,apache,163,0,0,0.0,0,2,0,81,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/main/java/io/btrace/core/types/BTraceMap.java,apache,87,8,40,46.0,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch small; blame matches are coincident lines
+btrace-core/src/main/java/io/btrace/extension/ExtensionBridge.java,apache,6,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/ExtensionDescriptorDTO.java,apache,241,197,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/ExtensionLoader.java,apache,74,59,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/ExtensionRegistry.java,apache,19,12,0,0.0,0,0,0,0,0,0,2,0,,
+btrace-core/src/main/java/io/btrace/extension/ExtensionRepository.java,apache,14,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/ImplementationPermissions.java,apache,55,39,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/PermissionPolicy.java,apache,176,122,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/ServiceDeclarationRegistry.java,apache,21,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/BTraceVersionRange.java,apache,60,41,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ClassDataLoader.java,apache,85,59,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/EmbeddedExtensionRepository.java,apache,238,166,0,0.0,0,0,0,0,0,0,3,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ExtensionBridgeImpl.java,apache,164,110,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ExtensionClassLoader.java,apache,25,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ExtensionConfig.java,apache,115,85,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ExtensionLoaderImpl.java,apache,360,239,0,0.0,0,0,0,0,0,0,17,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ExtensionMetadata.java,apache,175,130,0,0.0,0,0,0,0,0,0,1,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/FileSystemExtensionRepository.java,apache,73,48,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/ImplementationPermissionScanner.java,apache,128,84,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/impl/NestedJarExtensionClassLoader.java,apache,89,68,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/processor/AdapterEmitter.java,apache,433,393,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/processor/AdapterSpec.java,apache,19,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/processor/ExternalTypeProcessor.java,apache,583,486,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-core/src/main/java/io/btrace/extension/processor/MethodSpec.java,apache,36,33,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/scan/BytecodePermissionRules.java,apache,228,177,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/util/ClassLoadingUtil.java,apache,102,64,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/java/io/btrace/extension/util/MethodHandleCache.java,apache,66,48,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/main/resources/io/btrace/core/messages.properties,none,161,99,40,24.8,9,1,0,12,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/BTraceTest.java,apache,136,102,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/ArgsRegistryTest.java,apache,164,132,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/BTraceUtilsShimTest.java,apache,15,11,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/BTraceUtilsStrTest.java,apache,31,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/CircularBufferTest.java,apache,176,91,0,0.0,0,0,0,0,0,0,34,0,,
+btrace-core/src/test/java/io/btrace/core/CoreSmallClassesCharacterizationTest.java,apache,227,198,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/JavaVersionCheckTest.java,apache,52,45,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/MethodIDTest.java,apache,69,55,0,0.0,1,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/PrefixMapTest.java,apache,14,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/ReflectiveFieldAccessTest.java,apache,15,5,0,0.0,0,0,0,0,7,0,0,0,ggggght (7),CONSENT: ggggght
+btrace-core/src/test/java/io/btrace/core/annotations/CoreAnnotationsCharacterizationTest.java,apache,147,127,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/BinaryWireProtocolConcurrencyTest.java,apache,89,64,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/CommCommandsCharacterizationTest.java,apache,736,650,0,0.0,0,0,0,2,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/comm/CommandTableParityTest.java,apache,103,74,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/ConnectionAuthenticatorTest.java,apache,177,142,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/comm/HeartbeatTest.java,apache,129,97,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/InstrumentCommandTest.java,apache,102,90,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/JavaSerializationProtocolLeakTest.java,apache,29,18,1,3.4,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/test/java/io/btrace/core/comm/ListProbesCommandConcurrencyTest.java,apache,52,34,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/comm/MessageCommandPrintTest.java,apache,37,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/NullSafetyTest.java,apache,33,26,0,0.0,0,0,0,3,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/comm/ProtocolConfigTest.java,apache,152,132,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/ProtocolNegotiatorTest.java,apache,175,145,1,0.6,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-core/src/test/java/io/btrace/core/comm/SocketKeepAliveTest.java,apache,27,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/TypeSafetyTest.java,apache,145,128,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/WireProtocolSessionTest.java,apache,109,85,0,0.0,0,0,0,1,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-core/src/test/java/io/btrace/core/comm/WireProtocolTest.java,apache,236,203,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/v2/BinaryProtocolEdgeCasesTest.java,apache,363,325,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/v2/BinaryProtocolPerformanceTest.java,apache,107,96,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/comm/v2/BinaryProtocolTest.java,apache,428,399,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/extensions/ExternalTypeAnnotationTest.java,apache,53,44,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/extensions/PermissionSetParseTest.java,apache,40,33,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/handlers/LowMemoryHandlerTest.java,apache,18,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/core/types/AnyTypeTest.java,apache,6,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/ExtensionBridgeImplPolicyTest.java,apache,156,132,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/ExtensionLoaderImplConcurrencyTest.java,apache,148,94,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/PermissionPolicyTest.java,apache,94,76,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/BTraceVersionRangeTest.java,apache,74,55,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/ClassDataLoaderTest.java,apache,84,71,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/EmbeddedExtensionManifestIndexTest.java,apache,48,40,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/EmbeddedExtensionPermissionTest.java,apache,138,110,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/ExtensionMetadataServicesTest.java,apache,40,33,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/ImplementationPermissionScannerTest.java,apache,141,115,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/SecurityValidationTest.java,apache,140,121,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/impl/UnderDeclaredExtensionTest.java,apache,318,283,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/processor/CompileTestHarness.java,apache,173,125,1,0.6,0,1,0,0,1,0,0,0,A4Vision (1),SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms | CONSENT: A4Vision
+btrace-core/src/test/java/io/btrace/extension/processor/ExternalTypeProcessorTest.java,apache,1291,1171,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/scan/BytecodePermissionRuleTableTest.java,apache,211,167,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/scan/BytecodePermissionRulesTest.java,apache,125,89,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/io/btrace/extension/util/MethodHandleCacheTest.java,apache,33,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/test/ext/Service.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/test/ext/ServiceImpl.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/test/ext/SpiImpl.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/test/ext2/Service2.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-core/src/test/java/test/ext2/Service2Impl.java,apache,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/build.gradle,none,311,231,0,0.0,0,10,0,0,6,0,0,0,ElNounch (AlxNu) (4); Thomas Mohme (2),"EMP-datadog: confirm employer terms | CONSENT: ElNounch (AlxNu), Thomas Mohme"
+btrace-dist/src/main/resources/samples/AllCalls1.java,apache,8,2,0,0.0,1,0,0,3,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllCalls1Sampled.java,apache,9,2,0,0.0,2,0,0,3,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllCalls2.java,apache,9,2,0,0.0,1,0,0,4,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllCalls2Sampled.java,apache,10,2,0,0.0,2,0,0,4,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllCalls3.java,apache,8,2,0,0.0,0,0,0,4,0,0,0,0,,EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllCalls3Sampled.java,apache,9,2,0,0.0,1,0,0,4,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/AllLines.java,apache,11,2,5,45.5,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/AllMethods.java,apache,12,6,2,16.7,1,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+btrace-dist/src/main/resources/samples/AllMethods1.java,apache,12,3,2,16.7,4,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+btrace-dist/src/main/resources/samples/AllMethodsLevels.java,apache,27,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/AllMethodsSampled.java,apache,13,2,0,0.0,8,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-dist/src/main/resources/samples/ArgArray.java,apache,14,7,4,28.6,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/Classload.java,apache,13,4,4,30.8,0,0,0,2,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/CommandArg.java,apache,14,9,0,0.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/ContractCheck.java,none,50,42,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/Deadlock.java,apache,7,4,1,14.3,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/FileTracker.java,apache,38,27,3,7.9,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/FileTrackerJfr.java,apache,46,37,1,2.2,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/FinalizeTracker.java,apache,29,23,0,0.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/GpuBridge.java,none,48,40,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/Histogram.java,apache,24,3,7,29.2,0,0,0,7,0,0,0,0,,SUN-B: rewrite the Sun lines clean-room or restore GPLv2+CPE header | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/JInfo.java,apache,12,2,8,66.7,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/JMap.java,apache,12,6,3,25.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/JStack.java,apache,10,5,3,30.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/LlmTrace.java,apache,44,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/LogTracer.java,apache,11,2,2,18.2,0,0,0,4,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/MemAlerter.java,apache,7,2,3,42.9,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/Memory.java,apache,10,4,4,40.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/MultiClass.java,apache,10,4,3,30.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/NewArray.java,apache,17,12,0,0.0,1,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/OnThrow.java,apache,33,18,7,21.2,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/ProbeArgs.java,apache,10,7,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/ProbeExit.java,apache,16,8,3,18.8,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/Profiling.java,apache,17,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/RagQuality.java,none,41,34,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/main/resources/samples/Sizeof.java,apache,11,4,3,27.3,0,0,0,1,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-kenai: confirm employer terms
+btrace-dist/src/main/resources/samples/SocketTracker.java,apache,100,32,42,42.0,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/SubtypeTracer.java,apache,8,4,2,25.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/SysProp.java,apache,11,2,5,45.5,0,0,0,1,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/ThreadCounter.java,apache,17,12,2,11.8,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/ThreadCounterBean.java,apache,13,6,4,30.8,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/ThreadStart.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/Timers.java,apache,15,6,3,20.0,2,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/main/resources/samples/URLTracker.java,apache,24,16,2,8.3,0,0,0,0,0,0,0,0,,CLEANROOM: rewritten in batch samples; blame matches are coincident lines
+btrace-dist/src/test/java/io/btrace/dist/BTraceJarPackagingTest.java,apache,216,179,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/test/java/io/btrace/dist/BootstrapClosureTest.java,apache,782,616,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-dist/src/test/java/io/btrace/dist/MaskedSectionOverlapTest.java,apache,151,122,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/test/resources/external-type-processor-smoke/extension-src/example/ChildApi.java,none,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/test/resources/external-type-processor-smoke/extension-src/example/ExternalTypeSmoke.java,none,47,35,1,2.1,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-dist/src/test/resources/external-type-processor-smoke/extension-src/example/ParentApi.java,none,34,33,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/test/resources/external-type-processor-smoke/target-src/example/target/ExternalChild.java,none,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-dist/src/test/resources/external-type-processor-smoke/target-src/example/target/ExternalParent.java,none,29,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-contracts/build.gradle,none,27,17,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-contracts/src/main/java/io/btrace/contracts/ContractService.java,apache,15,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-contracts/src/main/java/io/btrace/contracts/ContractServiceImpl.java,apache,266,204,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-contracts/src/test/java/io/btrace/contracts/ContractServiceTest.java,apache,187,156,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-ext-test/build.gradle,none,21,14,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-ext-test/src/main/java/io/btrace/test/ext/ExternalChildType.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-ext-test/src/main/java/io/btrace/test/ext/ExternalDataType.java,apache,42,41,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-ext-test/src/main/java/io/btrace/test/ext/ExternalTypeTestService.java,apache,11,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-ext-test/src/main/java/io/btrace/test/ext/ExternalTypeTestServiceImpl.java,apache,70,51,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-gpu-bridge/build.gradle,none,27,17,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-gpu-bridge/src/main/java/io/btrace/gpu/GpuBridgeService.java,apache,17,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-gpu-bridge/src/main/java/io/btrace/gpu/GpuBridgeServiceImpl.java,apache,275,215,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-gpu-bridge/src/main/java/io/btrace/gpu/InferenceRecord.java,apache,9,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-gpu-bridge/src/main/java/io/btrace/gpu/InferenceRecordImpl.java,apache,58,42,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-gpu-bridge/src/test/java/io/btrace/gpu/GpuBridgeServiceTest.java,apache,172,140,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jmx/build.gradle,none,28,20,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-jmx/src/main/java/io/btrace/core/annotations/Property.java,gpl,6,2,3,50.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java,gpl,482,73,143,29.7,0,63,0,91,0,0,0,0,,
+btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/PropertyMBeans.java,gpl,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/PropertyMBeansImpl.java,gpl,24,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/package-info.java,gpl,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java,apache,32,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jvmstat/build.gradle,none,32,24,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-jvmstat/src/main/java/io/btrace/core/annotations/Export.java,gpl,3,0,2,66.7,0,1,0,0,0,0,0,0,,
+btrace-extensions/btrace-jvmstat/src/main/java/io/btrace/jvmstat/PerfCounters.java,gpl,17,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jvmstat/src/main/java/io/btrace/jvmstat/PerfCountersImpl.java,gpl,309,172,27,8.7,0,7,0,2,0,0,0,0,,
+btrace-extensions/btrace-jvmstat/src/main/java/io/btrace/jvmstat/package-info.java,gpl,4,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-jvmstat/src/test/java/io/btrace/jvmstat/PerfCountersImplTest.java,apache,67,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-llm-trace/build.gradle,none,27,17,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-llm-trace/src/main/java/io/btrace/llm/CallRecord.java,apache,11,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-llm-trace/src/main/java/io/btrace/llm/CallRecordImpl.java,apache,71,50,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-llm-trace/src/main/java/io/btrace/llm/LlmTraceService.java,apache,17,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-llm-trace/src/main/java/io/btrace/llm/LlmTraceServiceImpl.java,apache,382,302,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-llm-trace/src/test/java/io/btrace/llm/LlmTraceServiceTest.java,apache,256,220,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/build.gradle,none,34,24,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/Metric.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/MetricsService.java,apache,18,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/MetricsServiceImpl.java,apache,62,42,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramConfig.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramConfigBuilder.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramConfigBuilderImpl.java,apache,24,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramConfigImpl.java,apache,22,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramMetric.java,apache,7,6,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramMetricImpl.java,apache,32,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramSnapshot.java,apache,16,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/histogram/HistogramSnapshotImpl.java,apache,53,36,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/package-info.java,none,4,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/registry/MetricRegistry.java,apache,25,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/stats/StatsMetric.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/stats/StatsMetricImpl.java,apache,56,43,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/stats/StatsSnapshot.java,apache,9,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/main/java/io/btrace/metrics/stats/StatsSnapshotImpl.java,apache,40,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/test/java/io/btrace/metrics/HistogramMetricTest.java,apache,12,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-metrics/src/test/java/io/btrace/metrics/StatsMetricTest.java,apache,23,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/build.gradle,none,34,23,0,0.0,0,0,0,0,2,0,0,3,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/OTel.java,apache,24,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/OTelImpl.java,apache,508,357,0,0.0,1,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/ShutdownGuard.java,apache,37,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/package-info.java,apache,4,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelImplTest.java,apache,380,317,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelOtlpConformanceTest.java,apache,223,178,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/ShutdownGuardTest.java,apache,91,73,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-rag-quality/build.gradle,none,27,17,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-rag-quality/src/main/java/io/btrace/rag/QueryRecord.java,apache,9,8,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-rag-quality/src/main/java/io/btrace/rag/QueryRecordImpl.java,apache,56,40,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-rag-quality/src/main/java/io/btrace/rag/RagQualityService.java,apache,15,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-rag-quality/src/main/java/io/btrace/rag/RagQualityServiceImpl.java,apache,272,213,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-rag-quality/src/test/java/io/btrace/rag/RagQualityServiceTest.java,apache,168,137,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-statsd/build.gradle,none,26,18,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-statsd/src/main/java/io/btrace/statsd/Statsd.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-statsd/src/main/java/io/btrace/statsd/StatsdImpl.java,apache,63,40,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-statsd/src/main/java/io/btrace/statsd/package-info.java,none,4,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-statsd/src/test/java/io/btrace/statsd/StatsdImplTest.java,apache,41,35,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-utils/build.gradle,none,21,14,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/PrinterService.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/PrinterServiceImpl.java,apache,23,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/package-info.java,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/build.gradle,none,20,13,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/examples/btrace-hadoop/src/api/java/org/example/btrace/hadoop/api/HadoopApi.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/src/impl/java/org/example/btrace/hadoop/impl/HadoopApiImpl.java,apache,34,18,0,0.0,0,0,0,0,0,0,1,0,,
+btrace-extensions/examples/btrace-hadoop/src/main/java/org/example/btrace/hadoop/api/HadoopApi.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/src/main/java/org/example/btrace/hadoop/impl/HadoopApiImpl.java,apache,34,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/src/test/java/org/apache/hadoop/fs/FileSystem.java,apache,14,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/src/test/java/org/apache/hadoop/fs/Path.java,apache,15,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-hadoop/src/test/java/org/example/btrace/hadoop/HadoopApiImplTest.java,apache,21,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/build.gradle,none,21,14,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-extensions/examples/btrace-spark/src/api/java/org/example/btrace/spark/api/SparkApi.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/impl/java/org/example/btrace/spark/impl/SparkApiImpl.java,apache,49,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/main/java/org/example/btrace/spark/api/SparkApi.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/main/java/org/example/btrace/spark/api/SparkListenerJobStartType.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/main/java/org/example/btrace/spark/impl/SparkApiImpl.java,apache,36,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/test/java/org/apache/spark/scheduler/SparkListenerJobStart.java,apache,14,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/test/java/org/apache/spark/scheduler/StageInfo.java,apache,22,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-extensions/examples/btrace-spark/src/test/java/org/example/btrace/spark/SparkApiImplTest.java,apache,19,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/build.gradle,none,19,15,0,0.0,0,0,0,0,0,0,0,1,,
+btrace-gradle-plugin/settings.gradle,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/BTraceDescriptors.groovy,none,25,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/BTraceExtensionPlugin.groovy,none,1303,1010,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/BTraceFatAgentExtension.groovy,none,320,239,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/BTraceFatAgentPlugin.groovy,none,295,232,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/BTraceVersion.groovy,none,26,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/PermissionScanner.groovy,none,60,42,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/main/groovy/io/btrace/gradle/SingleSourceApiPartition.groovy,none,313,220,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/test/java/io/btrace/gradle/AsmVersionSyncTest.java,apache,95,84,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/test/java/io/btrace/gradle/BTraceExtensionPluginTest.java,none,667,624,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/test/java/io/btrace/gradle/BTraceFatAgentPluginTest.java,apache,876,802,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/test/java/io/btrace/gradle/ExtensionServiceApiValidationTest.java,none,478,445,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-gradle-plugin/src/test/java/io/btrace/gradle/PermissionScannerTest.java,apache,63,56,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/build.gradle,none,43,36,0,0.0,0,0,0,0,2,0,0,0,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-qe/cases/agent-args/bind-address-non-loopback.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/debug-non-boolean.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/dumpdir-missing-dir.yaml,none,15,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/empty-args.yaml,none,16,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/fileroll-maxrolls-non-numeric.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/fileroll-ms-negative.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/port-out-of-range.yaml,none,19,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/script-missing-file.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/statsd-extra-separator.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/agent-args/unknown-option-typo.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/attach-nonexistent-target.yaml,none,20,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/duplicate-port.yaml,none,16,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/missing-operand.yaml,none,19,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/pid-without-script.yaml,none,16,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/port-non-numeric.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/remote-help.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/cli/unknown-flag.yaml,none,19,19,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/01-oneliner-error-stack.yaml,none,23,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/01-oneliner-first-trace.yaml,none,26,26,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/01-oneliner-slow-calls.yaml,none,23,23,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/02-legacy-compiled-probe.yaml,none,21,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/03-metrics-allowed.yaml,none,24,24,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/03-metrics-blocked.yaml,none,21,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/04-llm-trace-dashboard.yaml,none,27,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/05-rag-and-inference-dashboard.yaml,none,27,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/06-checkout-early-return-duration.yaml,none,25,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/06-checkout-sdk-slow-path.yaml,none,25,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/06-checkout-swallowed-failure.yaml,none,27,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/07-prepared-mode-attach.yaml,none,21,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/demos/attach-oneliner-smoke.yaml,none,26,26,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/explicit-port-vs-prepared-agent.yaml,none,20,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/list-jvms-marks-prepared-agent.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/list-probes-none-detached.yaml,none,14,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/reconnect-unknown-probe-id.yaml,none,21,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/reconnect-without-agent.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/cases/mcp/unattended-detach-prints-probe-id.yaml,none,18,18,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/btrace/QeCanaryProbe.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/btrace/QeStartupProbe.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/QeMain.java,apache,228,161,0,0.0,0,4,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-qe/src/main/java/io/btrace/qe/corpus/CaseRegistry.java,apache,39,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/corpus/YamlCaseLoader.java,apache,200,152,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/CaseExecutor.java,apache,269,181,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/ClientLauncher.java,apache,24,21,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/ClientProbe.java,apache,73,45,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/ExecutionTrace.java,apache,146,123,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/OutputPump.java,apache,24,16,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/QeEnvironment.java,apache,93,71,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/StepOutcome.java,apache,30,22,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/TargetLauncher.java,apache,71,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/exec/TargetProcess.java,apache,99,67,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/AgentArgsValuesFamily.java,apache,70,57,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/CaseGenerator.java,apache,39,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/CaseYamlWriter.java,apache,61,47,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/CliFlagsFamily.java,apache,59,47,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/MutatorFamily.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/generate/ValueLenses.java,apache,66,54,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/CaseDef.java,apache,205,162,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/CaseValidationException.java,apache,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/CaseVerdict.java,apache,48,39,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/ExpectationDef.java,apache,40,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/Finding.java,apache,27,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/GivenDef.java,apache,93,77,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/Intent.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/Severity.java,apache,6,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/SpecRef.java,apache,14,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/model/VerdictValue.java,apache,7,6,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/CanaryCheck.java,apache,27,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/CheckOutcome.java,apache,5,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/CheckResult.java,apache,17,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/GuidanceCheck.java,apache,47,36,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/InvariantCheck.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/NoCorruptionCheck.java,apache,23,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/NoCrashCheck.java,apache,22,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/NoHangCheck.java,apache,18,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/OracleRunner.java,apache,107,97,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/oracle/OutputCheck.java,apache,48,31,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/EvidenceStore.java,apache,44,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/JsonReporter.java,apache,42,38,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/JsonWriter.java,apache,94,66,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/MarkdownReporter.java,apache,91,74,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/ReproCommand.java,apache,19,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/main/java/io/btrace/qe/report/RunMetadata.java,apache,97,77,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/targets/java/qe/targets/AttachDemoTarget.java,apache,39,26,1,2.6,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-qe/src/targets/java/qe/targets/DeafTarget.java,apache,12,8,1,8.3,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-qe/src/targets/java/qe/targets/ExitAfterReadyTarget.java,apache,11,8,1,9.1,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-qe/src/targets/java/qe/targets/SteadyStateTarget.java,apache,42,32,1,2.4,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+btrace-qe/src/test/java/io/btrace/qe/QeMainTest.java,apache,159,134,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/corpus/CaseRegistryTest.java,apache,61,55,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/corpus/PropertyRunner.java,apache,50,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/corpus/YamlCaseLoaderFuzzTest.java,apache,339,261,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/corpus/YamlCaseLoaderTest.java,apache,258,233,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/AttachCaseExecutorSelfTest.java,apache,179,159,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/CaseExecutorSelfTest.java,apache,141,126,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/DemoAttachSelfTest.java,apache,73,69,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/ExtensionProbeCompileSelfTest.java,apache,44,42,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/TargetLauncherSelfTest.java,apache,79,62,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/exec/TargetLauncherTest.java,apache,61,53,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/generate/CaseGeneratorTest.java,apache,208,171,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/generate/CaseYamlWriterTest.java,apache,87,83,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/model/CaseDefTest.java,apache,372,334,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/oracle/OracleRunnerTest.java,apache,369,344,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/report/JsonWriterTest.java,apache,28,25,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/java/io/btrace/qe/report/MarkdownReporterTest.java,apache,138,132,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/resources/io/btrace/qe/corpus/conformance-missing-spec.yaml,none,13,13,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-qe/src/test/resources/io/btrace/qe/corpus/valid-case.yaml,none,17,17,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/build.gradle,none,65,43,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceBootstrap.java,apache,19,14,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeAccessImpl.java,apache,215,114,1,0.5,1,25,0,5,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeImplBase.java,apache,918,445,54,5.9,1,72,0,6,0,0,0,0,,SUN-A: restore GPLv2+CPE header or rewrite the Sun parts clean-room | EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeImplFactory.java,apache,12,8,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeImpl_8.java,apache,140,71,0,0.0,0,11,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimes.java,apache,70,36,0,0.0,0,8,0,0,0,0,3,0,,EMP-datadog: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/CommandQueue.java,apache,62,44,0,0.0,0,0,0,0,0,0,2,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/DefineClassSupport.java,apache,16,12,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/ExtensionContextImpl.java,apache,44,28,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/ExtensionIndy.java,apache,351,261,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/IndyDispatcher.java,apache,128,95,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/Interval.java,apache,181,97,0,0.0,0,14,0,3,0,0,0,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/JfrEventFactoryImpl.java,apache,142,107,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/JfrEventImpl.java,apache,97,55,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/LowMemoryHandlers.java,apache,130,93,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/ModuleExports.java,apache,87,58,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/ProbeAnchor.java,apache,86,72,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/auxiliary/Auxiliary.java,apache,6,4,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/main/java/io/btrace/runtime/profiling/MethodInvocationProfiler.java,apache,102,13,0,0.0,13,4,0,40,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-runtime/src/main/java/io/btrace/runtime/profiling/MethodInvocationRecorder.java,apache,240,111,0,0.0,0,16,0,42,0,0,6,0,,EMP-datadog: confirm employer terms | EMP-kenai: confirm employer terms
+btrace-runtime/src/main/java11/io/btrace/runtime/BTraceRuntimeImpl_11.java,apache,217,128,1,0.5,0,13,0,0,0,0,3,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-runtime/src/main/java9/io/btrace/runtime/BTraceRuntimeImpl_9.java,apache,136,75,1,0.7,0,15,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-datadog: confirm employer terms
+btrace-runtime/src/test/java/io/btrace/runtime/BTraceBootstrapTest.java,apache,54,48,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/BTraceRuntimeAccessImplTest.java,apache,40,32,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/BTraceRuntimeImplBaseTest.java,apache,292,246,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/BTraceRuntimeLowMemoryTest.java,apache,144,112,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/DefineClassSupportTest.java,apache,18,15,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/ExtensionContextImplTest.java,apache,12,10,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/ExtensionIndyInstanceCacheTest.java,apache,66,52,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/ExtensionIndyRequiredServiceTest.java,apache,45,36,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/ExtensionIndyServiceCallTest.java,apache,68,53,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/ExtensionIndyShimIndexTest.java,apache,29,26,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/HiddenClassDefineRegressionTest.java,apache,45,37,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/LowMemoryHandlersTest.java,apache,135,116,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/RuntimeDefineClassTierTest.java,apache,32,27,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/profiling/MethodInvocationProfilerTest.java,apache,26,20,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/io/btrace/runtime/profiling/MethodInvocationRecorderTest.java,apache,141,56,0,0.0,0,0,0,0,0,0,59,0,,
+btrace-runtime/src/test/java/test/shim/ShimService.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/test/shim/ShimServiceNoop.java,apache,8,5,0,0.0,0,0,0,0,0,0,0,0,,
+btrace-runtime/src/test/java/test/shim/ShimServiceThrow.java,apache,8,5,0,0.0,0,0,0,0,0,0,0,0,,
+build.gradle,apache,150,115,0,0.0,0,3,0,0,1,0,0,0,ElNounch (AlxNu) (1),EMP-datadog: confirm employer terms | CONSENT: ElNounch (AlxNu)
+buildSrc/build.gradle,none,0,0,0,0,0,0,0,0,0,0,0,0,,
+buildSrc/shared.gradle,none,10,0,0,0.0,0,0,0,0,7,0,0,0,yewton (7),CONSENT: yewton
+codecov.yml,none,16,14,0,0.0,0,0,0,0,0,0,0,0,,
+common.gradle,none,103,61,0,0.0,0,4,0,0,6,0,0,0,Thomas Mohme (3); ElNounch (AlxNu) (3),"EMP-datadog: confirm employer terms | CONSENT: ElNounch (AlxNu), Thomas Mohme"
+demos/01-oneliner/OrderServiceApp.java,apache,65,39,1,1.5,2,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+demos/01-oneliner/run.sh,none,13,13,0,0.0,0,0,0,0,0,0,0,0,,
+demos/02-upgrade-from-2x/legacy/SlowChargeProbe.java,none,12,9,0,0.0,0,0,0,0,0,0,0,0,,
+demos/02-upgrade-from-2x/run.sh,none,19,19,0,0.0,0,0,0,0,0,0,0,0,,
+demos/03-metrics-and-permissions/LatencyHistogram.java,apache,38,30,0,0.0,0,0,0,0,0,0,0,0,,
+demos/03-metrics-and-permissions/permissions.properties,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+demos/03-metrics-and-permissions/run.sh,none,15,15,0,0.0,0,0,0,0,0,0,0,0,,
+demos/04-llm-trace/LlmTicketApp.java,apache,58,40,1,1.7,1,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+demos/04-llm-trace/LlmTraceProbe.java,apache,29,25,0,0.0,0,0,0,0,0,0,0,0,,
+demos/04-llm-trace/permissions.properties,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+demos/04-llm-trace/run.sh,none,13,13,0,0.0,0,0,0,0,0,0,0,0,,
+demos/05-rag-and-inference/AiWorkloadProbe.java,apache,32,26,0,0.0,0,0,0,0,0,0,0,0,,
+demos/05-rag-and-inference/RagSearchApp.java,apache,79,58,1,1.3,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+demos/05-rag-and-inference/permissions.properties,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+demos/05-rag-and-inference/run.sh,none,9,9,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/checkout-service/CheckoutServiceApp.java,apache,109,80,1,0.9,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+demos/06-ai-assistant/checkout-service/btrace-permissions.properties,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/record-session.sh,none,105,101,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/run.sh,none,12,12,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/vendor/build-sdk.sh,none,8,8,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/vendor/src/com/acme/payments/PaymentClient.java,apache,27,21,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/vendor/src/com/acme/risk/FraudScreen.java,apache,21,13,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/vendor/src/com/acme/risk/RiskServiceException.java,apache,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+demos/06-ai-assistant/vendor/src/com/acme/risk/Verdict.java,apache,4,3,0,0.0,0,0,0,0,0,0,0,0,,
+demos/07-production-safe-attach/HotLoopApp.java,apache,32,24,1,3.1,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+demos/07-production-safe-attach/HotPathProbe.java,apache,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+demos/07-production-safe-attach/run.sh,none,46,45,0,0.0,0,0,0,0,0,0,0,0,,
+demos/lib/common.sh,none,140,130,0,0.0,0,0,0,0,0,0,0,0,,
+demos/lib/redact-transcript.py,none,101,101,0,0.0,0,0,0,0,0,0,0,0,,
+demos/lib/render-chat.py,none,693,693,0,0.0,0,0,0,0,0,0,0,0,,
+demos/lib/render-replay.py,none,184,182,0,0.0,0,0,0,0,0,0,0,0,,
+docker/docker-entrypoint.sh,none,38,34,0,0.0,0,0,0,0,0,0,0,0,,
+docs/samples/permissions.properties,none,3,3,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/DemoApp.java,apache,65,39,1,1.5,2,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+docs/tutorials/demo/LatencyHistogram.java,apache,38,30,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/LlmDemoApp.java,apache,58,40,1,1.7,1,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+docs/tutorials/demo/LlmObservability.java,apache,29,25,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/OrderCounterProbe.java,apache,18,14,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/OrderTiming.java,apache,20,17,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/fat-agent-build.gradle,none,13,9,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/fat-agent-settings.gradle,none,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/k8s-sidecar-pod.yaml,none,23,23,0,0.0,0,0,0,0,0,0,0,0,,
+docs/tutorials/demo/legacy/SlowChargeProbe.java,none,12,9,0,0.0,0,0,0,0,0,0,0,0,,
+gradle/coverage.gradle,none,50,43,0,0.0,0,0,0,0,0,0,0,0,,
+gradle/extension-publishing.gradle,gpl,58,41,0,0.0,0,0,0,0,0,0,0,0,,
+gradle/spotless.gradle,none,40,31,0,0.0,0,0,0,0,0,0,0,0,,
+gradle/wrapper/gradle-wrapper.properties,none,7,2,0,0.0,0,0,0,0,4,0,0,1,Thomas Mohme (4),CONSENT: Thomas Mohme
+integration-tests/build.gradle,none,247,185,0,0.0,0,0,0,0,2,0,0,2,Thomas Mohme (2),CONSENT: Thomas Mohme
+integration-tests/src/main/java/dummy/SimpleEvent.java,apache,16,13,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/main/java/dummy/SimplePeriodicEvent.java,apache,15,12,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/BareThrowableCatchThrowTest.java,apache,11,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/BareThrowableErrorTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/BudgetHotProbe.java,apache,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/BudgetQuietProbe.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/BudgetTrustedProbe.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ClassFileApiDurationTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ClassFileApiEntryTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ClassFileApiFeatureSmokeTest.java,apache,150,126,0,0.0,0,1,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+integration-tests/src/test/btrace/ClassFileApiReturnTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/EmbeddedExtensionTest.java,none,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExtensionLifecycleErrorTest.java,gpl,14,11,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExtensionLifecycleFullTest.java,gpl,13,10,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExtensionLifecycleMultipleTest.java,gpl,16,13,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExtensionLifecycleTest.java,none,13,10,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExternalTypeAdapterExplicitTest.java,none,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ExternalTypeAdapterTest.java,none,15,13,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/FlatDslTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/InjectedInstanceSharingTest.java,none,12,9,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/Issue888RuntimeHardeningTest.java,none,23,18,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/JfrTest.java,gpl,20,14,0,0.0,2,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/MetricsTest.java,gpl,43,35,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/MultiReturnDurationTest.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OSMBeanTest.java,gpl,17,6,0,0.0,6,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OTelExportTest.java,apache,28,23,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnExitTest.java,gpl,10,7,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnLowMemoryErrorTest.java,apache,22,17,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnLowMemoryTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnLowMemoryTwoHandlersTest.java,apache,11,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnLowMemoryUnknownPoolTest.java,apache,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnMethodLevelTest.java,gpl,26,19,0,0.0,1,2,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnMethodReturnTest.java,gpl,15,10,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnMethodSubclassTest.java,gpl,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnMethodTest.java,gpl,51,28,0,0.0,5,1,0,0,8,0,0,0,yewton (8),
+integration-tests/src/test/btrace/OnTimerArgTest.java,gpl,14,7,1,7.1,2,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/OnTimerTest.java,gpl,14,7,1,7.1,2,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/PerfCounterTest.java,gpl,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/PrintNoNewlineTest.java,apache,10,8,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ProbeArgsTest.java,gpl,16,12,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/RequiredServiceDeniedTest.java,apache,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/ThreadStart.java,gpl,10,3,3,30.0,0,0,0,1,0,0,0,0,,
+integration-tests/src/test/btrace/TraceAllTest.java,gpl,15,11,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/btrace/issues/BTRACE400.java,none,8,0,0,0.0,0,6,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+integration-tests/src/test/java/resources/BudgetLoopTarget.java,apache,45,28,1,2.2,1,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/ExternalChild.java,apache,5,3,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/resources/ExternalData.java,apache,42,31,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/resources/FailingTarget.java,apache,27,9,1,3.7,3,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/IgnoreStopApp.java,apache,16,10,1,6.2,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+integration-tests/src/test/java/resources/Issue888RuntimeHardeningTarget.java,apache,41,29,2,4.9,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+integration-tests/src/test/java/resources/Main.java,apache,50,20,1,2.0,8,0,0,0,4,0,0,0,yewton (4),SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms | CONSENT: yewton
+integration-tests/src/test/java/resources/MainJdkApi.java,apache,40,22,1,2.5,4,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/MetaspaceTarget.java,apache,22,7,1,4.5,4,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/MultiReturnTarget.java,apache,28,11,1,3.6,3,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/TestApp.java,apache,41,27,0,0.0,5,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/resources/TestPrinter.java,apache,3,2,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/resources/ThreadSpawner.java,apache,28,11,1,3.6,5,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not | EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/AgentBooleanOptionsIntegrationTest.java,apache,33,25,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/AgentIneffectiveTrustedIntegrationTest.java,apache,42,32,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/AgentInvalidOptionsIntegrationTest.java,apache,34,25,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/AgentMisspelledOptionIntegrationTest.java,apache,34,25,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/AgentSourceLaunchIntegrationTest.java,apache,52,42,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/AgentStartupScriptIntegrationTest.java,apache,154,132,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/BTraceFunctionalTests.java,apache,968,703,0,0.0,20,13,0,0,2,0,0,0,yewton (2),EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | CONSENT: yewton
+integration-tests/src/test/java/tests/ClassFileApiTests.java,apache,134,100,0,0.0,3,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/CliMissingScriptIntegrationTest.java,apache,29,19,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/EmbeddedExtensionIntegrationTest.java,apache,58,46,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/ExitWedgeSentinelTest.java,apache,69,61,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/ExtensionLifecycleIntegrationTest.java,apache,77,52,0,0.0,7,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/ExternalTypeAdapterIntegrationTest.java,apache,120,99,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/Issue884PublishedFatAgentE2ETest.java,apache,198,179,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/Issue888RuntimeHardeningIntegrationTest.java,apache,267,209,0,0.0,0,2,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+integration-tests/src/test/java/tests/JBangAttachDockerTest.java,apache,75,68,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/LauncherExtensionCompileIntegrationTest.java,apache,102,94,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/ManifestLibsTests.java,apache,47,34,0,0.0,2,2,0,0,0,0,0,0,,EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms
+integration-tests/src/test/java/tests/OTelExtensionIntegrationTest.java,apache,131,103,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/PreparedModeAuthenticationFunctionalTest.java,apache,196,142,0,0.0,2,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/ProbeBudgetIntegrationTest.java,apache,947,768,0,0.0,1,0,0,0,1,0,0,0,ElNounch (AlxNu) (1),EMP-oracle: confirm employer terms | CONSENT: ElNounch (AlxNu)
+integration-tests/src/test/java/tests/RuntimeTest.java,apache,1481,913,0,0.0,73,143,0,0,4,0,0,0,ElNounch (AlxNu) (4),EMP-oracle: confirm employer terms | EMP-datadog: confirm employer terms | CONSENT: ElNounch (AlxNu)
+integration-tests/src/test/java/tests/TrustedProbeRefusalIntegrationTest.java,apache,89,70,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/UnderDeclaredExtensionIntegrationTest.java,apache,137,104,0,0.0,3,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/harness/Completion.java,apache,83,48,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/CompletionTest.java,apache,37,30,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/OutputPump.java,apache,87,53,0,0.0,5,0,0,0,0,0,0,0,,EMP-oracle: confirm employer terms
+integration-tests/src/test/java/tests/harness/OutputPumpTest.java,apache,106,85,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/OutputTail.java,apache,42,30,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/OutputTailTest.java,apache,33,28,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/StallCapture.java,apache,205,148,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/StallCaptureTest.java,apache,172,137,1,0.6,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+integration-tests/src/test/java/tests/harness/StallTimeout.java,apache,7,6,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/StallWatchdog.java,apache,269,189,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/StallWatchdogTest.java,apache,125,95,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/java/tests/harness/TargetRegistry.java,apache,87,61,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/resources/META-INF/btrace/permissions.properties,none,1,1,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/resources/junit-platform.properties,none,2,2,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/resources/legacy/LegacyOnMethodProbe.java,none,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+integration-tests/src/test/resources/sourcelaunch/HelloSource.java,apache,6,3,1,16.7,0,0,0,0,0,0,0,0,,SUN-C: review the Sun lines (likely idiomatic); rewrite if not
+run_tests.sh,none,14,6,0,0.0,0,8,0,0,0,0,0,0,,EMP-datadog: confirm employer terms
+scripts/coverage_summary.py,none,89,86,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/_baseline.py,none,41,41,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/_common.py,none,88,88,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_agent_config.py,none,276,263,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_doc_commands.py,none,77,73,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_doc_versions.py,none,196,188,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_fqn.py,none,85,84,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_gpl_notice.py,gpl,108,106,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_growth.py,none,210,208,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_kind_dispatch.py,none,151,145,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_launchers.py,none,181,177,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_layering.py,none,303,295,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_message_keys.py,none,103,103,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_pr_metadata.py,none,161,153,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_runtime_safety.py,none,77,75,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/check_swallow.py,none,158,158,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/derive_asm_backend.py,none,51,50,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_baseline.py,none,54,53,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_agent_config.py,none,173,168,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_doc_commands.py,none,69,64,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_doc_versions.py,none,263,242,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_fqn.py,none,141,133,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_gpl_notice.py,gpl,80,78,0,0.0,0,0,0,1,0,0,0,0,,
+scripts/guardrails/tests/test_check_growth.py,none,284,270,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_kind_dispatch.py,none,151,147,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_launchers.py,none,165,158,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_layering.py,none,337,314,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_message_keys.py,none,78,78,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_pr_metadata.py,none,202,196,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_runtime_safety.py,none,110,106,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_check_swallow.py,none,206,182,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_release_pr.py,none,116,111,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/guardrails/tests/test_release_previous_tag.py,none,45,43,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/migrate-btrace-script.sh,none,76,72,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/qe-agent.sh,none,21,20,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-gates/JdkWarningProbe.java,none,8,6,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-pr.sh,none,40,38,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-previous-tag.py,none,55,55,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-smoke.sh,none,395,370,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-smoke/NonPrivilegedExtensionProbe.java,none,8,6,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-smoke/PrivilegedExtensionProbe.java,none,9,7,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-smoke/StartupProbe.java,none,7,5,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release-smoke/resolver/RecordingResolverProvider.java,none,39,24,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/release.sh,none,547,501,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/replace_oracle_headers.py,other,41,40,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/resolve-sdkman-java.sh,none,52,51,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/run-release-gate.sh,none,69,61,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/update-jdk-versions.sh,none,71,66,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/verify-jdk-warning.sh,none,70,63,0,0.0,0,0,0,0,0,0,0,0,,
+scripts/verify-release-artifacts.sh,none,153,142,0,0.0,0,0,0,0,0,0,0,0,,
+settings.gradle,none,80,40,0,0.0,0,0,0,0,14,0,0,14,ElNounch (AlxNu) (14),CONSENT: ElNounch (AlxNu)

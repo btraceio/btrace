@@ -1,0 +1,11 @@
+btrace-core/src/main/java/io/btrace/core/annotations/BTrace.java
+btrace-core/src/main/java/io/btrace/core/annotations/Kind.java
+btrace-core/src/main/java/io/btrace/core/annotations/Location.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnError.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnEvent.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnExit.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnLowMemory.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnMethod.java
+btrace-core/src/main/java/io/btrace/core/annotations/OnTimer.java
+btrace-core/src/main/java/io/btrace/core/annotations/TLS.java
+btrace-core/src/main/java/io/btrace/core/annotations/Where.java

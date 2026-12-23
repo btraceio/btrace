@@ -855,6 +855,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             // The impl jar is named by the Shadow task; reference its real file name
                             'BTrace-Extension-Impl': implArchiveProvider.get().asFile.name,
                             'BTrace-Extension-Permissions': permsStr,
+                            // which scanner rules wrote the permissions; the agent tells older manifests by it
+                            'BTrace-Permission-Rules': String.valueOf(io.btrace.extension.scan.BytecodePermissionRules.RULES_VERSION),
                             'BTrace-Extension-License': extension.license,
                             // Read exports index (if present) and add a short summary attribute
                             'BTrace-Extension-Exports': {
@@ -1013,8 +1015,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             methods.each { m ->
                                 def ret = m.returnType
                                 def params = []
-                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.name + " p" + idx) }
-                                w.println("  public ${ret.name} ${m.name}(${params.join(', ')}) {")
+                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.canonicalName + " p" + idx) }
+                                w.println("  public ${ret.canonicalName} ${m.name}(${params.join(', ')}) {")
                                 if (ret == Void.TYPE) {
                                     w.println("    return;")
                                 } else if (ret.isPrimitive()) {
@@ -1086,8 +1088,8 @@ class BTraceExtensionPlugin implements Plugin<Project> {
                             methods.each { m ->
                                 def ret = m.returnType
                                 def params = []
-                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.name + " p" + idx) }
-                                w.println("  public ${ret.name} ${m.name}(${params.join(', ')}) {")
+                                m.parameterTypes.eachWithIndex { pt, idx -> params << (pt.canonicalName + " p" + idx) }
+                                w.println("  public ${ret.canonicalName} ${m.name}(${params.join(', ')}) {")
                                 w.println("    throw unavailable();")
                                 w.println("  }")
                             }
@@ -1110,6 +1112,7 @@ class BTraceExtensionPlugin implements Plugin<Project> {
             destinationDirectory.set(shimsClsDir)
             classpath = project.files(authoredClassesDirs(), authoredCompileClasspath())
             options.release = 8
+            options.incremental = false // doFirst wipes the output; a partial compile misses shims
             doFirst {
                 project.delete(shimsClsDir)
             }

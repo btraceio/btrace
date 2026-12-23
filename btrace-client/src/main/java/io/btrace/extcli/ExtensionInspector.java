@@ -17,10 +17,9 @@
 package io.btrace.extcli;
 
 import io.btrace.core.extensions.Permission;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.*;
 import java.util.*;
 import java.util.jar.Attributes;
@@ -28,6 +27,10 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
+import org.objectweb.asm.AnnotationVisitor;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Opcodes;
 
 final class ExtensionInspector {
   static ExtensionReport inspect(Path input) throws IOException {
@@ -43,7 +46,7 @@ final class ExtensionInspector {
         String n = dir.getFileName() != null ? dir.getFileName().toString() : dir.toString();
         id = stripVersionFromName(n);
       }
-      return inspectJars(id, api, impl);
+      return inspectJars(id, api, impl, SourceRecord.read(dir));
     } else if (input.toString().endsWith(".zip")) {
       // Derive id from zip file name first; will prefer manifest id if available later
       String fileName =
@@ -64,7 +67,7 @@ final class ExtensionInspector {
         impl.toFile().deleteOnExit();
         String manifestId = readIdFromJar(api);
         if (manifestId != null && !manifestId.isEmpty()) id = manifestId;
-        return inspectJars(id, api, impl);
+        return inspectJars(id, api, impl, null);
       }
     } else {
       return ExtensionReport.error("Invalid input: not a directory or zip: " + input);
@@ -81,7 +84,8 @@ final class ExtensionInspector {
     }
   }
 
-  private static ExtensionReport inspectJars(String id, Path api, Path impl) throws IOException {
+  private static ExtensionReport inspectJars(String id, Path api, Path impl, Properties source)
+      throws IOException {
     Set<String> services = readServices(api);
     String version = readVersionFromJar(api);
     if (version == null || version.isEmpty()) {
@@ -97,30 +101,15 @@ final class ExtensionInspector {
       merged.addAll(implPerms);
       requiredPerms = new ArrayList<>(merged);
     }
-    // Also merge any service-level permissions from @ServiceDescriptor on service interfaces
+    // Also merge any service-level permissions from @ServiceDescriptor on service interfaces.
+    // These are read from the class files with ASM, never by loading the classes: resolving an
+    // annotation runs the static initializer of any enum it names, and the zip may be untrusted.
     if (services != null && !services.isEmpty()) {
-      try (URLClassLoader cl =
-          new URLClassLoader(
-              new URL[] {api.toUri().toURL(), impl.toUri().toURL()},
-              ExtensionInspector.class.getClassLoader())) {
-        LinkedHashSet<String> merged = new LinkedHashSet<>(requiredPerms);
-        for (String svc : services) {
-          try {
-            Class<?> sc = Class.forName(svc, false, cl);
-            java.lang.annotation.Annotation sd =
-                sc.getAnnotation(io.btrace.core.extensions.ServiceDescriptor.class);
-            if (sd instanceof io.btrace.core.extensions.ServiceDescriptor) {
-              for (io.btrace.core.extensions.Permission p :
-                  ((io.btrace.core.extensions.ServiceDescriptor) sd).permissions()) {
-                if (p != null) merged.add(p.name());
-              }
-            }
-          } catch (Throwable ignore) {
-          }
-        }
-        requiredPerms = new ArrayList<>(merged);
-      } catch (Throwable ignore) {
+      LinkedHashSet<String> merged = new LinkedHashSet<>(requiredPerms);
+      for (String svc : services) {
+        merged.addAll(serviceDescriptorPermissions(api, svc));
       }
+      requiredPerms = new ArrayList<>(merged);
     }
     // Derive privileged from the merged permission names. Uppercase with Locale.ROOT: under a
     // Turkish locale the default form maps the 'i' in "reflection" to a dotted capital I, which
@@ -137,7 +126,65 @@ final class ExtensionInspector {
         /* skip unknown names */
       }
     }
-    return ExtensionReport.ok(id, version, privileged, services, requiredPerms);
+    Attributes apiAttrs = mainAttributes(api);
+    String license = apiAttrs != null ? apiAttrs.getValue("BTrace-Extension-License") : null;
+    if (license != null && license.trim().isEmpty()) {
+      license = null;
+    }
+    return ExtensionReport.ok(id, version, privileged, services, requiredPerms, license, source);
+  }
+
+  private static final String SERVICE_DESCRIPTOR = "Lio/btrace/core/extensions/ServiceDescriptor;";
+
+  /**
+   * The {@code permissions} of {@code @ServiceDescriptor} on {@code service}, read from its class
+   * file in {@code apiJar} without loading it; empty when the class or the annotation is missing.
+   */
+  static List<String> serviceDescriptorPermissions(Path apiJar, String service) {
+    List<String> perms = new ArrayList<>();
+    try (JarFile jf = new JarFile(apiJar.toFile())) {
+      JarEntry e = jf.getJarEntry(service.replace('.', '/') + ".class");
+      if (e == null) {
+        return perms;
+      }
+      byte[] bytes;
+      try (InputStream in = jf.getInputStream(e)) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+          out.write(buf, 0, n);
+        }
+        bytes = out.toByteArray();
+      }
+      new ClassReader(bytes)
+          .accept(
+              new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                  if (!SERVICE_DESCRIPTOR.equals(desc)) {
+                    return null;
+                  }
+                  return new AnnotationVisitor(Opcodes.ASM9) {
+                    @Override
+                    public AnnotationVisitor visitArray(String name) {
+                      if (!"permissions".equals(name)) {
+                        return null;
+                      }
+                      return new AnnotationVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitEnum(String n, String d, String value) {
+                          perms.add(value);
+                        }
+                      };
+                    }
+                  };
+                }
+              },
+              ClassReader.SKIP_CODE);
+    } catch (IOException | RuntimeException ignored) { // swallow: the manifest's list still applies
+    }
+    return perms;
   }
 
   /**

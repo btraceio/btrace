@@ -38,6 +38,7 @@ public final class ExtensionDescriptorDTO {
   private final List<String> requiredExtensions;
   private final ExtensionRepository repository;
   private final PermissionSet requiredPermissions;
+  private final int permissionRules;
 
   // Embedded extension support
   private final boolean embedded;
@@ -63,7 +64,8 @@ public final class ExtensionDescriptorDTO {
       boolean embedded,
       String resourceBasePath,
       String configuratorClass,
-      List<String> bundledProbes) {
+      List<String> bundledProbes,
+      int permissionRules) {
     this.id = Objects.requireNonNull(id, "Extension id cannot be null");
     this.version = Objects.requireNonNull(version, "Extension version cannot be null");
     this.name = name != null ? name : id;
@@ -80,6 +82,7 @@ public final class ExtensionDescriptorDTO {
     this.repository = repository;
     this.requiredPermissions =
         requiredPermissions != null ? requiredPermissions : PermissionSet.empty();
+    this.permissionRules = permissionRules;
     this.embedded = embedded;
     this.resourceBasePath = resourceBasePath;
     this.configuratorClass = configuratorClass;
@@ -135,6 +138,16 @@ public final class ExtensionDescriptorDTO {
    */
   public PermissionSet getRequiredPermissions() {
     return requiredPermissions;
+  }
+
+  /**
+   * Returns the version of the permission scanning rules that wrote {@link
+   * #getRequiredPermissions()} ({@code BTrace-Permission-Rules}; see {@code
+   * BytecodePermissionRules.RULES_VERSION}). A manifest without the attribute was written by the
+   * rules of 3.0 and earlier, version 1.
+   */
+  public int getPermissionRules() {
+    return permissionRules;
   }
 
   /** Returns whether this is an embedded extension (bundled in agent JAR). */
@@ -235,6 +248,7 @@ public final class ExtensionDescriptorDTO {
     private String resourceBasePath;
     private String configuratorClass;
     private List<String> bundledProbes;
+    private int permissionRules = 1;
 
     public Builder id(String id) {
       this.id = id;
@@ -311,6 +325,23 @@ public final class ExtensionDescriptorDTO {
       return this;
     }
 
+    /**
+     * Sets the permission rules version from the {@code BTrace-Permission-Rules} value; a missing
+     * or unreadable value means 1.
+     */
+    public Builder permissionRules(String value) {
+      int v = 1;
+      if (value != null) {
+        try {
+          v = Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) { // swallow: unreadable means the oldest rules
+          v = 1;
+        }
+      }
+      this.permissionRules = v;
+      return this;
+    }
+
     public ExtensionDescriptorDTO build() {
       return new ExtensionDescriptorDTO(
           id,
@@ -327,7 +358,8 @@ public final class ExtensionDescriptorDTO {
           embedded,
           resourceBasePath,
           configuratorClass,
-          bundledProbes);
+          bundledProbes,
+          permissionRules);
     }
   }
 }

@@ -94,12 +94,43 @@ public final class FileSystemExtensionRepository implements ExtensionRepository 
 
   /** Find the API JAR in an extension directory. */
   private Path findApiJar(Path extensionDir) throws IOException {
-    try (DirectoryStream<Path> stream = Files.newDirectoryStream(extensionDir, "*-api.jar")) {
-      for (Path apiJar : stream) {
-        return apiJar;
+    return findOnlyJar(extensionDir, "*-api.jar");
+  }
+
+  /**
+   * The one file in {@code dir} that matches {@code glob}, or {@code null} when there is none.
+   * Several matches make the extension ambiguous (the order is the file system's, and matching may
+   * ignore case), so the directory is refused rather than one of them picked.
+   */
+  static Path findOnlyJar(Path dir, String glob) throws IOException {
+    Path found = null;
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, glob)) {
+      for (Path p : stream) {
+        if (found != null) {
+          throw new IOException(
+              "More than one "
+                  + glob
+                  + " in "
+                  + dir
+                  + ": "
+                  + found.getFileName()
+                  + ", "
+                  + p.getFileName());
+        }
+        found = p;
       }
     }
-    return null;
+    return found;
+  }
+
+  /** A name with no directory part, as {@code BTrace-Extension-Impl} must be. */
+  static boolean isPlainFileName(String name) {
+    return !name.isEmpty()
+        && name.indexOf('/') < 0
+        && name.indexOf('\\') < 0
+        && name.indexOf(':') < 0
+        && !name.equals(".")
+        && !name.equals("..");
   }
 
   @Override

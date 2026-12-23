@@ -16,7 +16,6 @@
  */
 
 
-import io.btrace.core.BTraceUtils;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Level;
 import io.btrace.core.annotations.OnEvent;
@@ -24,6 +23,7 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.ProbeMethodName;
 
 import static io.btrace.BTrace.println;
+import static io.btrace.BTrace.setInstrumentationLevel;
 
 /**
  * This script traces method entry into every method of
@@ -61,7 +61,7 @@ public class AllMethodsLevels {
      */
     @OnEvent("l0")
     public static void setL0() {
-        BTraceUtils.setInstrumentationLevel(0);
+        setInstrumentationLevel(0);
     }
 
     /**
@@ -69,6 +69,6 @@ public class AllMethodsLevels {
      */
     @OnEvent("l1")
     public static void setL1() {
-        BTraceUtils.setInstrumentationLevel(1);
+        setInstrumentationLevel(1);
     }
 }

@@ -31,17 +31,21 @@ import jdk.jfr.Name;
  * <pre>
  *     <code>
  * \@Event(name="myCustomEvent", fields={|@Event.Field(type = FieldType.INT, name = "f1"), |@Event.Field(type = FieldType.STRING, name = "f2"), |@Event.Field(type = FieldType.BOOLEAN, name = "f3")})
- * private static JfrEvent myCustomEvent = null;
+ * private static JfrEvent.Factory myCustomEvent;
+ *
+ * // JfrService comes from the btrace-jfr extension
+ * \@Injected
+ * private static JfrService jfr;
  *
  * ...
  * \@OnMethod(...)
  * public static void onprobe() {
- *     JfrEvent event = BTraceUtils.Jfr.prepareEvent(myCustomEvent);
- *     if (event.shouldCommit()) {
- *       BTraceUtils.Jfr.setEventField(event, "f1", 10);
- *       BTraceUtils.Jfr.setEventField(event, "f2", "hello");
- *       BTraceUtils.Jfr.setEventField(event, 2, false);
- *       BTraceUtils.Jfr.commit(event);
+ *     JfrEvent event = jfr.prepareEvent(myCustomEvent);
+ *     if (jfr.shouldCommit(event)) {
+ *       jfr.setEventField(event, "f1", 10);
+ *       jfr.setEventField(event, "f2", "hello");
+ *       jfr.setEventField(event, "f3", false);
+ *       jfr.commit(event);
  *     }
  * }
  *     </code>

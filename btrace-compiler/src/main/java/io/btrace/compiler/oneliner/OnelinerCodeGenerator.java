@@ -53,23 +53,48 @@ public class OnelinerCodeGenerator {
 
     // Package and imports
     sb.append("package io.btrace.generated;\n\n");
+    ProbeClause probe = node.probe;
+    boolean hasCountAction = hasCountAction(probe.actionBlock);
+    boolean hasNumberFilter = hasNumberFilter(probe.filter);
+    boolean hasStackDepth = hasStackDepth(probe.actionBlock);
+
     sb.append("import java.util.concurrent.atomic.AtomicInteger;\n");
-    sb.append("import io.btrace.core.BTraceUtils;\n");
     sb.append("import io.btrace.core.annotations.*;\n");
-    sb.append("import io.btrace.core.types.AnyType;\n\n");
+    sb.append("import io.btrace.core.types.AnyType;\n");
+    // Atomic counters, number parsing and stack depth are in btrace-utils, which needs no
+    // permission; everything else is the core DSL.
+    if (hasCountAction) {
+      sb.append("import io.btrace.utils.CollectionsService;\n");
+    }
+    if (hasNumberFilter) {
+      sb.append("import io.btrace.utils.NumbersService;\n");
+    }
+    if (hasStackDepth) {
+      sb.append("import io.btrace.utils.StackService;\n");
+    }
+    sb.append("\nimport static io.btrace.BTrace.*;\n\n");
 
     // Class declaration
     sb.append("@BTrace\n");
     sb.append("public class ").append(className).append(" {\n\n");
 
-    ProbeClause probe = node.probe;
-
-    // Generate fields (for count action)
-    boolean hasCountAction = hasCountAction(probe.actionBlock);
+    // Generate fields
+    if (hasCountAction) {
+      sb.append(INDENT).append("@Injected private static CollectionsService collections;\n");
+    }
+    if (hasNumberFilter) {
+      sb.append(INDENT).append("@Injected private static NumbersService numbers;\n");
+    }
+    if (hasStackDepth) {
+      sb.append(INDENT).append("@Injected private static StackService stack;\n");
+    }
     if (hasCountAction) {
       sb.append(INDENT)
           .append(
-              "private static final AtomicInteger counter = BTraceUtils.newAtomicInteger(0);\n\n");
+              "private static final AtomicInteger counter = collections.newAtomicInteger(0);\n");
+    }
+    if (hasCountAction || hasNumberFilter || hasStackDepth) {
+      sb.append("\n");
     }
 
     // Generate probe method
@@ -81,7 +106,7 @@ public class OnelinerCodeGenerator {
       sb.append(INDENT).append("@OnEvent\n");
       sb.append(INDENT).append("public static void onEvent() {\n");
       sb.append(INDENT).append(INDENT);
-      sb.append("BTraceUtils.println(\"count: \" + BTraceUtils.get(counter));\n");
+      sb.append("println(\"count: \" + collections.get(counter));\n");
       sb.append(INDENT).append("}\n");
     }
 
@@ -211,7 +236,7 @@ public class OnelinerCodeGenerator {
       if (action instanceof PrintAction) {
         generatePrintAction(sb, indent, (PrintAction) action);
       } else if (action instanceof CountAction) {
-        sb.append(indent).append("BTraceUtils.incrementAndGet(counter);\n");
+        sb.append(indent).append("collections.incrementAndGet(counter);\n");
       } else if (action instanceof TimeAction) {
         generateTimeAction(sb, indent);
       } else if (action instanceof StackAction) {
@@ -244,15 +269,13 @@ public class OnelinerCodeGenerator {
         sb.append(" null");
       } else if (argFilter.value instanceof String) {
         if (argFilter.comparator == Comparator.EQ) {
-          sb.append("BTraceUtils.compare(\"")
-              .append(escapeJavaString((String) argFilter.value))
-              .append("\", ");
-          sb.append("BTraceUtils.str(args[").append(argFilter.argIndex).append("]))");
+          sb.append("compare(\"").append(escapeJavaString((String) argFilter.value)).append("\", ");
+          sb.append("str(args[").append(argFilter.argIndex).append("]))");
         } else if (argFilter.comparator == Comparator.NEQ) {
-          sb.append("!BTraceUtils.compare(\"")
+          sb.append("!compare(\"")
               .append(escapeJavaString((String) argFilter.value))
               .append("\", ");
-          sb.append("BTraceUtils.str(args[").append(argFilter.argIndex).append("]))");
+          sb.append("str(args[").append(argFilter.argIndex).append("]))");
         } else {
           throw new IllegalArgumentException(
               "String comparison only supports == and !=, got: " + argFilter.comparator);
@@ -260,9 +283,7 @@ public class OnelinerCodeGenerator {
       } else if (argFilter.value instanceof Integer) {
         // Number.longValue() is a method call the verifier refuses, so the generated probe did not
         // compile. Parsing the argument's string form is allowed and covers every boxed number.
-        sb.append("BTraceUtils.parseDouble(BTraceUtils.str(args[")
-            .append(argFilter.argIndex)
-            .append("])) ");
+        sb.append("numbers.parseDouble(str(args[").append(argFilter.argIndex).append("])) ");
         sb.append(comparatorToJava(argFilter.comparator));
         sb.append(" ").append(argFilter.value).append(".0");
       }
@@ -291,9 +312,9 @@ public class OnelinerCodeGenerator {
   private static void generatePrintAction(StringBuilder sb, String indent, PrintAction action) {
     if (action.args.isEmpty()) {
       // Bare "print" with no arguments
-      sb.append(indent).append("BTraceUtils.println(\"trace\");\n");
+      sb.append(indent).append("println(\"trace\");\n");
     } else {
-      sb.append(indent).append("BTraceUtils.println(");
+      sb.append(indent).append("println(");
 
       for (int i = 0; i < action.args.size(); i++) {
         if (i > 0) {
@@ -308,16 +329,16 @@ public class OnelinerCodeGenerator {
             sb.append("className");
             break;
           case "args":
-            sb.append("BTraceUtils.str(args)");
+            sb.append("str(args)");
             break;
           case "duration":
             sb.append("duration");
             break;
           case "return":
-            sb.append("BTraceUtils.str(returnValue)");
+            sb.append("str(returnValue)");
             break;
           case "self":
-            sb.append("BTraceUtils.str(self)");
+            sb.append("str(self)");
             break;
         }
       }
@@ -327,16 +348,30 @@ public class OnelinerCodeGenerator {
   }
 
   private static void generateTimeAction(StringBuilder sb, String indent) {
-    sb.append(indent)
-        .append("BTraceUtils.println(\"execution time: \" + (duration / 1000000) + \" ms\");\n");
+    sb.append(indent).append("println(\"execution time: \" + (duration / 1000000) + \" ms\");\n");
   }
 
   private static void generateStackAction(StringBuilder sb, String indent, StackAction action) {
-    sb.append(indent).append("BTraceUtils.jstack(");
     if (action.depth != null) {
-      sb.append(action.depth);
+      sb.append(indent).append("stack.jstack(").append(action.depth).append(");\n");
+    } else {
+      sb.append(indent).append("printStack();\n");
     }
-    sb.append(");\n");
+  }
+
+  private static boolean hasNumberFilter(Filter filter) {
+    return filter != null
+        && filter.type == FilterType.ARG_COMPARE
+        && ((ArgFilter) filter).value instanceof Integer;
+  }
+
+  private static boolean hasStackDepth(ActionBlock actionBlock) {
+    for (Action action : actionBlock.actions) {
+      if (action instanceof StackAction && ((StackAction) action).depth != null) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean hasCountAction(ActionBlock actionBlock) {

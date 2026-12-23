@@ -1,0 +1,10 @@
+started:        2026-12-21T16:24:36Z
+finished:       2026-12-21T16:24:51Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.Iz3XKRUr5T (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ URLTracker.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         URLTracker.prompt.md sha256=7f55ecb2d7cf2754f581423d7214a424028fc9a09b27d3ff39be9a00d7073bd4
+reply:          URLTracker.output.md sha256=94568dbcff4630f53050e100699fa56d79a8c3d7689c4fee8846be50a3d39102

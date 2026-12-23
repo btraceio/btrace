@@ -19,10 +19,13 @@ package io.btrace.extcli;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.Map;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -62,7 +65,17 @@ class TestExtensionBuilder {
   static void createApiJar(
       String id, String version, Path output, boolean privileged, String services)
       throws IOException {
+    createApiJar(id, version, output, privileged, services, null);
+  }
+
+  /** As {@link #createApiJar(String, String, Path, boolean, String)}, declaring a license. */
+  static void createApiJar(
+      String id, String version, Path output, boolean privileged, String services, String license)
+      throws IOException {
     Manifest manifest = new Manifest();
+    if (license != null) {
+      manifest.getMainAttributes().putValue("BTrace-Extension-License", license);
+    }
     manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
     manifest.getMainAttributes().putValue("BTrace-Extension-Id", id);
     manifest.getMainAttributes().putValue("BTrace-Extension-Version", version);
@@ -84,6 +97,26 @@ class TestExtensionBuilder {
       jos.putNextEntry(new JarEntry("META-INF/btrace/exports.index"));
       jos.write("org.example.TestService\n".getBytes(StandardCharsets.UTF_8));
       jos.closeEntry();
+
+      // The service interfaces' class files, as a real api jar holds them, for those on the test
+      // class path: the inspector reads their @ServiceDescriptor from the jar
+      if (services != null) {
+        for (String svc : services.split(",")) {
+          String entry = svc.trim().replace('.', '/') + ".class";
+          try (InputStream in =
+              TestExtensionBuilder.class.getClassLoader().getResourceAsStream(entry)) {
+            if (in != null) {
+              jos.putNextEntry(new JarEntry(entry));
+              byte[] buf = new byte[8192];
+              int n;
+              while ((n = in.read(buf)) > 0) {
+                jos.write(buf, 0, n);
+              }
+              jos.closeEntry();
+            }
+          }
+        }
+      }
 
       // Add permissions.properties if privileged
       if (privileged) {
@@ -135,17 +168,37 @@ class TestExtensionBuilder {
    */
   static void createExtensionZip(String id, String version, Path output, boolean privileged)
       throws IOException {
+    createExtensionZip(id, version, output, privileged, null, Collections.emptyMap());
+  }
+
+  /**
+   * As {@link #createExtensionZip(String, String, Path, boolean)}, with a declared license and
+   * extra zip entries (name to content), such as {@code LICENSE} or a deliberately unsafe name.
+   */
+  static void createExtensionZip(
+      String id,
+      String version,
+      Path output,
+      boolean privileged,
+      String license,
+      Map<String, String> extra)
+      throws IOException {
     Path tempDir = Files.createTempDirectory("btrace-ext-test");
     try {
       Path apiJar = tempDir.resolve(id + "-" + version + "-api.jar");
       Path implJar = tempDir.resolve(id + "-" + version + "-impl.jar");
 
-      createApiJar(id, version, apiJar, privileged);
+      createApiJar(id, version, apiJar, privileged, null, license);
       createImplJar(id, implJar);
 
       try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(output.toFile()))) {
         addFileToZip(zos, apiJar, apiJar.getFileName().toString());
         addFileToZip(zos, implJar, implJar.getFileName().toString());
+        for (Map.Entry<String, String> e : extra.entrySet()) {
+          zos.putNextEntry(new ZipEntry(e.getKey()));
+          zos.write(e.getValue().getBytes(StandardCharsets.UTF_8));
+          zos.closeEntry();
+        }
       }
     } finally {
       // Recursively clean up temp directory and all contents

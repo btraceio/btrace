@@ -31,11 +31,11 @@ import io.btrace.core.comm.MessageCommand;
 import io.btrace.core.comm.RenameCommand;
 import io.btrace.core.comm.RetransformationStartNotification;
 import io.btrace.core.comm.StatusCommand;
-import io.btrace.core.extensions.Permission;
 import io.btrace.core.extensions.PermissionSet;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.ExtensionRegistry;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.impl.ExtensionBridgeImpl;
 import io.btrace.instr.BTraceProbe;
 import io.btrace.instr.BTraceProbeFactory;
@@ -65,15 +65,14 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.slf4j.Logger;
@@ -407,11 +406,8 @@ abstract class Client implements CommandListener {
         }
         log.debug("done");
       } catch (Throwable th) {
-        // ExitException is expected here
-        if (!th.getClass().getName().equals("ExitException")) {
-          log.debug("Failed to gracefully exit BTrace probe", th);
-          BTraceRuntime.handleException(th);
-        }
+        log.debug("Failed to gracefully exit BTrace probe", th);
+        BTraceRuntime.handleException(th);
       } finally {
         CLIENTS.remove(id);
       }
@@ -444,17 +440,10 @@ abstract class Client implements CommandListener {
         probe.checkVerified();
       }
 
-      // Check probe's required permissions against effective permissions
-      Set<Permission> required = probe.getRequiredPermissions();
-      if (!required.isEmpty()) {
-        PermissionSet effective = settings.getEffectivePermissions();
-        Set<Permission> missing =
-            required.stream().filter(p -> !effective.has(p)).collect(Collectors.toSet());
-        if (!missing.isEmpty()) {
-          throw new SecurityException(formatPermissionError(missing));
-        }
-      }
-
+      // Extension policy (allowExtensions, denyExtensions, allowPrivileged, grant, deny, compat,
+      // the policy file) is the only permission gate: validateRequiredServices applies it to
+      // every extension the probe links. A probe pack may still carry permission names recorded
+      // by earlier builds; they are not enforced.
       // Validate that all injected service types are declared by available extensions
       validateDeclaredServices(probe);
       // Refuse the probe when a required injected service cannot be linked
@@ -639,16 +628,28 @@ abstract class Client implements CommandListener {
    * would deploy and then fail with a {@link BootstrapMethodError} at every call site.
    */
   private void validateRequiredServices(BTraceProbe probe) {
-    List<InjectedServiceUse> uses = InjectedServiceUse.scan(probe.getFullBytecode());
-    log.debug("Injected services read by {}: {}", probe.getClassName(), uses.size());
+    byte[] code = probe.getFullBytecode();
+    List<InjectedServiceUse> uses = InjectedServiceUse.scan(code);
+    boolean rewritten = InjectedServiceUse.isRewrittenProbe(code);
+    log.debug(
+        "Injected services read by {}: {} (rewritten BTraceUtils probe: {})",
+        probe.getClassName(),
+        uses.size(),
+        rewritten);
     // Decide now, for optional services too, whether policy lets each extension link. A refusal
     // or a warning recorded only when a call site links lazily would miss the report below.
     ExtensionLoader loader = Main.getExtensionLoader();
+    Map<String, PermissionSet> viaCompat = new TreeMap<>();
     if (loader != null) {
       for (InjectedServiceUse use : uses) {
         ExtensionDescriptorDTO ext = loader.findExtensionForService(use.serviceClassName);
         if (ext != null) {
-          ExtensionBridgeImpl.linkBlockReason(loader, ext);
+          if (ExtensionBridgeImpl.linkBlockReason(loader, ext, rewritten) == null
+              && rewritten
+              && PermissionPolicy.get()
+                  .allowedOnlyByCompat(ext.getId(), ext.getRequiredPermissions())) {
+            viaCompat.put(ext.getId(), ext.getRequiredPermissions());
+          }
         }
       }
     }
@@ -658,10 +659,15 @@ abstract class Client implements CommandListener {
             uses,
             use ->
                 ExtensionIndy.requiredServiceProblem(
-                    use.serviceClassName, use.optionalFlag, use.injectMode),
+                    use.serviceClassName, use.optionalFlag, use.injectMode, rewritten),
             Client::extensionFailure);
     if (error != null) {
       throw new IllegalStateException(error);
+    }
+    String compatUse = CompatUse.message(probe.getDeclaredClassName(), viaCompat);
+    if (compatUse != null) {
+      log.warn(compatUse);
+      sendCommand(new MessageCommand("[BTRACE WARN] " + compatUse + "\n"));
     }
   }
 
@@ -961,23 +967,5 @@ abstract class Client implements CommandListener {
   @Override
   public String toString() {
     return "BTrace Client: " + id + "[" + probe.getClassName() + "]";
-  }
-
-  private static String formatPermissionError(Set<Permission> missing) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("Probe requires permissions that are not granted:\n\n");
-    for (Permission p : missing) {
-      sb.append("  - ").append(p.name()).append("\n");
-      sb.append("    ").append(p.getRiskDescription()).append("\n");
-    }
-    String names = missing.stream().map(Permission::name).collect(Collectors.joining(","));
-    sb.append("\nTo allow the extension that declares these permissions (")
-        .append(names)
-        .append("), allow it on the agent side, e.g.\n");
-    sb.append("  -javaagent:btrace.jar=allowExtensions=<extension-id>\n");
-    sb.append("  or btracex policy set --allowExtensions <extension-id>\n");
-    sb.append(
-        "\nUse allowPrivileged=true to allow every privileged extension (not recommended).\n");
-    return sb.toString();
   }
 }

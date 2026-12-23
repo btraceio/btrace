@@ -1,0 +1,12 @@
+MethodVerifier: 5 shared 6-word runs
+    access string classname string methodname string
+    classname string methodname string desc classloader
+    int access string classname string methodname
+    string classname string methodname string desc
+    string methodname string desc classloader ctxclassloader
+PersistedProbeVerifier: 5 shared 6-word runs
+    byte classdata predicate string isservicetype throws
+    classdata predicate string isservicetype throws verifierexception
+    static void verify byte classdata predicate
+    verify byte classdata predicate string isservicetype
+    void verify byte classdata predicate string

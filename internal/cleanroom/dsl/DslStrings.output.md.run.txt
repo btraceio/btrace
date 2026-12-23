@@ -1,0 +1,10 @@
+started:        2026-12-20T12:43:52Z
+finished:       2026-12-20T12:44:05Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.gnfAHdpEHe (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/dsl/DslStrings.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/dsl/DslStrings.prompt.md sha256=a025acd66d726660022e10ef4d3659e548e81ef0f6928aec1750d3015e401eb4
+reply:          internal/cleanroom/dsl/DslStrings.output.md sha256=81278680ace9474d6268cc1a6ea2001545e055bdf4a3cfc6632ef5ab53d9039e

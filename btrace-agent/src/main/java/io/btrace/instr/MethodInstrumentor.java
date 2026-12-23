@@ -213,13 +213,6 @@ public class MethodInstrumentor extends BTraceMethodVisitor {
     }
   }
 
-  public void loadThis() {
-    if ((access & ACC_STATIC) != 0) {
-      throw new IllegalStateException("no 'this' inside static method");
-    }
-    visitVarInsn(ALOAD, 0);
-  }
-
   public int[] backupStack(Type[] methodArgTypes, boolean isStatic) {
     int[] backupArgsIndexes = new int[methodArgTypes.length + 1];
     int upper = methodArgTypes.length - 1;

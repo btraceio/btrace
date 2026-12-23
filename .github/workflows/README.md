@@ -117,9 +117,8 @@ weekly schedule.
 
 **Purpose:** Automatically approves and merges clean dependency update PRs from Dependabot and Renovate.
 
-**Triggers:**
-- Pull request target events for dependency bot PR approval
-- Successful `BTrace CI/CD` or `CodeQL` workflow completion for merge checks
+**Trigger:** completion of `BTrace CI/CD` or `CodeQL` on a pull request. It approves and merges the
+pull request in one job, once the checks below pass.
 
 **Behavior:**
 - Only acts on PRs authored by `dependabot[bot]` or `renovate[bot]`

@@ -17,6 +17,7 @@
 package io.btrace.core;
 
 import io.btrace.core.extensions.ExtensionContext;
+import io.btrace.core.extensions.PermissionSet;
 import io.btrace.core.handlers.ErrorHandler;
 import io.btrace.core.handlers.EventHandler;
 import io.btrace.core.handlers.ExitHandler;
@@ -106,9 +107,15 @@ public final class BTraceRuntimeAccess {
     return current != null ? current.getClientName(forClassName) : forClassName;
   }
 
-  public static ExtensionContext currentContext() {
+  /**
+   * Returns the context an extension is initialized with, for the script running on this thread.
+   *
+   * @param extensionPermissions the permissions the extension declares, which the context reports
+   * @return the context, or {@code null} if no script runs on this thread
+   */
+  public static ExtensionContext currentContext(PermissionSet extensionPermissions) {
     Delegate current = delegate;
-    return current != null ? current.currentContext() : null;
+    return current != null ? current.currentContext(extensionPermissions) : null;
   }
 
   public interface Delegate {
@@ -128,6 +135,6 @@ public final class BTraceRuntimeAccess {
 
     String getClientName(String forClassName);
 
-    ExtensionContext currentContext();
+    ExtensionContext currentContext(PermissionSet extensionPermissions);
   }
 }

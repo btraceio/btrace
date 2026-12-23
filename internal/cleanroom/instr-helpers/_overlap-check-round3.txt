@@ -1,0 +1,9 @@
+ClassFilter: 8 shared 6-word runs
+    boolean issensitivemethod string owner string name
+    boolean issubtypeof class clazz string typename
+    issensitivemethod string owner string name string
+    public static boolean issensitivemethod string owner
+    public static boolean issubtypeof class clazz
+    static boolean issensitivemethod string owner string
+    static boolean issubtypeof class clazz string
+    string owner string name string desc

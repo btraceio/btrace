@@ -1,0 +1,32 @@
+plugins {
+    id 'io.btrace.extension'
+    alias(libs.plugins.shadow)
+}
+
+compileJava {
+    sourceCompatibility = 8
+    targetCompatibility = 8
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }
+}
+
+btraceExtension {
+    id = 'btrace-threads'
+    name = 'BTrace Threads'
+    description = 'Stacks, deadlocks and counts of all threads of the traced JVM'
+    services = ['io.btrace.threads.ThreadsService']
+}
+
+dependencies {
+    apiCompileOnly project(':btrace-core')
+    apiCompileOnly 'org.jetbrains:annotations:26.1.0'
+    // the agent provides btrace-core on the bootstrap path
+    implCompileOnly project(':btrace-core')
+    testImplementation project(':btrace-core')
+    testImplementation libs.junit.jupiter
+}
+
+test {
+    useJUnitPlatform()
+}

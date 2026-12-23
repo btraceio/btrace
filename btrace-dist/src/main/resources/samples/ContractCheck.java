@@ -11,7 +11,7 @@ import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.core.annotations.ProbeMethodName;
 import io.btrace.core.annotations.Return;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Runtime behavioral contracts: latency budgets, call-rate limits, null-safety, and tagged
@@ -49,7 +49,7 @@ public class ContractCheck {
       @ProbeClassName String cls,
       @ProbeMethodName String method,
       @Duration long dur) {
-    contracts.checkLatency(strcat(cls, strcat(".", method)), dur, 500_000_000L);
+    contracts.checkLatency(concat(cls, concat(".", method)), dur, 500_000_000L);
   }
 
   // ==================== Null safety ====================
@@ -62,7 +62,7 @@ public class ContractCheck {
       @ProbeClassName String cls,
       @ProbeMethodName String method,
       @Return Object ret) {
-    contracts.checkNotNull(strcat(cls, strcat(".", method)), ret);
+    contracts.checkNotNull(concat(cls, concat(".", method)), ret);
   }
 
   // ==================== Tagged path comparison ====================

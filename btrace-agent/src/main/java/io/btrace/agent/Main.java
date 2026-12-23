@@ -20,6 +20,7 @@ import static io.btrace.core.Args.ALLOW_EXTENSIONS;
 import static io.btrace.core.Args.ALLOW_PRIVILEGED;
 import static io.btrace.core.Args.BOOT_CLASS_PATH;
 import static io.btrace.core.Args.CMD_QUEUE_LIMIT;
+import static io.btrace.core.Args.COMPAT;
 import static io.btrace.core.Args.CONFIG;
 import static io.btrace.core.Args.DEBUG;
 import static io.btrace.core.Args.DENY;
@@ -34,7 +35,6 @@ import static io.btrace.core.Args.HELP;
 import static io.btrace.core.Args.NO_SERVER;
 import static io.btrace.core.Args.OUTPUT;
 import static io.btrace.core.Args.PROBES;
-import static io.btrace.core.Args.PROBE_DESC_PATH;
 import static io.btrace.core.Args.SCRIPT;
 import static io.btrace.core.Args.SCRIPT_DIR;
 import static io.btrace.core.Args.SCRIPT_OUTPUT_DIR;
@@ -47,6 +47,7 @@ import static io.btrace.core.Args.TELEMETRY;
 import static io.btrace.core.Args.TRACK_RETRANSFORMS;
 import static io.btrace.core.Args.TRUSTED;
 
+import io.btrace.BTrace;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeAccess;
@@ -62,6 +63,7 @@ import io.btrace.core.extensions.ExtensionConfigurator;
 import io.btrace.core.extensions.ProbeConfiguration;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
+import io.btrace.extension.PermissionPolicy;
 import io.btrace.extension.impl.ExtensionBridgeImpl;
 import io.btrace.instr.BTraceProbeFactory;
 import io.btrace.instr.BTraceTransformer;
@@ -78,6 +80,8 @@ import java.lang.instrument.Instrumentation;
 import java.lang.instrument.UnmodifiableClassException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.file.Files;
@@ -329,12 +333,16 @@ public final class Main {
 
       // Load defaults from file-based permission policy first
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Loading permission policy");
-      io.btrace.extension.PermissionPolicy.get().loadFromDefaults();
+      PermissionPolicy.get().loadFromDefaults();
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Permission policy loaded");
       // Then parse and apply agent args (which override file policy)
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Parsing arguments");
       parseArgs();
       if (AGENT_DEBUG) System.err.println("[BTrace Agent] Arguments parsed");
+      String compatWarning = PermissionPolicy.get().compatWarning();
+      if (compatWarning != null) {
+        log.warn(compatWarning);
+      }
       Telemetry.fireAsync(argMap.get(TELEMETRY), readBTraceVersion(), agentMode);
       // settings are all built-up; set the logging system properties accordingly
       DebugSupport.initLoggers(settings.isDebug(), log);
@@ -979,15 +987,8 @@ public final class Main {
 
     List<String> scripts = new ArrayList<>();
     if (script != null) {
-      StringTokenizer tokenizer = new StringTokenizer(script, ":");
-      if (log.isDebugEnabled()) {
-        log.debug(
-            ((tokenizer.countTokens() == 1) ? "initial script is {}" : "initial scripts are {}"),
-            script);
-      }
-      while (tokenizer.hasMoreTokens()) {
-        scripts.add(tokenizer.nextToken());
-      }
+      scripts.addAll(StartupScriptReport.splitScripts(script));
+      log.debug("initial scripts: {}", scripts);
     }
     if (scriptDir != null) {
       File dir = new File(scriptDir);
@@ -1022,30 +1023,7 @@ public final class Main {
    * {@code help} stays a key of its own.
    */
   static ArgsMap parseAgentArgs(String args) {
-    if (args == null) {
-      args = "";
-    }
-    String[] pairs = KV_PATTERN.split(args);
-    ArgsMap map = new ArgsMap();
-    String listKey = null;
-    for (String s : pairs) {
-      int i = s.indexOf('=');
-      String key, value = "";
-      if (i != -1) {
-        key = s.substring(0, i).trim();
-        if (i + 1 < s.length()) {
-          value = s.substring(i + 1).trim();
-        }
-      } else if (listKey != null && !HELP.equals(s.trim())) {
-        map.put(listKey, map.get(listKey) + "," + s.trim());
-        continue;
-      } else {
-        key = s;
-      }
-      map.put(key, value);
-      listKey = LIST_VALUED_KEYS.contains(key) ? key : null;
-    }
-    return map;
+    return AgentArgsParser.parse(args, LIST_VALUED_KEYS, HELP);
   }
 
   private static void parseArgs() throws ClassNotFoundException {
@@ -1197,12 +1175,6 @@ public final class Main {
             }
             break;
           }
-        case PROBE_DESC_PATH:
-          {
-            settings.setProbeDescPath(!p.isEmpty() ? p : ".");
-            log.debug("probe descriptor path is {}", settings.getProbeDescPath());
-            break;
-          }
         case BOOT_CLASS_PATH:
           {
             settings.setBootClassPath(!p.isEmpty() ? p : "");
@@ -1212,31 +1184,24 @@ public final class Main {
         case GRANT:
           {
             if (!p.isEmpty()) {
-              settings.setGrantedPermissions(SharedSettings.parsePermissions(p));
-              AgentOptionWarnings.ineffectivePermission(GRANT, log);
+              PermissionPolicy.get()
+                  .grantPermissions(PermissionPolicy.parsePermissionList(GRANT, p));
+              log.debug("grant: {}", p);
             }
             break;
           }
         case DENY:
           {
             if (!p.isEmpty()) {
-              settings.setDeniedPermissions(SharedSettings.parsePermissions(p));
-              AgentOptionWarnings.ineffectivePermission(DENY, log);
-            }
-            break;
-          }
-        case GRANT_ALL:
-          {
-            if (!p.isEmpty()) {
-              settings.setGrantAll(Boolean.parseBoolean(p));
-              AgentOptionWarnings.ineffectivePermission(GRANT_ALL, log);
+              PermissionPolicy.get().denyPermissions(PermissionPolicy.parsePermissionList(DENY, p));
+              log.debug("deny: {}", p);
             }
             break;
           }
         case ALLOW_EXTENSIONS:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get().setAllowExtensionsCsv(p);
+              PermissionPolicy.get().setAllowExtensionsCsv(p);
               log.debug("allowExtensions: {}", p);
             }
             break;
@@ -1244,17 +1209,25 @@ public final class Main {
         case DENY_EXTENSIONS:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get().setDenyExtensionsCsv(p);
+              PermissionPolicy.get().setDenyExtensionsCsv(p);
               log.debug("denyExtensions: {}", p);
             }
             break;
           }
+        case COMPAT:
+          {
+            if (!p.isEmpty()) {
+              PermissionPolicy.get().setCompat(p);
+              log.debug("compat: {}", p);
+            }
+            break;
+          }
+        case GRANT_ALL: // alias of allowPrivileged
         case ALLOW_PRIVILEGED:
           {
             if (!p.isEmpty()) {
-              io.btrace.extension.PermissionPolicy.get()
-                  .setAllowPrivileged(Boolean.parseBoolean(p));
-              log.debug("allowPrivileged: {}", p);
+              PermissionPolicy.get().setAllowPrivileged(Boolean.parseBoolean(p));
+              log.debug("{}: {}", key, p);
             }
             break;
           }
@@ -1734,9 +1707,9 @@ public final class Main {
    * <p>Every client - local and remote alike - must get its own copy. A client's {@code SET_PARAMS}
    * command is applied by mutating its {@link ClientContext}'s settings in place, so handing out
    * the shared {@link SharedSettings#GLOBAL} instance lets one client's {@code debug}, {@code
-   * dumpDir}, {@code outputFile}, granted permissions and - most importantly - {@code trusted} flag
-   * leak into every other client and into the global transformer. {@code trusted} is deliberately
-   * non-downgrading, so such a leak is permanent for the lifetime of the agent.
+   * dumpDir}, {@code outputFile} and - most importantly - {@code trusted} flag leak into every
+   * other client and into the global transformer. {@code trusted} is deliberately non-downgrading,
+   * so such a leak is permanent for the lifetime of the agent.
    *
    * @param baseline the agent-wide settings to seed from
    * @return a new settings instance, independent of {@code baseline}
@@ -1802,60 +1775,18 @@ public final class Main {
   static void registerCoreOps() {
     try {
       MethodHandles.Lookup lookup = MethodHandles.lookup();
-      // --- Output ---
-      reg(lookup, "print", MethodType.methodType(void.class, String.class));
-      reg(lookup, "println", MethodType.methodType(void.class, String.class));
-      reg(lookup, "println", MethodType.methodType(void.class));
-      reg(lookup, "printf", MethodType.methodType(void.class, String.class, Object[].class));
-      // --- Strings ---
-      reg(lookup, "str", MethodType.methodType(String.class, Object.class));
-      reg(lookup, "str", MethodType.methodType(String.class, boolean.class));
-      reg(lookup, "str", MethodType.methodType(String.class, int.class));
-      reg(lookup, "str", MethodType.methodType(String.class, long.class));
-      reg(lookup, "str", MethodType.methodType(String.class, float.class));
-      reg(lookup, "str", MethodType.methodType(String.class, double.class));
-      reg(lookup, "concat", MethodType.methodType(String.class, String.class, String.class));
-      reg(
-          lookup,
-          "substr",
-          MethodType.methodType(String.class, String.class, int.class, int.class));
-      reg(lookup, "matches", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "startsWith", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "endsWith", MethodType.methodType(boolean.class, String.class, String.class));
-      reg(lookup, "length", MethodType.methodType(int.class, String.class));
-      // --- Numbers ---
-      reg(lookup, "abs", MethodType.methodType(long.class, long.class));
-      reg(lookup, "abs", MethodType.methodType(double.class, double.class));
-      reg(lookup, "min", MethodType.methodType(long.class, long.class, long.class));
-      reg(lookup, "max", MethodType.methodType(long.class, long.class, long.class));
-      reg(lookup, "min", MethodType.methodType(double.class, double.class, double.class));
-      reg(lookup, "max", MethodType.methodType(double.class, double.class, double.class));
-      // --- Time ---
-      reg(lookup, "timestamp", MethodType.methodType(long.class));
-      reg(lookup, "monotonic", MethodType.methodType(long.class));
-      // --- Threads ---
-      reg(lookup, "currentThread", MethodType.methodType(Thread.class));
-      reg(lookup, "threadName", MethodType.methodType(String.class, Thread.class));
-      reg(lookup, "threadId", MethodType.methodType(long.class, Thread.class));
-      // --- Stack ---
-      reg(lookup, "stackTrace", MethodType.methodType(String.class));
-      reg(lookup, "printStack", MethodType.methodType(void.class));
-      reg(lookup, "stackDepth", MethodType.methodType(int.class));
-      // --- Object ---
-      reg(lookup, "className", MethodType.methodType(String.class, Object.class));
-      reg(lookup, "identity", MethodType.methodType(int.class, Object.class));
-      reg(lookup, "size", MethodType.methodType(long.class, Object.class));
-      // --- Control ---
-      reg(lookup, "exit", MethodType.methodType(void.class, int.class));
+      for (Method m : BTrace.class.getDeclaredMethods()) {
+        int mod = m.getModifiers();
+        if (Modifier.isPublic(mod) && Modifier.isStatic(mod)) {
+          BTraceBootstrap.registerCoreOp(
+              m.getName(),
+              MethodType.methodType(m.getReturnType(), m.getParameterTypes()),
+              lookup.unreflect(m));
+        }
+      }
     } catch (Exception e) {
       throw new RuntimeException("BTrace core op registration failed", e);
     }
-  }
-
-  private static void reg(MethodHandles.Lookup lookup, String name, MethodType type)
-      throws NoSuchMethodException, IllegalAccessException {
-    BTraceBootstrap.registerCoreOp(
-        name, type, lookup.findStatic(io.btrace.BTrace.class, name, type));
   }
 
   private static void error(String msg) {

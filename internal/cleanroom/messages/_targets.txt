@@ -1,0 +1,1 @@
+btrace-core/src/main/resources/io/btrace/core/messages.properties (the entries listed in messages.spec.md only)

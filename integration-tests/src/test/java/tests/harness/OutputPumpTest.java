@@ -16,6 +16,7 @@
  */
 package tests.harness;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -145,5 +146,27 @@ class OutputPumpTest {
     assertFalse(completed, "skipped warning must not release or be treated as error");
     assertFalse(
         err.toString().contains("Server VM warning"), "skipped line not captured to stderr");
+  }
+
+  @Test
+  void skipsLauncherNotesAboutEnvironmentOptions() throws Exception {
+    FakeProcess p =
+        new FakeProcess(
+            "",
+            "NOTE: Picked up JDK_JAVA_OPTIONS: -Dx=1\n"
+                + "Picked up JAVA_TOOL_OPTIONS: -Dy=2\n"
+                + "Picked up _JAVA_OPTIONS: -Dz=3\n");
+    StringBuilder out = new StringBuilder();
+    StringBuilder err = new StringBuilder();
+    OutputPump.run(
+        p,
+        Completion.untilContains("never-appears"),
+        300L,
+        false,
+        Collections.<String>emptyList(),
+        Collections.<String>emptyList(),
+        out,
+        err);
+    assertEquals("", err.toString(), "launcher notes must not count as the client's stderr");
   }
 }

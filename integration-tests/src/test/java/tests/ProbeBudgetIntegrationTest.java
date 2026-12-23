@@ -871,9 +871,7 @@ public class ProbeBudgetIntegrationTest extends RuntimeTest {
                 "-cp",
                 getEventsClassPath(),
                 "-d",
-                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString(),
-                "-pd",
-                traceFile.getParentFile().getAbsolutePath()));
+                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString()));
     if (unattended) {
       arguments.add("-x");
     }
@@ -928,7 +926,7 @@ public class ProbeBudgetIntegrationTest extends RuntimeTest {
   private List<String> listDetachedProbes(int pid) throws IOException {
     File traceFile = locateTrace(QUIET_PROBE);
     assertNotNull(traceFile, "probe source is missing: " + QUIET_PROBE);
-    Client client = createClientForTests(traceFile.getParentFile().getAbsolutePath());
+    Client client = createClientForTests();
     List<String> probes = new ArrayList<>();
     try {
       client.attach(String.valueOf(pid), null, getEventsClassPath());

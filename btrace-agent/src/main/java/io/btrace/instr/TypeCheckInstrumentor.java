@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,13 +22,11 @@ import static org.objectweb.asm.Opcodes.INSTANCEOF;
 import org.objectweb.asm.MethodVisitor;
 
 /**
- * This class helps in inserting code whenever a type check (instanceof or checkcast) is done. The
- * code to insert on type check may be decided by derived class. By default, this class inserts code
- * to print message.
- *
- * @author A. Sundararajan
+ * Method visitor that lets subclasses emit code immediately before and after each type check
+ * instruction ({@code instanceof} and {@code checkcast}) in the instrumented method.
  */
 public class TypeCheckInstrumentor extends MethodInstrumentor {
+
   public TypeCheckInstrumentor(
       ClassLoader cl,
       MethodVisitor mv,
@@ -43,21 +41,20 @@ public class TypeCheckInstrumentor extends MethodInstrumentor {
 
   @Override
   public void visitTypeInsn(int opcode, String desc) {
-    boolean typeCheck = (opcode == CHECKCAST || opcode == INSTANCEOF);
-    if (typeCheck) {
+    if (opcode == CHECKCAST || opcode == INSTANCEOF) {
       onBeforeTypeCheck(opcode, desc);
-    }
-    super.visitTypeInsn(opcode, desc);
-    if (typeCheck) {
+      super.visitTypeInsn(opcode, desc);
       onAfterTypeCheck(opcode, desc);
+    } else {
+      super.visitTypeInsn(opcode, desc);
     }
   }
 
   protected void onBeforeTypeCheck(int opcode, String desc) {
-    asm.println("before type checking for " + desc);
+    asm.println("before type check for " + desc);
   }
 
   protected void onAfterTypeCheck(int opcode, String desc) {
-    asm.println("after type checking for " + desc);
+    asm.println("after type check for " + desc);
   }
 }

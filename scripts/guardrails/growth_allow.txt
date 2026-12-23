@@ -1,2 +1,3 @@
 # Main-source Java files allowed to grow past 1,000 lines (gate G13, principle P8).
 # Format: <path>  # reason. An entry for a file that is gone or no longer over the limit fails as stale.
+btrace-legacy-api/src/main/java/io/btrace/core/BTraceUtils.java  # generated signatures-only stub of the 533 methods of the old BTraceUtils API; one class by necessity

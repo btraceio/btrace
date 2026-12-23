@@ -20,8 +20,11 @@ import io.btrace.core.ArgsMap;
 import io.btrace.core.comm.CommandListener;
 import io.btrace.core.jfr.JfrEvent;
 import java.lang.instrument.Instrumentation;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import sun.reflect.CallerSensitive;
 import sun.reflect.Reflection;
@@ -129,7 +132,7 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
       // Always define the probe in a fresh, isolated ClassLoader parented to the app CL.
       // This makes the probe class unloadable once the probe's MethodHandles and its
       // BTraceProbe.probeClass reference are cleared on unregister, while allowing the
-      // probe to access BTraceUtils and other agent classes.
+      // probe to access the DSL and other agent classes.
       ClassLoader parent = BTraceRuntimeImpl_8.class.getClassLoader();
       if (parent == null) {
         parent = Thread.currentThread().getContextClassLoader();
@@ -148,26 +151,64 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
 
   @CallerSensitive
   @Override
-  public ClassLoader getCallerClassLoader(int stackDec) {
-    Class<?> c = Reflection.getCallerClass(stackDec + 1);
-    // Probe handlers run in the bootstrap CL as
-    // io.btrace.runtime.auxiliary.* classes (INDY dispatch).
-    // Skip that frame to find the real application caller, mirroring
-    // BTraceRuntimeImpl_9's StackWalker skip of auxiliary.* frames.
-    if (c != null && c.getName().startsWith("io.btrace.runtime.auxiliary.")) {
-      c = Reflection.getCallerClass(stackDec + 2);
-    }
-    return c != null ? c.getClassLoader() : null;
-  }
-
-  @CallerSensitive
-  @Override
   public Class<?> getCallerClass(int stackDec) {
     Class<?> c = Reflection.getCallerClass(stackDec + 1);
     if (c != null && c.getName().startsWith("io.btrace.runtime.auxiliary.")) {
       c = Reflection.getCallerClass(stackDec + 2);
     }
     return c;
+  }
+
+  @Override
+  public long processId() {
+    // JDK 8 has no ProcessHandle; the runtime bean's name is "<pid>@<host>" on HotSpot
+    String name = ManagementFactory.getRuntimeMXBean().getName();
+    int at = name.indexOf('@');
+    try {
+      return Long.parseLong(at > 0 ? name.substring(0, at) : name);
+    } catch (NumberFormatException e) {
+      return -1;
+    }
+  }
+
+  /**
+   * The current thread's frame classes in one stack walk. A {@code SecurityManager} subclass is
+   * only used for its {@code getClassContext()}; it is never installed.
+   */
+  private static final class FrameClasses extends SecurityManager {
+    Class<?>[] get() {
+      return getClassContext();
+    }
+  }
+
+  private static final FrameClasses FRAME_CLASSES = newFrameClasses();
+
+  private static FrameClasses newFrameClasses() {
+    try {
+      return new FrameClasses();
+    } catch (SecurityException e) { // swallow: an installed security manager forbids it; walk below
+      return null;
+    }
+  }
+
+  @CallerSensitive
+  @Override
+  protected Class<?>[] stackClasses() {
+    if (FRAME_CLASSES != null) {
+      // one walk; the first frames (FrameClasses, this runtime) are skipped by pickCaller
+      return FRAME_CLASSES.get();
+    }
+    // Reflection.getCallerClass(depth) walks from the top each time, so this costs O(depth^2)
+    List<Class<?>> classes = new ArrayList<>();
+    // depth 0 is Reflection itself
+    for (int depth = 1; ; depth++) {
+      Class<?> c = Reflection.getCallerClass(depth);
+      if (c == null) {
+        break;
+      }
+      classes.add(c);
+    }
+    return classes.toArray(new Class<?>[0]);
   }
 
   @Override

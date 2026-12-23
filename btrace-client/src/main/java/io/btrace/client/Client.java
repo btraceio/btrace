@@ -47,7 +47,6 @@ import io.btrace.core.comm.SocketKeepAlive;
 import io.btrace.core.comm.StatusCommand;
 import io.btrace.core.comm.WireProtocol;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -106,10 +105,11 @@ public class Client {
   private final boolean dumpClasses;
   // which directory we dump the .class files?
   private final String dumpDir;
-  private final String probeDescPath;
   private final String statsdDef;
   // Override path for the masked btrace.jar when classpath discovery is not available.
   private final String agentJarOverride;
+  // compat= for an agent this client loads; null for none
+  private volatile String compat;
 
   // connection state to the traced JVM
   private volatile Socket sock;
@@ -120,17 +120,12 @@ public class Client {
   private boolean disconnected = false;
 
   public Client(int port) {
-    this(port, null, ".", false, false, false, false, null, null, null);
-  }
-
-  public Client(int port, String probeDescPath) {
-    this(port, null, probeDescPath, false, false, false, false, null, null, null);
+    this(port, null, false, false, false, false, null, null, null);
   }
 
   public Client(
       int port,
       String outputFile,
-      String probeDescPath,
       boolean debug,
       boolean trackRetransforms,
       boolean trusted,
@@ -138,22 +133,12 @@ public class Client {
       String dumpDir,
       String statsdDef) {
     this(
-        port,
-        outputFile,
-        probeDescPath,
-        debug,
-        trackRetransforms,
-        trusted,
-        dumpClasses,
-        dumpDir,
-        statsdDef,
-        null);
+        port, outputFile, debug, trackRetransforms, trusted, dumpClasses, dumpDir, statsdDef, null);
   }
 
   public Client(
       int port,
       String outputFile,
-      String probeDescPath,
       boolean debug,
       boolean trackRetransforms,
       boolean trusted,
@@ -163,7 +148,6 @@ public class Client {
       String agentJarOverride) {
     this.port = port;
     this.outputFile = outputFile;
-    this.probeDescPath = probeDescPath;
     this.debug = debug;
     this.trusted = trusted;
     this.dumpClasses = dumpClasses;
@@ -171,6 +155,11 @@ public class Client {
     this.trackRetransforms = trackRetransforms;
     this.statsdDef = statsdDef;
     this.agentJarOverride = agentJarOverride;
+  }
+
+  /** Sets {@code compat=} for an agent this client loads; a running agent keeps its own. */
+  public void setCompat(String compat) {
+    this.compat = compat;
   }
 
   /**
@@ -433,7 +422,11 @@ public class Client {
     return createV1Protocol(socket);
   }
 
+  @SuppressWarnings("deprecation") // V1 stays supported until it is removed
   private WireProtocol createV1Protocol(Socket socket) throws IOException {
+    log.warn(
+        "Connected to the agent with the deprecated V1 protocol (Java serialization). V1 will be"
+            + " removed in a future release; use V2, the default, with a BTrace 3.x agent.");
     InputStream in = socket.getInputStream();
     OutputStream out = socket.getOutputStream();
     return new JavaSerializationProtocol(in, out);
@@ -615,47 +608,9 @@ public class Client {
         Thread.currentThread().setContextClassLoader(prevCl);
         System.setProperty("java.class.path", prevSysCp);
       }
-      if (classes == null) {
-        log.error("btrace compilation for script {} failed!", fileName);
-        return null;
-      }
-
-      int size = classes.size();
-      if (size != 1) {
-        log.error("no classes or more than one class in script {}", fileName);
-        return null;
-      }
-      String name = classes.keySet().iterator().next();
-      byte[] code = classes.get(name);
-      if (log.isDebugEnabled()) {
-        log.debug("compiled {}", fileName);
-      }
-      return code;
+      return ScriptBytes.onlyClass(classes, fileName);
     } else if (fileName.endsWith(".class")) {
-      int codeLen = (int) file.length();
-      byte[] code = new byte[codeLen];
-      try {
-        if (log.isDebugEnabled()) {
-          log.debug("reading {}", fileName);
-        }
-        try (FileInputStream fis = new FileInputStream(file)) {
-          int off = 0;
-          int len = 0;
-          do {
-            len = fis.read(code, off, codeLen - off);
-            if (len > -1) {
-              off += len;
-            }
-          } while (off < codeLen && len != -1);
-        }
-        if (log.isDebugEnabled()) {
-          log.debug("read {}", fileName);
-        }
-        return code;
-      } catch (IOException exp) {
-        err.println(exp.getMessage());
-        return null;
-      }
+      return ScriptBytes.readClassFile(file, err);
     } else {
       err.println("BTrace script has to be a .java or a .class");
       return null;
@@ -725,22 +680,7 @@ public class Client {
       Thread.currentThread().setContextClassLoader(prevCl);
       System.setProperty("java.class.path", prevSysCp);
     }
-    if (classes == null) {
-      log.error("btrace compilation for script {} failed!", scriptName);
-      return null;
-    }
-
-    int size = classes.size();
-    if (size != 1) {
-      log.error("no classes or more than one class in script {}", scriptName);
-      return null;
-    }
-    String name = classes.keySet().iterator().next();
-    byte[] code = classes.get(name);
-    if (log.isDebugEnabled()) {
-      log.debug("compiled {}", scriptName);
-    }
-    return code;
+    return ScriptBytes.onlyClass(classes, scriptName);
   }
 
   /**
@@ -836,6 +776,13 @@ public class Client {
         if (log.isDebugEnabled()) {
           log.debug("skipping loadAgent, agent already active");
         }
+        if (compat != null) {
+          System.err.println(
+              "[BTrace] --compat "
+                  + compat
+                  + " has no effect: the agent is already running and keeps the policy it was"
+                  + " started with");
+        }
         return;
       }
 
@@ -852,6 +799,9 @@ public class Client {
       }
       if (trusted) {
         agentArgs = appendAgentArg(agentArgs, Args.TRUSTED, "true");
+      }
+      if (compat != null) {
+        agentArgs = appendAgentArg(agentArgs, Args.COMPAT, compat);
       }
       if (dumpClasses) {
         agentArgs = appendAgentArg(agentArgs, Args.DUMP_CLASSES, "true");
@@ -876,41 +826,23 @@ public class Client {
       if (cmdQueueLimit != null) {
         agentArgs = appendAgentArg(agentArgs, Args.CMD_QUEUE_LIMIT, cmdQueueLimit);
       }
-      agentArgs = appendAgentArg(agentArgs, Args.PROBE_DESC_PATH, probeDescPath);
 
       // Pass-through selected system properties as agent system props via "$" args
       // so the agent can read them at startup. These become system properties in the target JVM.
-      String manifestLibs = System.getProperty("btrace.feature.manifestLibs");
-      String sysAppendJar = System.getProperty("btrace.system.appendJar");
-      String allowExternalLibs = System.getProperty("btrace.allowExternalLibs");
-      String testSkipLibs = System.getProperty("btrace.test.skipLibs");
-      if (manifestLibs != null && !manifestLibs.isEmpty()) {
-        if (manifestLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.feature.manifestLibs must not contain ','");
+      for (String prop :
+          new String[] {
+            "btrace.feature.manifestLibs",
+            "btrace.system.appendJar",
+            "btrace.allowExternalLibs",
+            "btrace.test.skipLibs"
+          }) {
+        String value = System.getProperty(prop);
+        if (value != null && !value.isEmpty()) {
+          if (value.indexOf(',') >= 0) {
+            throw new IllegalArgumentException("System property " + prop + " must not contain ','");
+          }
+          agentArgs = appendAgentArg(agentArgs, "$" + prop, value);
         }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.feature.manifestLibs", manifestLibs);
-      }
-      if (sysAppendJar != null && !sysAppendJar.isEmpty()) {
-        if (sysAppendJar.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.system.appendJar must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.system.appendJar", sysAppendJar);
-      }
-      if (allowExternalLibs != null && !allowExternalLibs.isEmpty()) {
-        if (allowExternalLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.allowExternalLibs must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.allowExternalLibs", allowExternalLibs);
-      }
-      if (testSkipLibs != null && !testSkipLibs.isEmpty()) {
-        if (testSkipLibs.indexOf(',') >= 0) {
-          throw new IllegalArgumentException(
-              "System property btrace.test.skipLibs must not contain ','");
-        }
-        agentArgs = appendAgentArg(agentArgs, "$btrace.test.skipLibs", testSkipLibs);
       }
       if (log.isDebugEnabled()) {
         log.debug("agent args: {}", agentArgs);
@@ -1279,7 +1211,6 @@ public class Client {
       settings.put(SharedSettings.DUMP_DIR_KEY, dumpClasses ? dumpDir : "");
       settings.put(SharedSettings.TRACK_RETRANSFORMS_KEY, trackRetransforms);
       settings.put(SharedSettings.TRUSTED_KEY, trusted);
-      settings.put(SharedSettings.PROBE_DESC_PATH_KEY, probeDescPath);
       settings.put(SharedSettings.OUTPUT_FILE_KEY, outputFile);
 
       protocol.write(new SetSettingsCommand(settings));

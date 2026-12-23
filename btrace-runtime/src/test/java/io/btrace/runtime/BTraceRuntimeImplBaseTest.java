@@ -44,22 +44,19 @@ class BTraceRuntimeImplBaseTest {
     assertClearInterleaving(
         "speculation", (manager, queue) -> assertTrue(manager.speculation() >= 0));
 
-    BTraceRuntimeImplBase.SpeculativeQueueManager speculateManager =
-        new BTraceRuntimeImplBase.SpeculativeQueueManager();
+    SpeculativeQueueManager speculateManager = new SpeculativeQueueManager();
     int speculateId = speculateManager.speculation();
     assertClearInterleaving(
         speculateManager, "speculate", (manager, queue) -> manager.speculate(speculateId));
 
-    BTraceRuntimeImplBase.SpeculativeQueueManager commitManager =
-        new BTraceRuntimeImplBase.SpeculativeQueueManager();
+    SpeculativeQueueManager commitManager = new SpeculativeQueueManager();
     int commitId = commitManager.speculation();
     commitManager.speculate(commitId);
     commitManager.send(new MessageCommand("buffered"), new CommandQueue(16));
     assertClearInterleaving(
         commitManager, "commit", (manager, queue) -> manager.commit(commitId, queue));
 
-    BTraceRuntimeImplBase.SpeculativeQueueManager discardManager =
-        new BTraceRuntimeImplBase.SpeculativeQueueManager();
+    SpeculativeQueueManager discardManager = new SpeculativeQueueManager();
     int discardId = discardManager.speculation();
     discardManager.speculate(discardId);
     assertClearInterleaving(
@@ -301,13 +298,11 @@ class BTraceRuntimeImplBaseTest {
 
   private static void assertClearInterleaving(String operation, SpeculativeOperation action)
       throws Exception {
-    assertClearInterleaving(new BTraceRuntimeImplBase.SpeculativeQueueManager(), operation, action);
+    assertClearInterleaving(new SpeculativeQueueManager(), operation, action);
   }
 
   private static void assertClearInterleaving(
-      BTraceRuntimeImplBase.SpeculativeQueueManager manager,
-      String operation,
-      SpeculativeOperation action)
+      SpeculativeQueueManager manager, String operation, SpeculativeOperation action)
       throws Exception {
     CommandQueue queue = new CommandQueue(16);
     CountDownLatch mutationPaused = new CountDownLatch(1);
@@ -356,6 +351,6 @@ class BTraceRuntimeImplBaseTest {
   }
 
   private interface SpeculativeOperation {
-    void apply(BTraceRuntimeImplBase.SpeculativeQueueManager manager, CommandQueue queue);
+    void apply(SpeculativeQueueManager manager, CommandQueue queue);
   }
 }

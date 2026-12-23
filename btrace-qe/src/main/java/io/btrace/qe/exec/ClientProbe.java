@@ -39,7 +39,6 @@ public final class ClientProbe {
         new Client(
             target.assignedPort(),
             null,
-            ".",
             false,
             false,
             false,

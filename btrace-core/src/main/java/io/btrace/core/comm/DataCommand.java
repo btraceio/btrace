@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,18 +17,31 @@
 package io.btrace.core.comm;
 
 /**
- * Command that carries arbitrary "result/output" data.
- *
- * @author A. Sundararajan
+ * Base class for commands that carry output data from a script to the client, such as numbers,
+ * maps, tables and messages. Each data command has an optional name that is used as a heading when
+ * the command is printed.
  */
 public abstract class DataCommand extends Command implements PrintableCommand {
+  /** The name of this data command; may be {@code null}. */
   protected String name;
 
+  /**
+   * Creates a data command.
+   *
+   * @param type the command type
+   * @param name the name used as a heading when printed; may be {@code null}
+   * @param urgent whether the command is urgent
+   */
   public DataCommand(byte type, String name, boolean urgent) {
     super(type, urgent);
     this.name = name;
   }
 
+  /**
+   * Returns the name of this data command.
+   *
+   * @return the name, or {@code null} if none was given
+   */
   public String getName() {
     return name;
   }

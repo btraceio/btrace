@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.HandlerRepository;
-import io.btrace.core.extensions.Permission;
 import io.btrace.runtime.IndyDispatcher;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.MethodHandle;
@@ -30,7 +29,6 @@ import java.lang.invoke.MethodType;
 import java.lang.invoke.MutableCallSite;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -103,11 +101,6 @@ public class HandlerRepositoryImplTest {
       }
 
       @Override
-      public Iterable<OnProbe> onprobes() {
-        return Collections.emptyList();
-      }
-
-      @Override
       public Class<?> register(BTraceRuntime.Impl rt, BTraceTransformer t) {
         return probeClass;
       }
@@ -153,11 +146,6 @@ public class HandlerRepositoryImplTest {
 
       @Override
       public void applyArgs(ArgsMap argsMap) {}
-
-      @Override
-      public Set<Permission> getRequiredPermissions() {
-        return Collections.emptySet();
-      }
     };
   }
 

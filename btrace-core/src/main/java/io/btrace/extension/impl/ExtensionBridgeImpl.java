@@ -22,6 +22,7 @@ import io.btrace.extension.ExtensionBridge;
 import io.btrace.extension.ExtensionDescriptorDTO;
 import io.btrace.extension.ExtensionLoader;
 import io.btrace.extension.ExtensionRegistry;
+import io.btrace.extension.ImplementationPermissions;
 import io.btrace.extension.PermissionPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +56,12 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
 
   @Override
   public Class<?> getExtensionClass(String serviceClassName) throws Exception {
+    return getExtensionClass(serviceClassName, false);
+  }
+
+  @Override
+  public Class<?> getExtensionClass(String serviceClassName, boolean rewrittenProbe)
+      throws Exception {
     // 1) Locate the providing extension
     ExtensionDescriptorDTO ext = loader.findExtensionForService(serviceClassName);
     if (ext == null) {
@@ -71,8 +78,9 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
           ext.isLoaded());
     }
 
-    // 2) Enforce policy (deny list / privileged requirements, declared or found in the code)
-    String blocked = linkBlockReason(loader, ext);
+    // 2) Enforce the extension policy, the only permission gate, against what the extension
+    // declares and what its code is found to need
+    String blocked = linkBlockReason(loader, ext, rewrittenProbe);
     if (blocked != null) {
       return fallbackInterface(ext, serviceClassName, blocked);
     }
@@ -124,63 +132,124 @@ public final class ExtensionBridgeImpl implements ExtensionBridge {
    * <p>The manifest declaration is the packager's word, so before an extension links on it the
    * implementation bytecode is read (once per extension, see {@link
    * ExtensionLoader#implementationPermissions}) and the extension is held to what its code needs:
-   * one that uses a privileged permission it does not declare, or whose code cannot be read, is
-   * privileged whatever its manifest says. A refusal is recorded in {@link ExtensionRegistry}, and
-   * so is a warning for a mismatched extension the policy allows anyway; both reach the client.
+   * the policy is applied again to the declared permissions together with those the code uses, so
+   * {@code deny=} and {@code grant=} cover undeclared permissions too. An extension whose code
+   * cannot be read needs {@code allowExtensions} or {@code allowPrivileged}, since no {@code
+   * grant=} can be known to cover it. A refusal is recorded in {@link ExtensionRegistry}, and so is
+   * a warning for a mismatched extension the policy allows anyway; both reach the client.
    *
    * @return why the implementation must not be linked, or {@code null} if it may be
    */
   public static String linkBlockReason(ExtensionLoader loader, ExtensionDescriptorDTO ext) {
+    return linkBlockReason(loader, ext, false);
+  }
+
+  /**
+   * Like {@link #linkBlockReason(ExtensionLoader, ExtensionDescriptorDTO)}, for a given probe.
+   *
+   * <p>Under {@code compat=btrace2} an extension whose manifest was written by permission rules
+   * older than 3.1.0 is not refused because its code reads environment variables or triggers GC:
+   * those rules did not report {@code ENVIRONMENT} or {@code JVM_CONTROL}. It links with a warning
+   * instead.
+   *
+   * @param rewrittenProbe whether the probe linking the extension carries {@link
+   *     io.btrace.extension.RewrittenProbe}
+   * @return why the implementation must not be linked, or {@code null} if it may be
+   */
+  public static String linkBlockReason(
+      ExtensionLoader loader, ExtensionDescriptorDTO ext, boolean rewrittenProbe) {
     String id = ext.getId();
     PermissionPolicy policy = PermissionPolicy.get();
-    if (policy.isExplicitlyDenied(id)) {
-      return blocked(id, "Blocked by policy (denyExtensions)");
-    }
-    boolean allowed = policy.isAllowPrivileged() || policy.isExplicitlyAllowed(id);
-    if (requiresPrivileged(ext) && !allowed) {
+    PermissionSet declared =
+        ext.getRequiredPermissions() != null ? ext.getRequiredPermissions() : PermissionSet.empty();
+    String reason = policy.blockReason(id, declared, rewrittenProbe);
+    if (reason != null) {
       // Blocked on its own declaration; what the code needs cannot change that, so the
       // implementation is not read.
-      return blocked(id, "Blocked privileged extension. Required=" + ext.getRequiredPermissions());
+      return blocked(id, reason);
     }
-    String mismatch = loader.implementationPermissions(ext).mismatch();
+    ImplementationPermissions impl = loader.implementationPermissions(ext);
+    String mismatch = impl.mismatch();
     if (mismatch == null) {
       return null;
     }
-    if (!allowed) {
-      return blocked(
-          id,
+    if (impl.isVerified()) {
+      PermissionSet excused = excusedUnderCompat(policy, ext, impl);
+      PermissionSet effective = declared;
+      for (Permission p : impl.detected()) {
+        if (!excused.has(p)) {
+          effective = effective.with(p);
+        }
+      }
+      if (!excused.isEmpty()) {
+        warnOnce(
+            id,
+            "built before 3.1.0, its code uses "
+                + excused
+                + ", which its manifest could not declare; linked because compat="
+                + PermissionPolicy.COMPAT_BTRACE2
+                + " is on. Rebuild it with the 3.1.0 extension plugin");
+      }
+      reason = policy.blockReason(id, effective, rewrittenProbe);
+      if (reason == null && excused.size() == impl.undeclared().size()) {
+        return null;
+      }
+    } else if (!policy.isAllowPrivileged() && !policy.isExplicitlyAllowed(id)) {
+      reason =
           "Blocked privileged extension. Required="
-              + ext.getRequiredPermissions()
-              + ". "
-              + mismatch);
+              + declared
+              + "; allow it with allowExtensions="
+              + id;
+    }
+    if (reason != null) {
+      return blocked(id, reason + ". " + mismatch);
     }
     String warning = mismatch + "; linked because the permission policy allows it";
     if (!warning.equals(ExtensionRegistry.getExtensionWarnings().get(id))) {
-      log.warn("Extension {}: {}. Declared={}", id, warning, ext.getRequiredPermissions());
+      log.warn("Extension {}: {}. Declared={}", id, warning, declared);
       ExtensionRegistry.registerExtensionWarning(id, warning);
     }
     return null;
   }
 
+  /**
+   * The undeclared permissions that {@code compat=btrace2} excuses: {@code ENVIRONMENT} and {@code
+   * JVM_CONTROL} of an extension whose manifest predates the rules that report them.
+   */
+  private static PermissionSet excusedUnderCompat(
+      PermissionPolicy policy, ExtensionDescriptorDTO ext, ImplementationPermissions impl) {
+    PermissionSet excused = PermissionSet.empty();
+    if (!policy.isCompatBTrace2() || ext.getPermissionRules() >= 2) {
+      return excused;
+    }
+    for (Permission p : impl.undeclared()) {
+      if (p == Permission.ENVIRONMENT || p == Permission.JVM_CONTROL) {
+        excused = excused.with(p);
+      }
+    }
+    return excused;
+  }
+
+  private static void warnOnce(String extensionId, String warning) {
+    if (!warning.equals(ExtensionRegistry.getExtensionWarnings().get(extensionId))) {
+      log.warn("Extension {}: {}", extensionId, warning);
+      ExtensionRegistry.registerExtensionWarning(extensionId, warning);
+    }
+  }
+
   private static String blocked(String extensionId, String reason) {
     // Called for every call site that links the extension; report a given refusal once.
     if (!reason.equals(ExtensionRegistry.getFailedExtensions().get(extensionId))) {
-      log.warn(
-          "Not linking extension {}: {}. Allow via allowExtensions or allowPrivileged.",
-          extensionId,
-          reason);
+      log.warn("Not linking extension {}: {}", extensionId, reason);
       ExtensionRegistry.registerFailedExtension(extensionId, reason);
     }
     return reason;
   }
 
-  private static boolean requiresPrivileged(ExtensionDescriptorDTO ext) {
-    PermissionSet required = ext.getRequiredPermissions();
-    if (required == null) return false;
-    for (Permission p : required) {
-      if (p.isPrivileged()) return true;
-    }
-    return false;
+  @Override
+  public PermissionSet getExtensionPermissions(String serviceClassName) {
+    ExtensionDescriptorDTO ext = loader.findExtensionForService(serviceClassName);
+    return ext != null ? ext.getRequiredPermissions() : PermissionSet.empty();
   }
 
   private Class<?> fallbackInterface(

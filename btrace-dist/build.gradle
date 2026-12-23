@@ -19,6 +19,12 @@ repositories {
 def distBase = layout.buildDirectory.dir("resources/main").get().asFile.absolutePath
 def distTarget = "${distBase}/v${project.version}"
 def libsDir = new File("${distTarget}/libs")
+// Shipped next to every distribution and inside every published jar: the Apache license, the NOTICE
+// naming the files that remain under GPLv2 with the Classpath Exception, and that license's text.
+def legalFiles = ['LICENSE', 'NOTICE', 'LICENSE-GPLv2-CPE.txt'].collect { rootProject.file(it) }
+// The licenses of the third-party libraries btrace.jar bundles. Shipped next to the distribution and
+// in META-INF of btrace.jar, so the published jar and the fat agent carry it too.
+def thirdPartyNotices = file('src/main/resources/LICENSE-3RD-PARTY.txt')
 
 def includes = [:]
 
@@ -110,6 +116,13 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+    // Lanterna's sources jar, attached to each GitHub release as the LGPL-3.0 source of the
+    // Lanterna classes btrace.jar bundles
+    lanternaSources {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
 }
 
 dependencies {
@@ -117,6 +130,7 @@ dependencies {
     implementation project(':btrace-client')
     implementation project(':btrace-compiler')
     bootstrapInputs project(':btrace-agent')
+    lanternaSources("com.googlecode.lanterna:lanterna:${libs.versions.lanterna.get()}:sources")
 
     testImplementation platform(libs.junit)
     testImplementation libs.junit.jupiter
@@ -136,6 +150,11 @@ sourceSets {
     main {
         output.resourcesDir = file("${distTarget}")
     }
+}
+// LICENSE itself has a copy in src/main/resources; NOTICE and the GPL text are kept only at the root
+processResources {
+    from(rootProject.file('NOTICE'))
+    from(rootProject.file('LICENSE-GPLv2-CPE.txt'))
 }
 artifacts {
     archives file("${distTarget}/libs/btrace.jar")
@@ -190,7 +209,6 @@ task prepareAgentClassdata(type: Copy) {
         include 'io/btrace/libs/org/jctools/**/*.class'
         include 'io/btrace/agent/**/*.class'
         include 'io/btrace/instr/**/*.class'
-        include 'io/btrace/instr/jaxb.index'  // Required for JAXB probe descriptor loading
         include 'io/btrace/runtime/**/*.class'
         include 'io/btrace/extension/**/*.class'
         // core/comm is in the shared section, where the agent loader's findClass looks next
@@ -206,8 +224,10 @@ task prepareAgentClassdata(type: Copy) {
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
         exclude 'io/btrace/runtime/ModuleExports*.class'
+        exclude 'io/btrace/runtime/PrivilegedCalls*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
+        exclude 'io/btrace/extension/RewrittenProbe.class'
         exclude 'io/btrace/extension/processor/**'
         exclude 'META-INF/**'
         rename { name -> name.endsWith('.class') ? name.replace('.class', '.classdata') : name }
@@ -253,8 +273,10 @@ task prepareClientClassdata(type: Copy) {
         exclude 'io/btrace/runtime/Indy*.class'
         exclude 'io/btrace/runtime/ExtensionIndy*.class'
         exclude 'io/btrace/runtime/ModuleExports*.class'
+        exclude 'io/btrace/runtime/PrivilegedCalls*.class'
         exclude 'io/btrace/runtime/auxiliary/Auxiliary*.class'
         exclude 'io/btrace/extension/ExtensionBridge.class'
+        exclude 'io/btrace/extension/RewrittenProbe.class'
         exclude 'io/btrace/extension/processor/**'
         exclude 'META-INF/**'
         rename { name -> name.endsWith('.class') ? name.replace('.class', '.classdata') : name }
@@ -300,12 +322,31 @@ task prepareSharedClassdata(type: Copy) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+// Task to prepare the compile section: the BTraceUtils stub (btrace-legacy-api), read only by the
+// script compiler. No class loader loads this section.
+task prepareCompileClassdata(type: Copy) {
+    group 'Build'
+    description 'Prepare the compile-only BTraceUtils stub with .classdata extension'
+    dependsOn project(':btrace-legacy-api').tasks.jar
+
+    into "${maskedJarTmpDir}/compile"
+
+    from(provider { zipTree(project(':btrace-legacy-api').tasks.jar.archiveFile) }) {
+        include 'io/btrace/core/BTraceUtils*.class'
+        rename { name -> name.replace('.class', '.classdata') }
+    }
+}
+
 def bootIncludes = {
     if (it.directory) {
         return true
     }
     if (it.path.endsWith('.jar')) {
         return true
+    }
+    // the BTraceUtils stub is compile-only (prepareCompileClassdata), never a root class
+    if (it.path.startsWith('io/btrace/core/BTraceUtils')) {
+        return false
     }
     if (it.path.startsWith('io/btrace/core/')) {
         if (it.path == 'io/btrace/core/Messages.class'
@@ -328,8 +369,10 @@ def bootIncludes = {
         }
         return true
     }
-    // Include BTrace flat DSL class — needed by javac when compiling scripts
-    if (it.path == 'io/btrace/BTrace.class') {
+    // Include BTrace flat DSL class — needed by javac when compiling scripts — and the
+    // package-private helpers its methods call
+    if (it.path == 'io/btrace/BTrace.class' || it.path == 'io/btrace/DslStrings.class'
+            || it.path == 'io/btrace/ProbeSite.class') {
         return true
     }
     if (it.path.startsWith('META-INF/services')) {
@@ -343,6 +386,10 @@ def bootIncludes = {
         }
         // ModuleExports opens JDK packages to an extension's loader; ExtensionIndy calls it
         if (it.path.startsWith('io/btrace/runtime/ModuleExports')) {
+            return true
+        }
+        // PrivilegedCalls wraps extension service calls; ExtensionIndy calls it under a security manager
+        if (it.path.startsWith('io/btrace/runtime/PrivilegedCalls')) {
             return true
         }
         // BTraceBootstrap is the BSM for flat DSL INVOKEDYNAMIC calls; must be visible
@@ -359,6 +406,10 @@ def bootIncludes = {
     }
     // Include ExtensionBridge interface (referenced by ExtensionIndy)
     if (it.path == 'io/btrace/extension/ExtensionBridge.class') {
+        return true
+    }
+    // Include the RewrittenProbe annotation (ExtensionIndy reads it from probe classes)
+    if (it.path == 'io/btrace/extension/RewrittenProbe.class') {
         return true
     }
     // Include slf4j for bootstrap classes (DebugSupport needs it)
@@ -393,7 +444,7 @@ task btraceJar(type: Jar) {
     archiveClassifier.set('')
     destinationDirectory = libsDir
 
-    dependsOn prepareAgentClassdata, prepareClientClassdata, prepareSharedClassdata
+    dependsOn prepareAgentClassdata, prepareClientClassdata, prepareSharedClassdata, prepareCompileClassdata
     dependsOn project(':btrace-boot').tasks.jar
     dependsOn bootstrapJar
 
@@ -406,7 +457,6 @@ task btraceJar(type: Jar) {
     from(zipTree(bootstrapJar.archiveFile)) {
         include '**/*.class'
         include 'META-INF/services/**'
-        include '**/jaxb.index'  // Required for JAXB probe descriptor loading
         exclude 'io/btrace/core/comm/**'
         // Include annotations in bootstrap (needed by ExtensionIndy at runtime)
         // Exclude manifest from bootstrap jar
@@ -428,7 +478,6 @@ task btraceJar(type: Jar) {
         from("${maskedJarTmpDir}/agent") {
             include '**/*.classdata'
             include '**/messages.properties'
-            include '**/jaxb.index'  // Required for JAXB probe descriptor loading
         }
     }
 
@@ -447,7 +496,14 @@ task btraceJar(type: Jar) {
         }
     }
 
-    // 6. Include extensions in root (needed by bootstrap)
+    // 6. The compile section: the BTraceUtils stub, read only by the script compiler
+    into('META-INF/btrace/compile') {
+        from("${maskedJarTmpDir}/compile") {
+            include '**/*.classdata'
+        }
+    }
+
+    // 7. Include extensions in root (needed by bootstrap)
     // Note: Messages class is NOT included in bootstrap - it uses ResourceBundle.getBundle()
     // with Messages.class.getClassLoader() which returns null for bootstrap classes,
     // causing NPE. Messages is only in agent/client sections where classloader is non-null.
@@ -469,6 +525,12 @@ task btraceJar(type: Jar) {
             // `java -jar btrace.jar -l` lists JVMs through jvmstat (ignored by JDK 8)
             'Add-Exports': 'jdk.internal.jvmstat/sun.jvmstat.monitor'
         )
+    }
+
+    // The fat agent copies this jar's entries, so it carries these too
+    into('META-INF') {
+        from(legalFiles)
+        from(thirdPartyNotices)
     }
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -561,6 +623,14 @@ task copyExtensions(type: Sync) {
 }
 
 gradle.projectsEvaluated {
+    tasks.named('releaseAssets').configure { t ->
+        releaseExtensionProjects.each { extensionProjectPath ->
+            t.dependsOn("${extensionProjectPath}:packageExtension")
+            t.from(project(extensionProjectPath).layout.buildDirectory.dir('distributions')) {
+                include "*-${project.version}-extension.zip"
+            }
+        }
+    }
     tasks.named('copyExtensions').configure { t ->
         releaseExtensionProjects.each { extensionProjectPath ->
             def extensionProject = project(extensionProjectPath)
@@ -569,6 +639,59 @@ gradle.projectsEvaluated {
                 include "*-extension.zip"
             }
         }
+    }
+}
+
+// The files the release attaches to its GitHub release and attests (release.yml), so that
+// `btracex install gh:btraceio/btrace@v<version>` and `btracex verifier install` can fetch them:
+// each release extension zip, the attestation verifier bundle, the sources jar of the LGPL-3.0
+// Lanterna library btrace.jar bundles, and SHA256SUMS over all of them.
+// It fails when the verifier hash pinned in this build's btracex differs from the bundle shipped.
+def releaseAssetsDir = layout.buildDirectory.dir('release-assets')
+def verifierPin = project(':btrace-client').layout.buildDirectory.file(
+        'generated/verifier-pin/io/btrace/extcli/verifier.properties')
+task releaseAssets(type: Sync) {
+    group 'Distribution'
+    description 'Collects the extension zips, the verifier bundle, the Lanterna sources jar and SHA256SUMS for the GitHub release'
+    dependsOn ':btrace-verify:btraceVerifyZip', ':btrace-client:generateVerifierPin'
+    into releaseAssetsDir
+    from(project(':btrace-verify').layout.buildDirectory.dir('verifier')) {
+        include "btrace-verify-${project.version}.zip"
+    }
+    from(configurations.lanternaSources)
+    doLast {
+        def dir = releaseAssetsDir.get().asFile
+        def sha = { File f ->
+            def md = java.security.MessageDigest.getInstance('SHA-256')
+            f.withInputStream { s ->
+                byte[] buf = new byte[65536]
+                int n
+                while ((n = s.read(buf)) > 0) {
+                    md.update(buf, 0, n)
+                }
+            }
+            md.digest().collect { String.format('%02x', it & 0xff) }.join()
+        }
+        def files = dir.listFiles().findAll { it.name != 'SHA256SUMS' }.sort { it.name }
+        def extensionCount = files.count { it.name.endsWith('-extension.zip') }
+        if (extensionCount != releaseExtensionProjects.size()) {
+            throw new GradleException("Expected ${releaseExtensionProjects.size()} extension zips, found ${extensionCount} in ${dir}")
+        }
+        def lanternaSourcesJar = "lanterna-${libs.versions.lanterna.get()}-sources.jar"
+        if (!files.any { it.name == lanternaSourcesJar }) {
+            throw new GradleException("No ${lanternaSourcesJar} in ${dir}: LICENSE-3RD-PARTY.txt names it as the source of the Lanterna classes btrace.jar bundles")
+        }
+        def verifier = files.find { it.name == "btrace-verify-${project.version}.zip" }
+        if (verifier == null) {
+            throw new GradleException("No btrace-verify-${project.version}.zip in ${dir}")
+        }
+        def pin = new Properties()
+        verifierPin.get().asFile.withInputStream { pin.load(it) }
+        if (pin.getProperty('sha256') != sha(verifier) || pin.getProperty('asset') != verifier.name) {
+            throw new GradleException("btracex pins ${pin.getProperty('asset')} ${pin.getProperty('sha256')}, but the release ships ${verifier.name} ${sha(verifier)}")
+        }
+        new File(dir, 'SHA256SUMS').text = files.collect { "${sha(it)}  ${it.name}\n" }.join()
+        logger.lifecycle("[release] ${files.size()} release assets and SHA256SUMS in ${dir}")
     }
 }
 
@@ -730,8 +853,10 @@ build.dependsOn buildSdkmanZip, buildZip, buildTgz, buildDeb, buildRpm
 // them would make this assert only that the list equals itself, and the ids and the project paths
 // are different identifier spaces.
 def publishedExtensionIds = [
-    'btrace-contracts', 'btrace-gpu-bridge', 'btrace-jmx', 'btrace-jvmstat', 'btrace-llm-trace',
-    'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-statsd', 'btrace-utils'
+    'btrace-appaccess', 'btrace-classloader', 'btrace-contracts', 'btrace-dump', 'btrace-env',
+    'btrace-gpu-bridge', 'btrace-jfr', 'btrace-jmx', 'btrace-jvmcontrol', 'btrace-jvmstat', 'btrace-llm-trace',
+    'btrace-memory', 'btrace-metrics', 'btrace-otel', 'btrace-rag-quality', 'btrace-reflection',
+    'btrace-statsd', 'btrace-sysprops', 'btrace-threads', 'btrace-utils'
 ]
 
 task verifyEmbeddedExtensions {
@@ -753,7 +878,7 @@ task verifyEmbeddedExtensions {
                 'update releaseExtensionProjects and publishedExtensionIds together.')
         }
         // GPLv2 code must travel with its license and attribution, and BTrace's own with its
-        def required = ['META-INF/LICENSE', 'META-INF/NOTICE'] +
+        def required = ['META-INF/LICENSE', 'META-INF/NOTICE', 'META-INF/LICENSE-3RD-PARTY.txt'] +
             ['btrace-jvmstat', 'btrace-jmx'].collectMany { id ->
                 ["META-INF/btrace-extensions/${id}/LICENSE".toString(),
                  "META-INF/btrace-extensions/${id}/NOTICE".toString()]
@@ -770,6 +895,56 @@ task verifyEmbeddedExtensions {
 
 tasks.matching { it.name.startsWith('publishBtracePublicationTo') }.configureEach {
     dependsOn verifyEmbeddedExtensions
+}
+
+// Every class in btrace.jar that is not BTrace's own must belong to a package that
+// LICENSE-3RD-PARTY.txt lists on a "Packages:" line, so a new library cannot ship without its
+// license. Relocated packages count under their original names.
+def verifyThirdPartyNotices = tasks.register('verifyThirdPartyNotices') {
+    group = 'verification'
+    description = 'Checks that LICENSE-3RD-PARTY.txt covers every third-party class in btrace.jar'
+    dependsOn btraceJar
+    def jarFile = btraceJar.archiveFile
+    def lanternaSourcesJar = "lanterna-${libs.versions.lanterna.get()}-sources.jar"
+    inputs.property('lanternaSourcesJar', lanternaSourcesJar)
+    inputs.file(thirdPartyNotices)
+    inputs.file(jarFile)
+    doLast {
+        def listed = thirdPartyNotices.readLines()
+            .findAll { it.startsWith('Packages:') }
+            .collectMany { it.substring('Packages:'.length()).split(',')*.trim().findAll { it } }
+            .collect { it.replace('.', '/') + '/' }
+        def unlisted = new TreeSet<String>()
+        new java.util.zip.ZipFile(jarFile.get().asFile).withCloseable { z ->
+            z.entries().each { e ->
+                def name = e.name
+                if (!name.endsWith('.class') && !name.endsWith('.classdata')) {
+                    return
+                }
+                name = name.replaceFirst('^META-INF/btrace/[a-z]+/', '').replaceFirst('^io/btrace/libs/(agent/)?', '')
+                if (name.startsWith('io/btrace/') || !name.contains('/') || listed.any { name.startsWith(it) }) {
+                    return
+                }
+                unlisted << name.substring(0, name.lastIndexOf('/')).replace('/', '.')
+            }
+        }
+        // LGPL-3.0 needs clear directions to the source of the exact version bundled
+        if (!thirdPartyNotices.text.contains(lanternaSourcesJar)) {
+            throw new GradleException("${thirdPartyNotices.name} does not name ${lanternaSourcesJar}, " +
+                'the source of the Lanterna version btrace.jar bundles. Update its Lanterna entry.')
+        }
+        if (unlisted) {
+            throw new GradleException("btrace.jar bundles packages ${thirdPartyNotices.name} does not cover: " +
+                "${unlisted}. List the library and its license there before bundling it.")
+        }
+        logger.lifecycle("[dist] Third-party notices cover ${listed.collect { it.replace('/', '.') - ~/\.$/ }.join(', ')}")
+    }
+}
+tasks.named('check') {
+    dependsOn verifyThirdPartyNotices
+}
+tasks.matching { it.name.startsWith('publishBtracePublicationTo') }.configureEach {
+    dependsOn verifyThirdPartyNotices
 }
 
 // Maven Central validates a release deployment and rejects a component without a signed
@@ -801,12 +976,29 @@ tasks.register('verifyBtracePublication') {
         }
         // A jar that exists but is empty passes Central and helps nobody: require the script API
         def sources = find('-sources.jar')
-        if (sources != null && !entriesOf(sources).contains('io/btrace/core/BTraceUtils.java')) {
-            failures << "${sources.name} does not contain io/btrace/core/BTraceUtils.java"
+        if (sources != null && !entriesOf(sources).contains('io/btrace/BTrace.java')) {
+            failures << "${sources.name} does not contain io/btrace/BTrace.java"
         }
         def javadoc = find('-javadoc.jar')
-        if (javadoc != null && !entriesOf(javadoc).contains('io/btrace/core/BTraceUtils.html')) {
-            failures << "${javadoc.name} does not contain io/btrace/core/BTraceUtils.html"
+        if (javadoc != null && !entriesOf(javadoc).contains('io/btrace/BTrace.html')) {
+            failures << "${javadoc.name} does not contain io/btrace/BTrace.html"
+        }
+        // Every published jar carries the license texts and the NOTICE that names the GPL files
+        ['.jar', '-sources.jar', '-javadoc.jar'].each { suffix ->
+            def jar = find(suffix)
+            if (jar != null) {
+                def entries = entriesOf(jar)
+                legalFiles.each { legal ->
+                    if (!entries.contains('META-INF/' + legal.name)) {
+                        failures << "${jar.name} does not contain META-INF/${legal.name}"
+                    }
+                }
+            }
+        }
+        // and the main jar also the licenses of the libraries it bundles
+        def mainJar = find('.jar')
+        if (mainJar != null && !entriesOf(mainJar).contains('META-INF/' + thirdPartyNotices.name)) {
+            failures << "${mainJar.name} does not contain META-INF/${thirdPartyNotices.name}"
         }
         if (failures) {
             throw new GradleException('io.btrace:btrace is not publishable to Maven Central:\n  ' + failures.join('\n  '))
@@ -1066,9 +1258,11 @@ sdkman {
 // The companions Maven Central requires for io.btrace:btrace. Sources: the modules whose classes
 // the published jar carries (the embedded extensions publish their own sources as
 // io.btrace:<id>). Javadoc: btrace-core, the API that scripts and extensions compile against
-// (io.btrace.BTrace, BTraceUtils, the annotations and the extension SPI).
+// (io.btrace.BTrace, the annotations and the extension SPI). The sources include the BTraceUtils
+// stub of btrace-legacy-api.
 def publishedSourceProjects = [
-    ':btrace-boot', ':btrace-core', ':btrace-runtime', ':btrace-compiler', ':btrace-agent', ':btrace-client'
+    ':btrace-boot', ':btrace-core', ':btrace-runtime', ':btrace-compiler', ':btrace-agent', ':btrace-client',
+    ':btrace-legacy-api'
 ]
 // Their source sets and javadoc task are read below, so they must be evaluated first
 publishedSourceProjects.each { evaluationDependsOn(it) }
@@ -1092,6 +1286,9 @@ tasks.register('btraceSourcesJar', Jar) {
             }
         }
     }
+    into('META-INF') {
+        from(legalFiles)
+    }
 }
 tasks.register('btraceJavadocJar', Jar) {
     group = 'Documentation'
@@ -1102,6 +1299,9 @@ tasks.register('btraceJavadocJar', Jar) {
     destinationDirectory.set(layout.buildDirectory.dir('publication-jars'))
     dependsOn ':btrace-core:javadoc'
     from({ project(':btrace-core').tasks.javadoc.destinationDir })
+    into('META-INF') {
+        from(legalFiles)
+    }
 }
 
 publishing {
@@ -1161,11 +1361,13 @@ def addPomDetails(node, name) {
     def licenseNode = licensesNode.appendNode('license')
     licenseNode.appendNode('name', 'The Apache License, Version 2.0')
     licenseNode.appendNode('url', 'https://www.apache.org/licenses/LICENSE-2.0.txt')
-    // the embedded btrace-jvmstat and btrace-jmx extensions
+    // the embedded btrace-jvmstat and btrace-jmx extensions, and the BTraceUtils compatibility stub
     def gplNode = licensesNode.appendNode('license')
     gplNode.appendNode('name', 'GNU General Public License, version 2, with the Classpath Exception')
     gplNode.appendNode('url', 'https://openjdk.org/legal/gplv2+ce.html')
-    gplNode.appendNode('comments', 'Applies to the embedded btrace-jvmstat and btrace-jmx extensions')
+    gplNode.appendNode('comments',
+            'Applies to the embedded btrace-jvmstat and btrace-jmx extensions and to the'
+                    + ' io.btrace.core.BTraceUtils compatibility class')
 
     def developerNode = node.appendNode('developers').appendNode('developer')
     developerNode.appendNode('id', 'jbachorik')

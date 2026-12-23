@@ -1,0 +1,10 @@
+started:        2026-12-20T10:37:46Z
+finished:       2026-12-20T10:37:55Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.4XaIbS1iE3 (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/instr/TypeCheckInstrumentor.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/instr/TypeCheckInstrumentor.prompt.md sha256=209e480a0c6e928d592f8c9ad2dd4ff41fbad3d7d808c310f942eb33232a30dd
+reply:          internal/cleanroom/instr/TypeCheckInstrumentor.output.md sha256=806aaddaf2e0853bc2f4486b5207a4568293a85eecac7fd310a585e1fc6c8523

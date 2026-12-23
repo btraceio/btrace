@@ -1,0 +1,651 @@
+# Output of 2026-12-21-tier-a-floor-lines.py at cf2889eb, the 90 tier C files
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceProbeSupport.java: 4 of 158 counted lines; longest run 2 (lines 293-298)
+- field or local variable declaration: 1
+- control structure line: 1
+- statement: 2
+
+field or local variable declaration:
+      293  boolean enteredHere = BTraceRuntime.enter();
+
+control structure line:
+      130  for (OnMethod om : onMethods) {
+
+statement:
+      298  BTraceRuntime.leave();
+      311  if (!enteredHere) BTraceRuntime.enter();
+
+## btrace-agent/src/main/java/io/btrace/instr/Constants.java: 4 of 83 counted lines; longest run 2 (lines 54-55)
+- class declaration: 1
+- field or local variable declaration: 3
+
+class declaration:
+       51  public abstract class Constants {
+
+field or local variable declaration:
+       54  public static final String CONSTRUCTOR = "<init>";
+       55  public static final String CLASS_INITIALIZER = "<clinit>";
+      156  public static final Pattern REGEX_SPECIFIER = Pattern.compile("/.+/");
+
+## btrace-agent/src/main/java/io/btrace/instr/LastFrameAtOffsetVisitor.java: 4 of 64 counted lines; longest run 2 (lines 63-67)
+- method or constructor declaration: 3
+- call passed to super: 1
+
+method or constructor declaration:
+       67  public void visitIntInsn(int opcode, int operand) {
+      105  public void visitJumpInsn(int opcode, Label label) {
+      141  public void visitMaxs(int maxStack, int maxLocals) {
+
+call passed to super:
+       63  super.visitInsn(opcode);
+
+## btrace-agent/src/main/java/io/btrace/instr/ObjectAllocInstrumentor.java: 4 of 40 counted lines; longest run 2 (lines 69-70)
+- class declaration: 1
+- method or constructor declaration: 1
+- call passed to super: 1
+- control structure line: 1
+
+class declaration:
+       32  public class ObjectAllocInstrumentor extends MethodInstrumentor {
+
+method or constructor declaration:
+       69  public void visitTypeInsn(int opcode, String desc) {
+
+call passed to super:
+       73  super.visitTypeInsn(opcode, desc);
+
+control structure line:
+       70  if (opcode == NEW) {
+
+## btrace-compiler/src/test/resources/HistoProbe.java: 4 of 13 counted lines; longest run 3 (lines 15-17)
+- field or local variable declaration: 1
+- control structure line: 1
+- statement: 2
+
+field or local variable declaration:
+       10  private static Map<String, AtomicInteger> histo = newHashMap();
+
+control structure line:
+       15  if (ai == null) {
+
+statement:
+       16  ai = newAtomicInteger(1);
+       17  put(histo, cn, ai);
+
+## btrace-core/src/main/java/io/btrace/core/comm/v2/BinaryDataCommand.java: 4 of 15 counted lines; longest run 4 (lines 49-54)
+- return or throw of a single name: 1
+- method or constructor declaration: 2
+- one-word assignment: 1
+
+return or throw of a single name:
+       50  return name;
+
+method or constructor declaration:
+       49  public String getName() {
+       53  public void setName(String name) {
+
+one-word assignment:
+       54  this.name = name;
+
+## btrace-core/src/main/java/io/btrace/core/extensions/ExternalType.java: 4 of 32 counted lines; longest run 2 (lines 39-40)
+- annotation: 4
+
+annotation:
+       39  @Retention(RetentionPolicy.RUNTIME)
+       40  @Target(ElementType.TYPE)
+       50  @Retention(RetentionPolicy.RUNTIME)
+       51  @Target(ElementType.METHOD)
+
+## btrace-agent/src/main/java/io/btrace/instr/InstrumentUtils.java: 3 of 71 counted lines; longest run 1 (lines 118-118)
+- method or constructor declaration: 2
+- statement: 1
+
+method or constructor declaration:
+      118  public static String arrayDescriptorFor(int typeCode) {
+      138  public static ClassWriter newClassWriter() {
+
+statement:
+      129  reader.accept(visitor, flags);
+
+## btrace-agent/src/main/java/io/btrace/instr/MethodCallInstrumentor.java: 3 of 25 counted lines; longest run 1 (lines 28-28)
+- class declaration: 1
+- statement: 2
+
+class declaration:
+       28  public class MethodCallInstrumentor extends MethodInstrumentor {
+
+statement:
+       52  onBeforeCallMethod(opcode, owner, name, desc);
+       54  onAfterCallMethod(opcode, owner, name, desc);
+
+## btrace-dist/src/main/resources/samples/Sizeof.java: 3 of 10 counted lines; longest run 3 (lines 36-38)
+- annotation: 1
+- statement: 2
+
+annotation:
+       36  @OnMethod(
+
+statement:
+       37  clazz = "javax.swing.JComponent",
+       38  method = "<init>"
+
+## btrace-agent/src/main/java/io/btrace/instr/Assembler.java: 2 of 246 counted lines; longest run 1 (lines 87-87)
+- statement: 2
+
+statement:
+       87  } else if (value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE) {
+       89  } else if (value >= Short.MIN_VALUE && value <= Short.MAX_VALUE) {
+
+## btrace-agent/src/main/java/io/btrace/instr/MethodEntryInstrumentor.java: 2 of 15 counted lines; longest run 1 (lines 28-28)
+- class declaration: 1
+- method or constructor declaration: 1
+
+class declaration:
+       28  public class MethodEntryInstrumentor extends MethodInstrumentor {
+
+method or constructor declaration:
+       46  protected void onMethodEntry() {
+
+## btrace-agent/src/main/java/io/btrace/instr/Preprocessor.java: 2 of 1130 counted lines; longest run 1 (lines 158-158)
+- method or constructor declaration: 1
+- field or local variable declaration: 1
+
+method or constructor declaration:
+      791  public void visitMaxs(int maxStack, int maxLocals) {
+
+field or local variable declaration:
+      158  private static final String BTRACE_COUNTER_PREFIX = "btrace.";
+
+## btrace-core/src/main/java/io/btrace/ProbeSite.java: 2 of 23 counted lines; longest run 1 (lines 39-39)
+- field or local variable declaration: 2
+
+field or local variable declaration:
+       39  StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+       52  StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+
+## btrace-core/src/main/java/io/btrace/core/comm/DisconnectCommand.java: 2 of 18 counted lines; longest run 1 (lines 40-40)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       40  protected void write(ObjectOutput out) throws IOException {
+       46  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/HeartbeatCommand.java: 2 of 13 counted lines; longest run 1 (lines 48-48)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       48  protected void write(ObjectOutput out) throws IOException {
+       53  protected void read(ObjectInput in) throws IOException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/ListFailedExtensionsCommand.java: 2 of 31 counted lines; longest run 1 (lines 62-62)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       62  protected void write(ObjectOutput out) throws IOException {
+       71  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/ListProbesCommand.java: 2 of 23 counted lines; longest run 1 (lines 51-51)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       51  protected void write(ObjectOutput out) throws IOException {
+       60  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/ReconnectCommand.java: 2 of 15 counted lines; longest run 1 (lines 41-41)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       41  protected void write(ObjectOutput out) throws IOException {
+       47  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/RetransformClassNotification.java: 2 of 15 counted lines; longest run 1 (lines 42-42)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       42  protected void write(ObjectOutput out) throws IOException {
+       47  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/RetransformationStartNotification.java: 2 of 14 counted lines; longest run 1 (lines 44-44)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       44  protected void write(ObjectOutput out) throws IOException {
+       50  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/SetSettingsCommand.java: 2 of 24 counted lines; longest run 1 (lines 47-47)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       47  protected void write(ObjectOutput out) throws IOException {
+       56  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/StatusCommand.java: 2 of 17 counted lines; longest run 1 (lines 38-38)
+- method or constructor declaration: 2
+
+method or constructor declaration:
+       38  protected void write(ObjectOutput out) throws IOException {
+       44  protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
+
+## btrace-core/src/main/java/io/btrace/core/extensions/PermissionSet.java: 2 of 73 counted lines; longest run 2 (lines 213-214)
+- method or constructor declaration: 1
+- control structure line: 1
+
+method or constructor declaration:
+      213  public boolean equals(Object obj) {
+
+control structure line:
+      214  if (this == obj) {
+
+## btrace-core/src/main/java/io/btrace/extension/RewrittenProbe.java: 2 of 4 counted lines; longest run 2 (lines 32-33)
+- annotation: 2
+
+annotation:
+       32  @Retention(RetentionPolicy.RUNTIME)
+       33  @Target(ElementType.TYPE)
+
+## btrace-dist/src/main/resources/samples/AllMethods.java: 2 of 9 counted lines; longest run 2 (lines 38-39)
+- annotation: 1
+- statement: 1
+
+annotation:
+       38  @OnMethod(
+
+statement:
+       39  clazz = "/javax\\.swing\\..*/",
+
+## btrace-dist/src/main/resources/samples/AllMethods1.java: 2 of 9 counted lines; longest run 2 (lines 34-35)
+- annotation: 1
+- statement: 1
+
+annotation:
+       34  @OnMethod(
+
+statement:
+       35  clazz = "/javax\\.swing\\..*/",
+
+## btrace-dist/src/main/resources/samples/LogTracer.java: 2 of 9 counted lines; longest run 1 (lines 47-47)
+- annotation: 1
+- statement: 1
+
+annotation:
+       47  @OnMethod(
+
+statement:
+       49  method = "log"
+
+## integration-tests/src/test/java/resources/Issue888RuntimeHardeningTarget.java: 2 of 31 counted lines; longest run 1 (lines 28-28)
+- method or constructor declaration: 1
+- field or local variable declaration: 1
+
+method or constructor declaration:
+       28  public static void main(String[] args) throws Exception {
+
+field or local variable declaration:
+       53  MBeanServer server = ManagementFactory.getPlatformMBeanServer();
+
+## benchmarks/agent-benchmark/src/jmh/java/benchmark/BTraceBench.java: 1 of 163 counted lines; longest run 1 (lines 285-285)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      285  public static void main(String[] args) throws Exception {
+
+## benchmarks/instrumentation-backends/src/jmh/java/io/btrace/instr/ColdStart.java: 1 of 138 counted lines; longest run 1 (lines 64-64)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       64  public static void main(String[] args) throws Exception {
+
+## benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/ClassFilterBenchmark.java: 1 of 49 counted lines; longest run 1 (lines 87-87)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       87  public static void main(String[] args) throws Exception {
+
+## benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/OnMethodTemplateBenchmark.java: 1 of 31 counted lines; longest run 1 (lines 60-60)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       60  public static void main(String[] args) throws Exception {
+
+## benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/ProbeLoadingBenchmark.java: 1 of 31 counted lines; longest run 1 (lines 64-64)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       64  public static void main(String[] args) throws Exception {
+
+## benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StatsdBenchmark.java: 1 of 25 counted lines; longest run 1 (lines 70-70)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       70  public static void main(String[] args) throws Exception {
+
+## benchmarks/runtime-benchmarks/src/jmh/java/io/btrace/bench/StringOpBenchmark.java: 1 of 37 counted lines; longest run 1 (lines 77-77)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       77  public static void main(String[] args) throws Exception {
+
+## btrace-agent/src/main/java/io/btrace/agent/ControlServer.java: 1 of 90 counted lines; longest run 1 (lines 104-104)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      104  public void close() throws IOException {
+
+## btrace-agent/src/main/java/io/btrace/agent/PreparedModeCredentials.java: 1 of 139 counted lines; longest run 1 (lines 119-119)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      119  public void close() throws IOException {
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceClassWriter.java: 1 of 40 counted lines; longest run 1 (lines 83-83)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       83  protected String getCommonSuperClass(String type1, String type2) {
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceProbeNode.java: 1 of 253 counted lines; longest run 1 (lines 146-146)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      146  public void visit(String name, Object value) {
+
+## btrace-agent/src/main/java/io/btrace/instr/BTraceTransformer.java: 1 of 190 counted lines; longest run 1 (lines 67-67)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       67  private static boolean isSensitiveClass(String name) {
+
+## btrace-agent/src/main/java/io/btrace/instr/IndyScanner.java: 1 of 30 counted lines; longest run 1 (lines 52-52)
+- one-word assignment: 1
+
+one-word assignment:
+       52  this.className = className;
+
+## btrace-agent/src/main/java/io/btrace/instr/LinkerInstrumentor.java: 1 of 78 counted lines; longest run 1 (lines 120-120)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      120  public void visitMaxs(int maxStack, int maxLocals) {
+
+## btrace-agent/src/main/java/io/btrace/instr/MethodEntryExitInstrumentor.java: 1 of 13 counted lines; longest run 1 (lines 41-41)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       41  protected void onMethodReturn(int opcode) {
+
+## btrace-agent/src/main/java/io/btrace/instr/ProbeDump.java: 1 of 11 counted lines; longest run 1 (lines 27-27)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       27  public static void main(String[] args) throws Exception {
+
+## btrace-agent/src/main/java/io/btrace/instr/ProbePackageMigrator.java: 1 of 238 counted lines; longest run 1 (lines 455-455)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      455  public void visit(String name, Object value) {
+
+## btrace-agent/src/main/java/io/btrace/instr/ProbeUpgradeVisitor_1_2.java: 1 of 82 counted lines; longest run 1 (lines 54-54)
+- call passed to super: 1
+
+call passed to super:
+       54  super.visit(version, access, name, signature, superName, interfaces);
+
+## btrace-agent/src/test/java/io/btrace/instr/InstrumentorTestBase.java: 1 of 233 counted lines; longest run 1 (lines 202-202)
+- call passed to super: 1
+
+call passed to super:
+      202  super.visit(version, access, name, signature, superName, interfaces);
+
+## btrace-agent/src/test/java/io/btrace/instr/StackTrackingMethodVisitorTest.java: 1 of 56 counted lines; longest run 1 (lines 91-91)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       91  public void visitMaxs(int maxStack, int maxLocals) {
+
+## btrace-agent/src/test/java/io/btrace/instr/ValueBytecodeCharacterizationTest.java: 1 of 185 counted lines; longest run 1 (lines 95-95)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       95  public void visitIntInsn(int opcode, int operand) {
+
+## btrace-agent/src/test/java/resources/Main.java: 1 of 19 counted lines; longest run 1 (lines 25-25)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       25  public static void main(String[] args) throws Exception {
+
+## btrace-agent/src/test/java/resources/issues/BTRACE256.java: 1 of 15 counted lines; longest run 1 (lines 22-22)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       22  public static void main(String[] args) throws Exception {
+
+## btrace-boot/src/main/java/io/btrace/boot/Loader.java: 1 of 98 counted lines; longest run 1 (lines 76-76)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       76  public static void premain(String args, Instrumentation inst) {
+
+## btrace-boot/src/main/java/io/btrace/boot/MaskedClassLoader.java: 1 of 93 counted lines; longest run 1 (lines 255-255)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      255  public void close() throws IOException {
+
+## btrace-client/src/main/java/io/btrace/client/Doctor.java: 1 of 446 counted lines; longest run 1 (lines 631-631)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      631  public void close() throws IOException {
+
+## btrace-client/src/main/java/io/btrace/client/ProbePrinter.java: 1 of 23 counted lines; longest run 1 (lines 33-33)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       33  public static void main(String[] args) throws Exception {
+
+## btrace-client/src/main/java/io/btrace/extcli/Main.java: 1 of 98 counted lines; longest run 1 (lines 29-29)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       29  public static void main(String[] args) throws Exception {
+
+## btrace-compiler/src/main/java/io/btrace/compiler/CompilerClassWriter.java: 1 of 30 counted lines; longest run 1 (lines 61-61)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       61  protected String getCommonSuperClass(String type1, String type2) {
+
+## btrace-compiler/src/main/java/io/btrace/compiler/MaskedJavaFileManager.java: 1 of 68 counted lines; longest run 1 (lines 167-167)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      167  public void close() throws IOException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/BinaryWireProtocol.java: 1 of 43 counted lines; longest run 1 (lines 118-118)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      118  public void close() throws IOException {
+
+## btrace-core/src/main/java/io/btrace/core/comm/JavaSerializationProtocol.java: 1 of 55 counted lines; longest run 1 (lines 138-138)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      138  public void close() throws IOException {
+
+## btrace-core/src/test/java/io/btrace/core/comm/JavaSerializationProtocolLeakTest.java: 1 of 19 counted lines; longest run 1 (lines 45-45)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       45  public void close() throws IOException {
+
+## btrace-core/src/test/java/io/btrace/core/comm/ProtocolNegotiatorTest.java: 1 of 146 counted lines; longest run 1 (lines 189-189)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      189  public boolean markSupported() {
+
+## btrace-core/src/test/java/io/btrace/extension/processor/CompileTestHarness.java: 1 of 128 counted lines; longest run 1 (lines 231-231)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      231  public OutputStream openOutputStream() {
+
+## btrace-dist/src/test/resources/external-type-processor-smoke/extension-src/example/ExternalTypeSmoke.java: 1 of 36 counted lines; longest run 1 (lines 8-8)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+        8  public static void main(String[] args) throws Exception {
+
+## btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/RuntimeInfoServiceImpl.java: 1 of 28 counted lines; longest run 1 (lines 38-38)
+- statement: 1
+
+statement:
+       38  return Runtime.getRuntime().availableProcessors();
+
+## btrace-qe/src/targets/java/qe/targets/AttachDemoTarget.java: 1 of 27 counted lines; longest run 1 (lines 36-36)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       36  public static void main(String[] args) throws Exception {
+
+## btrace-qe/src/targets/java/qe/targets/DeafTarget.java: 1 of 9 counted lines; longest run 1 (lines 25-25)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       25  public static void main(String[] args) throws Exception {
+
+## btrace-qe/src/targets/java/qe/targets/ExitAfterReadyTarget.java: 1 of 9 counted lines; longest run 1 (lines 25-25)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       25  public static void main(String[] args) throws Exception {
+
+## btrace-qe/src/targets/java/qe/targets/SteadyStateTarget.java: 1 of 33 counted lines; longest run 1 (lines 31-31)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       31  public static void main(String[] args) throws Exception {
+
+## btrace-runtime/src/main/java/io/btrace/runtime/BTraceRuntimeAccessImpl.java: 1 of 146 counted lines; longest run 1 (lines 213-213)
+- return or throw of a single name: 1
+
+return or throw of a single name:
+      213  return runtime;
+
+## btrace-runtime/src/main/java11/io/btrace/runtime/BTraceRuntimeImpl_11.java: 1 of 140 counted lines; longest run 1 (lines 189-189)
+- statement: 1
+
+statement:
+      189  throw new SecurityException("unsafe defineClass");
+
+## btrace-runtime/src/main/java9/io/btrace/runtime/BTraceRuntimeImpl_9.java: 1 of 86 counted lines; longest run 1 (lines 115-115)
+- statement: 1
+
+statement:
+      115  throw new SecurityException("unsafe defineClass");
+
+## demos/01-oneliner/OrderServiceApp.java: 1 of 42 counted lines; longest run 1 (lines 34-34)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       34  public static void main(String[] args) throws Exception {
+
+## demos/04-llm-trace/LlmTicketApp.java: 1 of 42 counted lines; longest run 1 (lines 44-44)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       44  public static void main(String[] args) throws Exception {
+
+## demos/05-rag-and-inference/RagSearchApp.java: 1 of 59 counted lines; longest run 1 (lines 31-31)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       31  public static void main(String[] args) throws Exception {
+
+## demos/06-ai-assistant/checkout-service/CheckoutServiceApp.java: 1 of 81 counted lines; longest run 1 (lines 35-35)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       35  public static void main(String[] args) throws Exception {
+
+## demos/07-production-safe-attach/HotLoopApp.java: 1 of 25 counted lines; longest run 1 (lines 27-27)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       27  public static void main(String[] args) throws Exception {
+
+## docs/tutorials/demo/DemoApp.java: 1 of 42 counted lines; longest run 1 (lines 37-37)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       37  public static void main(String[] args) throws Exception {
+
+## docs/tutorials/demo/LlmDemoApp.java: 1 of 42 counted lines; longest run 1 (lines 44-44)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       44  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/BudgetLoopTarget.java: 1 of 30 counted lines; longest run 1 (lines 31-31)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       31  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/FailingTarget.java: 1 of 13 counted lines; longest run 1 (lines 24-24)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       24  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/IgnoreStopApp.java: 1 of 11 counted lines; longest run 1 (lines 28-28)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       28  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/Main.java: 1 of 33 counted lines; longest run 1 (lines 28-28)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       28  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/MainJdkApi.java: 1 of 27 counted lines; longest run 1 (lines 36-36)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       36  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/MetaspaceTarget.java: 1 of 12 counted lines; longest run 1 (lines 31-31)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       31  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/MultiReturnTarget.java: 1 of 15 counted lines; longest run 1 (lines 21-21)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       21  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/resources/ThreadSpawner.java: 1 of 17 counted lines; longest run 1 (lines 20-20)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       20  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/java/tests/harness/StallCaptureTest.java: 1 of 138 counted lines; longest run 1 (lines 243-243)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+      243  public static void main(String[] args) throws Exception {
+
+## integration-tests/src/test/resources/sourcelaunch/HelloSource.java: 1 of 4 counted lines; longest run 1 (lines 18-18)
+- method or constructor declaration: 1
+
+method or constructor declaration:
+       18  public static void main(String[] args) throws Exception {
+

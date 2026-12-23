@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,44 +21,85 @@ import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+/**
+ * Carries text printed by a tracing script from the agent to the client, which prints it exactly as
+ * sent. A message may carry the time at which it was produced and may be urgent, in which case the
+ * client flushes its output right after printing it.
+ */
 public class MessageCommand extends DataCommand {
-  private static final ThreadLocal<SimpleDateFormat> DATE_FORMAT =
-      ThreadLocal.withInitial(() -> new SimpleDateFormat("HH:mm:ss:SSS"));
+  private static final long serialVersionUID = 1L;
+
+  private static final String TIME_PATTERN = "HH:mm:ss:SSS";
+
+  private static final ThreadLocal<DateFormat> DATE_FORMAT =
+      new ThreadLocal<DateFormat>() {
+        @Override
+        protected DateFormat initialValue() {
+          return new SimpleDateFormat(TIME_PATTERN);
+        }
+      };
 
   private long time;
   private String msg;
 
+  /**
+   * Creates a non-urgent message.
+   *
+   * @param time milliseconds since the epoch, or 0 for no time
+   * @param msg the message text, may be {@code null}
+   */
   public MessageCommand(long time, String msg) {
     this(time, msg, false);
   }
 
+  /**
+   * Creates a message.
+   *
+   * @param time milliseconds since the epoch, or 0 for no time
+   * @param msg the message text, may be {@code null}
+   * @param urgent whether the client should flush its output after printing it
+   */
   public MessageCommand(long time, String msg, boolean urgent) {
     super(MESSAGE, null, urgent);
     this.time = time;
     this.msg = msg;
   }
 
+  /**
+   * Creates a non-urgent message without a time.
+   *
+   * @param msg the message text, may be {@code null}
+   */
   public MessageCommand(String msg) {
-    this(msg, false);
+    this(0L, msg, false);
   }
 
+  /**
+   * Creates a message without a time.
+   *
+   * @param msg the message text, may be {@code null}
+   * @param urgent whether the client should flush its output after printing it
+   */
   public MessageCommand(String msg, boolean urgent) {
     this(0L, msg, urgent);
   }
 
-  /**
-   * Creates a message holding one complete line of text, appending the line separator unless the
-   * text already ends with a line break. Use it for diagnostics that are not probe output, since
-   * message text is printed as is.
-   */
-  public static MessageCommand line(String msg) {
-    return new MessageCommand(terminated(msg));
+  /** Creates an empty, non-urgent message without a time; used when reading from a stream. */
+  protected MessageCommand() {
+    this(0L, null, false);
   }
 
-  /** Returns {@code msg} ending with a line break, appending the line separator if needed. */
+  /**
+   * Returns the message terminated by a line break.
+   *
+   * @param msg the message, may be {@code null}
+   * @return {@code msg} when it is {@code null} or already ends with a newline; otherwise {@code
+   *     msg} followed by the platform line separator
+   */
   public static String terminated(String msg) {
     if (msg == null || msg.endsWith("\n")) {
       return msg;
@@ -66,10 +107,40 @@ public class MessageCommand extends DataCommand {
     return msg + System.lineSeparator();
   }
 
-  protected MessageCommand() {
-    this(0L, null);
+  /**
+   * Creates a message that appears as a whole line.
+   *
+   * @param msg the message text, may be {@code null}
+   * @return a non-urgent message holding the terminated text
+   */
+  public static MessageCommand line(String msg) {
+    return new MessageCommand(terminated(msg));
   }
 
+  /**
+   * Returns the time the message was produced.
+   *
+   * @return milliseconds since the epoch, or 0 for no time
+   */
+  public long getTime() {
+    return time;
+  }
+
+  /**
+   * Returns the message text.
+   *
+   * @return the message text, possibly {@code null}
+   */
+  public String getMessage() {
+    return msg;
+  }
+
+  /**
+   * Writes the urgency flag, time, UTF-8 byte count and message bytes.
+   *
+   * @param out the stream to write to
+   * @throws IOException if writing fails
+   */
   @Override
   protected void write(ObjectOutput out) throws IOException {
     out.writeBoolean(isUrgent());
@@ -81,6 +152,13 @@ public class MessageCommand extends DataCommand {
     }
   }
 
+  /**
+   * Reads the layout produced by {@link #write(ObjectOutput)} into this command.
+   *
+   * @param in the stream to read from
+   * @throws ClassNotFoundException never thrown by this implementation
+   * @throws IOException if reading fails or the stream ends early
+   */
   @Override
   protected void read(ObjectInput in) throws ClassNotFoundException, IOException {
     if (in.readBoolean()) {
@@ -88,28 +166,26 @@ public class MessageCommand extends DataCommand {
     }
     time = in.readLong();
     int len = in.readInt();
+    if (len < 0) {
+      throw new IOException("Invalid message length: " + len);
+    }
     byte[] bytes = new byte[len];
-
-    int ptr = 0;
-    while (ptr < len) {
-      int bytesRead = in.read(bytes, ptr, len - ptr);
-      if (bytesRead == -1) {
+    int off = 0;
+    while (off < len) {
+      int n = in.read(bytes, off, len - off);
+      if (n < 0) {
         throw new IOException("Unexpected end of stream");
       }
-      ptr += bytesRead;
+      off += n;
     }
-
     msg = new String(bytes, StandardCharsets.UTF_8);
   }
 
-  public long getTime() {
-    return time;
-  }
-
-  public String getMessage() {
-    return msg;
-  }
-
+  /**
+   * Prints the optional time stamp followed by the message exactly as sent, flushing when urgent.
+   *
+   * @param out the writer to print to
+   */
   @Override
   public void print(PrintWriter out) {
     if (time != 0L) {
@@ -117,8 +193,6 @@ public class MessageCommand extends DataCommand {
       out.print(" : ");
     }
     if (msg != null) {
-      // The message carries its own line breaks: println() in a probe sends the line separator as
-      // part of the message, while print() deliberately leaves the line open.
       out.print(msg);
     }
     if (isUrgent()) {

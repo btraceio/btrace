@@ -1,26 +1,18 @@
 /*
- * Copyright (c) 2024, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the Classpath exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 import io.btrace.core.annotations.BTrace;
@@ -34,7 +26,7 @@ import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.ProbeClassName;
 import io.btrace.llm.LlmTraceService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Sample BTrace script that traces LLM API calls using the btrace-llm-trace extension.
@@ -69,7 +61,7 @@ public class LlmTrace {
     // Model name extracted from the class; token counts need return value parsing
     // For a production script, parse the Response<AiMessage> return value
     llm.recordCall(className, duration);
-    println(strcat(strcat("LLM call: ", className), strcat(" ", strcat(str(duration / 1000000L), "ms"))));
+    println(concat(concat("LLM call: ", className), concat(" ", concat(str(duration / 1000000L), "ms"))));
   }
 
   /**
@@ -96,7 +88,7 @@ public class LlmTrace {
       @ProbeClassName String className,
       @Duration long duration) {
     llm.recordError(className, "exception", duration);
-    println(strcat("LLM ERROR in: ", className));
+    println(concat("LLM ERROR in: ", className));
   }
 
   /**

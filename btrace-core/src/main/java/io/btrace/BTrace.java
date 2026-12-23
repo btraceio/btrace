@@ -16,7 +16,8 @@
  */
 package io.btrace;
 
-import io.btrace.core.BTraceUtils;
+import io.btrace.core.BTraceRuntime;
+import io.btrace.core.extensions.SafeValues;
 
 /**
  * Flat core DSL for BTrace scripts. All methods are auto-imported by the compiler. At runtime,
@@ -30,34 +31,127 @@ public final class BTrace {
   // --- Output ---
 
   public static void print(String s) {
-    BTraceUtils.print(s);
+    BTraceRuntime.print(s);
+  }
+
+  /** Prints {@link #str(Object)} of the value. */
+  public static void print(Object o) {
+    BTraceRuntime.print(str(o));
+  }
+
+  /** Prints the value. */
+  public static void print(boolean b) {
+    BTraceRuntime.print(str(b));
+  }
+
+  /** Prints the value. */
+  public static void print(char c) {
+    BTraceRuntime.print(str(c));
+  }
+
+  /** Prints the value. */
+  public static void print(int i) {
+    BTraceRuntime.print(str(i));
+  }
+
+  /** Prints the value. */
+  public static void print(long l) {
+    BTraceRuntime.print(str(l));
+  }
+
+  /** Prints the value. */
+  public static void print(float f) {
+    BTraceRuntime.print(str(f));
+  }
+
+  /** Prints the value. */
+  public static void print(double d) {
+    BTraceRuntime.print(str(d));
   }
 
   public static void println(String s) {
-    BTraceUtils.println(s);
+    BTraceRuntime.println(s);
+  }
+
+  /** Prints {@link #str(Object)} of the value and a line separator. */
+  public static void println(Object o) {
+    BTraceRuntime.println(str(o));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(boolean b) {
+    BTraceRuntime.println(str(b));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(char c) {
+    BTraceRuntime.println(str(c));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(int i) {
+    BTraceRuntime.println(str(i));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(long l) {
+    BTraceRuntime.println(str(l));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(float f) {
+    BTraceRuntime.println(str(f));
+  }
+
+  /** Prints the value and a line separator. */
+  public static void println(double d) {
+    BTraceRuntime.println(str(d));
   }
 
   public static void println() {
-    BTraceUtils.println();
+    BTraceRuntime.println();
   }
 
+  /**
+   * Prints {@code String.format(fmt, args)}, without running application code: values and
+   * describable JDK objects are formatted as themselves, enum constants as their name, and any
+   * other object as its {@link #str(Object)} text, so {@code %s} and {@code %h} never call its
+   * {@code toString}, {@code hashCode} or {@code formatTo}.
+   */
   public static void printf(String fmt, Object... args) {
-    BTraceUtils.print(String.format(fmt, args));
+    BTraceRuntime.print(String.format(fmt, DslStrings.formatArgs(args)));
+  }
+
+  /** Prints {@link #str(Object[])} of the array and a line separator. */
+  public static void printArray(Object[] array) {
+    BTraceRuntime.println(str(array));
   }
 
   // --- Strings ---
 
+  /**
+   * Text for a value without running application code: values and describable JDK objects describe
+   * themselves, enum constants give their name, arrays and plain JDK collections are listed element
+   * by element, and other objects give {@link #identityStr(Object)}. The {@code btrace-appaccess}
+   * extension's {@code str} calls the object's own {@code toString}.
+   */
   public static String str(Object o) {
-    if (o == null) return "null";
-    if (o instanceof String) return (String) o;
-    if (o.getClass().getClassLoader() == null) {
-      try {
-        return o.toString();
-      } catch (NullPointerException e) {
-        return "null";
-      }
-    }
-    return o.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(o));
+    return DslStrings.str(o);
+  }
+
+  /** The elements, each through {@link #str(Object)}, as {@code [a, b, c]}. */
+  public static String str(Object[] array) {
+    return DslStrings.str(array);
+  }
+
+  /** The character as a one-character string. */
+  public static String str(char c) {
+    return String.valueOf(c);
+  }
+
+  /** The class name, {@code @} and the hexadecimal identity hash code. */
+  public static String identityStr(Object o) {
+    return DslStrings.identityStr(o);
   }
 
   public static String str(boolean b) {
@@ -87,6 +181,11 @@ public final class BTrace {
 
   public static String substr(String s, int start, int end) {
     return s == null ? "" : s.substring(start, end);
+  }
+
+  /** The substring from {@code start} to the end. */
+  public static String substr(String s, int start) {
+    return s == null ? "" : s.substring(start);
   }
 
   public static boolean matches(String s, String regex) {
@@ -176,7 +275,7 @@ public final class BTrace {
     for (int i = 2; i < frames.length; i++) {
       sb.append(frames[i]).append('\n');
     }
-    BTraceUtils.println(sb.toString());
+    BTraceRuntime.println(sb.toString());
   }
 
   public static int stackDepth() {
@@ -195,12 +294,79 @@ public final class BTrace {
   }
 
   public static long size(Object o) {
-    return BTraceUtils.sizeof(o);
+    return BTraceRuntime.sizeof(o);
+  }
+
+  /**
+   * Whether the object is an instance of the named class; {@code false} for {@code null}. The name
+   * is matched against the object's class, its superclasses and their interfaces, without loading
+   * any class. The name {@code void} matches the placeholder passed for the return value of a void
+   * method.
+   */
+  public static boolean instanceOf(Object o, String className) {
+    return o != null && BTraceRuntime.instanceOf(o, className);
+  }
+
+  /**
+   * Whether two objects are equal without running application code: by {@code equals} for values
+   * and describable JDK objects, element by element for plain JDK collections, by reference for
+   * others. The {@code btrace-appaccess} extension's {@code equals} calls the object's own {@code
+   * equals}.
+   */
+  public static boolean compare(Object a, Object b) {
+    return SafeValues.equals(a, b);
+  }
+
+  // --- Probe context ---
+
+  /** The class of the method that called the probe handler. */
+  public static Class<?> probeClass() {
+    // frames: getCallerClass's own, this method, the handler, the probed method
+    return BTraceRuntime.getCallerClass(2);
+  }
+
+  /** The name of the method that called the probe handler, or {@code null}. */
+  public static String probeMethod() {
+    // depth 0 is this method; the handler's frame is never counted (ProbeSite skips the
+    // io.btrace.runtime.auxiliary classes probes are defined in), so 1 is the probed method
+    return ProbeSite.methodName(1);
+  }
+
+  /** The source line in the method that called the probe handler, or a negative number. */
+  public static int probeLine() {
+    return ProbeSite.lineNumber(1);
+  }
+
+  /** The script argument at {@code n}, counted from 0, or {@code null}. */
+  public static String $(int n) {
+    return BTraceRuntime.$(n);
+  }
+
+  /** The value of the {@code key=value} script argument, or {@code null}. */
+  public static String $(String key) {
+    return BTraceRuntime.$(key);
+  }
+
+  /** The number of script arguments. */
+  public static int $length() {
+    return BTraceRuntime.$length();
   }
 
   // --- Control ---
 
   public static void exit(int code) {
-    BTraceUtils.exit(code);
+    BTraceRuntime.exit(code);
+  }
+
+  /** The instrumentation level that {@code @OnMethod(enableAt = ...)} is evaluated against. */
+  public static int getInstrumentationLevel() {
+    return BTraceRuntime.getInstrumentationLevel();
+  }
+
+  /** Sets the instrumentation level; a negative level is ignored. */
+  public static void setInstrumentationLevel(int level) {
+    if (level >= 0) {
+      BTraceRuntime.setInstrumentationLevel(level);
+    }
   }
 }

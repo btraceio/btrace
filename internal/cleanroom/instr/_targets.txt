@@ -1,0 +1,7 @@
+btrace-agent/src/main/java/io/btrace/instr/ArrayAccessInstrumentor.java
+btrace-agent/src/main/java/io/btrace/instr/CatchInstrumentor.java
+btrace-agent/src/main/java/io/btrace/instr/Location.java
+btrace-agent/src/main/java/io/btrace/instr/MethodReturnInstrumentor.java
+btrace-agent/src/main/java/io/btrace/instr/SynchronizedInstrumentor.java
+btrace-agent/src/main/java/io/btrace/instr/TypeCheckInstrumentor.java
+btrace-agent/src/main/java/io/btrace/instr/TypeUtils.java

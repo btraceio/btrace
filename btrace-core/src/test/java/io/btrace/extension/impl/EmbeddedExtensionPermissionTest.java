@@ -53,9 +53,7 @@ class EmbeddedExtensionPermissionTest {
   @BeforeEach
   void resetPolicy() {
     PermissionPolicy policy = PermissionPolicy.get();
-    policy.setAllowExtensionsCsv("");
-    policy.setDenyExtensionsCsv("");
-    policy.setAllowPrivileged(false);
+    policy.reset();
   }
 
   @Test

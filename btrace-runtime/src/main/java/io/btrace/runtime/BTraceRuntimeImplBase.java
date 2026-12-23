@@ -16,37 +16,23 @@
  */
 package io.btrace.runtime;
 
-import com.sun.management.HotSpotDiagnosticMXBean;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeBridge;
-import io.btrace.core.BTraceUtils;
-import io.btrace.core.Profiler;
 import io.btrace.core.comm.Command;
 import io.btrace.core.comm.CommandListener;
 import io.btrace.core.comm.ErrorCommand;
 import io.btrace.core.comm.EventCommand;
 import io.btrace.core.comm.ExitCommand;
-import io.btrace.core.comm.GridDataCommand;
 import io.btrace.core.comm.MessageCommand;
-import io.btrace.core.comm.NumberDataCommand;
-import io.btrace.core.comm.NumberMapDataCommand;
-import io.btrace.core.comm.StringMapDataCommand;
 import io.btrace.core.extensions.Extension;
 import io.btrace.core.handlers.ErrorHandler;
 import io.btrace.core.handlers.EventHandler;
 import io.btrace.core.handlers.ExitHandler;
 import io.btrace.core.handlers.LowMemoryHandler;
 import io.btrace.core.handlers.TimerHandler;
-import io.btrace.runtime.profiling.MethodInvocationProfiler;
-import java.io.BufferedInputStream;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.instrument.Instrumentation;
-import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryNotificationInfo;
@@ -58,39 +44,28 @@ import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.AccessController;
 import java.security.PrivilegedExceptionAction;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 import javax.management.ListenerNotFoundException;
-import javax.management.MBeanServer;
 import javax.management.NotificationEmitter;
 import javax.management.NotificationListener;
-import javax.management.ObjectName;
 import javax.management.openmbean.CompositeData;
 import org.jctools.queues.MessagePassingQueue;
-import org.jctools.queues.atomic.MpmcAtomicArrayQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -108,8 +83,6 @@ import org.slf4j.LoggerFactory;
 @SuppressWarnings("unchecked")
 public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTraceRuntimeBridge {
   private static final Logger log = LoggerFactory.getLogger(BTraceRuntimeImplBase.class);
-
-  private static final String HOTSPOT_BEAN_NAME = "com.sun.management:type=HotSpotDiagnostic";
 
   private static final int CMD_QUEUE_LIMIT_DEFAULT = 100;
   private static int CMD_QUEUE_LIMIT;
@@ -146,16 +119,13 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     }
   }
 
-  private static Properties dotWriterProps;
   private static final boolean messageTimestamp = false;
 
   // Few MBeans used to implement certain built-in functions
   private static volatile MemoryMXBean memoryMBean;
   private static volatile List<MemoryPoolMXBean> memPoolList;
-  private static volatile HotSpotDiagnosticMXBean hotspotMBean;
   private static volatile RuntimeMXBean runtimeMBean;
   private static volatile ThreadMXBean threadMBean;
-  private static volatile List<GarbageCollectorMXBean> gcBeanList;
   private static volatile OperatingSystemMXBean operatingSystemMXBean;
 
   // Per-client state starts here.
@@ -221,155 +191,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   // Command queue for the client
   private final CommandQueue queue;
-
-  static final class SpeculativeQueueManager {
-    // maximum number of speculative buffers
-    private static final int MAX_SPECULATIVE_BUFFERS = Short.MAX_VALUE;
-    // per buffer message limit
-    private static final int MAX_SPECULATIVE_MSG_LIMIT = Short.MAX_VALUE;
-    // next speculative buffer id
-    private int nextSpeculationId;
-    // speculative buffers map
-    private final ConcurrentHashMap<Integer, MpmcAtomicArrayQueue<Command>> speculativeQueues;
-    // per thread current speculative buffer id
-    private final ThreadLocal<Integer> currentSpeculationId;
-    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
-    private volatile boolean closed;
-    private volatile TestHook testHook;
-
-    interface TestHook {
-      void afterOpenCheck(String operation);
-    }
-
-    SpeculativeQueueManager() {
-      speculativeQueues = new ConcurrentHashMap<>();
-      currentSpeculationId = new ThreadLocal<>();
-    }
-
-    void clear(CommandQueue result) {
-      lifecycleLock.writeLock().lock();
-      try {
-        closed = true;
-        speculativeQueues.clear();
-        result.clear();
-      } finally {
-        lifecycleLock.writeLock().unlock();
-      }
-    }
-
-    int speculation() {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return -1;
-        afterOpenCheck("speculation");
-        int nextId = getNextSpeculationId();
-        if (nextId != -1) {
-          speculativeQueues.put(nextId, new MpmcAtomicArrayQueue<>(MAX_SPECULATIVE_MSG_LIMIT));
-        }
-        return nextId;
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void send(Command cmd, CommandQueue result) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("send");
-        Integer curId = currentSpeculationId.get();
-        if ((curId != null) && (cmd.getType() != Command.EXIT)) {
-          MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(curId);
-          if (sb != null) {
-            if (!sb.offer(cmd)) {
-              sb.clear();
-              sb.offer(MessageCommand.line("speculative buffer overflow: " + curId));
-            }
-            return;
-          }
-        }
-        result.enqueue(cmd);
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void speculate(int id) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("speculate");
-        validateId(id);
-        currentSpeculationId.set(id);
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void commit(int id, CommandQueue result) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("commit");
-        validateId(id);
-        currentSpeculationId.set(null);
-        MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(id);
-        if (sb != null) {
-          result.addAll(sb);
-          sb.clear();
-          speculativeQueues.remove(id);
-        }
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    void discard(int id) {
-      lifecycleLock.readLock().lock();
-      try {
-        if (closed) return;
-        afterOpenCheck("discard");
-        validateId(id);
-        currentSpeculationId.set(null);
-        MpmcAtomicArrayQueue<Command> sb = speculativeQueues.get(id);
-        if (sb != null) {
-          sb.clear();
-          speculativeQueues.remove(id);
-        }
-      } finally {
-        lifecycleLock.readLock().unlock();
-      }
-    }
-
-    // -- Internals only below this point
-    void setTestHook(TestHook testHook) {
-      this.testHook = testHook;
-    }
-
-    int speculativeQueueCountForTest() {
-      return speculativeQueues.size();
-    }
-
-    private void afterOpenCheck(String operation) {
-      TestHook hook = testHook;
-      if (hook != null) {
-        hook.afterOpenCheck(operation);
-      }
-    }
-
-    private synchronized int getNextSpeculationId() {
-      if (nextSpeculationId == MAX_SPECULATIVE_BUFFERS) {
-        return -1;
-      }
-      return nextSpeculationId++;
-    }
-
-    private void validateId(int id) {
-      if (!speculativeQueues.containsKey(id)) {
-        throw new RuntimeException("invalid speculative buffer id: " + id);
-      }
-    }
-  }
 
   // per client speculative buffer manager
   private final SpeculativeQueueManager specQueueManager;
@@ -645,29 +466,25 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     try {
       currentException.set(th);
 
-      if (th instanceof ExitException) {
-        requestTerminalShutdown(((ExitException) th).exitCode());
-      } else {
-        log.error("BTrace handler execution failed", th);
-        if (errorHandlers != null) {
-          for (ErrorHandler eh : errorHandlers) {
-            // @OnError handlers are guarded: their woven prologue calls enter(runtime),
-            // which refuses while this thread is already entered (we are inside the probe's
-            // catch block). Dispatch through doWithCurrent so the thread-local runtime is
-            // escaped to null and the handler can enter itself. Without this the handler
-            // silently bails out and the error is lost.
-            BTraceRuntimeAccessImpl.doWithCurrent(
-                (Callable<Void>)
-                    () -> {
-                      eh.getMethod(clazz).invoke(null, th);
-                      return null;
-                    });
-          }
-        } else {
-          // Do not call send(Command). Exception messages should not
-          // go to speculative buffers!
-          enqueue(new ErrorCommand(th));
+      log.error("BTrace handler execution failed", th);
+      if (errorHandlers != null) {
+        for (ErrorHandler eh : errorHandlers) {
+          // @OnError handlers are guarded: their woven prologue calls enter(runtime),
+          // which refuses while this thread is already entered (we are inside the probe's
+          // catch block). Dispatch through doWithCurrent so the thread-local runtime is
+          // escaped to null and the handler can enter itself. Without this the handler
+          // silently bails out and the error is lost.
+          BTraceRuntimeAccessImpl.doWithCurrent(
+              (Callable<Void>)
+                  () -> {
+                    eh.getMethod(clazz).invoke(null, th);
+                    return null;
+                  });
         }
+      } else {
+        // Do not call send(Command). Exception messages should not
+        // go to speculative buffers!
+        enqueue(new ErrorCommand(th));
       }
     } finally {
       currentException.set(null);
@@ -676,8 +493,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       }
     }
   }
-
-  // package-private interface to BTraceUtils class.
 
   @Override
   public final int speculation() {
@@ -742,82 +557,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   // invokedynamic and resolved by the bridge.
 
   @Override
-  public final String toXML(Object obj) {
-    try {
-      return XMLSerializer.toXML(obj);
-    } catch (RuntimeException re) {
-      throw re;
-    } catch (Exception exp) {
-      throw new RuntimeException(exp);
-    }
-  }
-
-  @Override
-  public final void writeXML(Object obj, String fileName) {
-    try {
-      Path p = FileSystems.getDefault().getPath(resolveFileName(fileName));
-      try (BufferedWriter bw = Files.newBufferedWriter(p, StandardCharsets.UTF_8)) {
-        XMLSerializer.write(obj, bw);
-      }
-    } catch (RuntimeException re) {
-      throw re;
-    } catch (Exception exp) {
-      throw new RuntimeException(exp);
-    }
-  }
-
-  private static synchronized void initDOTWriterProps() {
-    if (dotWriterProps == null) {
-      dotWriterProps = new Properties();
-      InputStream is =
-          BTraceRuntime.class.getResourceAsStream("resources/btrace.dotwriter.properties");
-      if (is != null) {
-        try {
-          dotWriterProps.load(is);
-        } catch (IOException ioExp) {
-          log.warn("Failed to load DOTWriter properties from classpath", ioExp);
-        }
-      }
-      try {
-        String home = System.getProperty("user.home");
-        File file = new File(home, "btrace.dotwriter.properties");
-        if (file.exists() && file.isFile()) {
-          is = new BufferedInputStream(new FileInputStream(file));
-          dotWriterProps.load(is);
-        }
-      } catch (Exception exp) {
-        log.warn("Failed to load DOTWriter properties from user home", exp);
-      }
-    }
-  }
-
-  @Override
-  public final void writeDOT(Object obj, String fileName) {
-    DOTWriter writer = new DOTWriter(resolveFileName(fileName));
-    initDOTWriterProps();
-    writer.customize(dotWriterProps);
-    writer.addNode(null, obj);
-    writer.close();
-  }
-
-  // profiling related methods
-  /**
-   * @see BTraceUtils.Profiling#newProfiler()
-   */
-  @Override
-  public final Profiler newProfiler() {
-    return new MethodInvocationProfiler(600);
-  }
-
-  /**
-   * @see BTraceUtils.Profiling#newProfiler(int)
-   */
-  @Override
-  public final Profiler newProfiler(int expectedMethodCnt) {
-    return new MethodInvocationProfiler(expectedMethodCnt);
-  }
-
-  @Override
   public final RuntimeMXBean getRuntimeMXBean() {
     initMBeans();
     return runtimeMBean;
@@ -833,18 +572,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
   public final OperatingSystemMXBean getOperatingSystemMXBean() {
     initMBeans();
     return operatingSystemMXBean;
-  }
-
-  @Override
-  public final List<GarbageCollectorMXBean> getGCMBeans() {
-    initMBeans();
-    return gcBeanList;
-  }
-
-  @Override
-  public final HotSpotDiagnosticMXBean getHotspotMBean() {
-    initMBeans();
-    return hotspotMBean;
   }
 
   public final boolean isDisabled() {
@@ -1009,8 +736,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
       initOperatingSystemMBean();
       initRuntimeMBean();
       initThreadMBean();
-      initHotspotMBean();
-      initGcMBeans();
       initMemoryPoolList();
       initMemoryListener();
       shouldInitializeMBeans = false;
@@ -1068,31 +793,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
     if (cmd instanceof Command) {
       send((Command) cmd);
     }
-  }
-
-  @Override
-  public final void sendNumberData(String name, Number value) {
-    send(new NumberDataCommand(name, value));
-  }
-
-  @Override
-  public final void sendNumberMapData(String name, Map<String, ? extends Number> data) {
-    send(new NumberMapDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendStringMapData(String name, Map<String, String> data) {
-    send(new StringMapDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendGridData(String name, List<Object[]> data) {
-    send(new GridDataCommand(name, data));
-  }
-
-  @Override
-  public final void sendGridData(String name, List<Object[]> data, String format) {
-    send(new GridDataCommand(name, data, format));
   }
 
   public final void send(Command cmd) {
@@ -1195,36 +895,82 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
 
   @Override
   public final String resolveFileName(String name) {
-    if (name.indexOf(File.separatorChar) != -1) {
-      throw new IllegalArgumentException("directories are not allowed");
-    }
-    StringBuilder buf = new StringBuilder();
-    buf.append('.');
-    buf.append(File.separatorChar);
-    buf.append("btrace");
-    if (args != null && args.size() > 0) {
-      String arg0 = args.get(0);
-      String sanitized = sanitizePathSegment(arg0);
-      if (!sanitized.isEmpty()) {
-        buf.append(sanitized);
-      }
-    }
-    buf.append(File.separatorChar);
-    buf.append(className);
-    new File(buf.toString()).mkdirs();
-    buf.append(File.separatorChar);
-    buf.append(name);
-    return buf.toString();
+    String firstArgument = args != null && args.size() > 0 ? args.get(0) : null;
+    return ScriptOutputPaths.resolve(name, firstArgument, className);
   }
 
-  private static String sanitizePathSegment(String s) {
-    if (s == null) return "";
-    // replace path separators and control chars with underscore; allow alnum, dash, underscore, dot
-    String sanitized = s.replace(File.separatorChar, '_').replace('/', '_').replace('\\', '_');
-    sanitized = sanitized.replaceAll("[^a-zA-Z0-9._-]", "_");
-    // collapse multiple underscores
-    sanitized = sanitized.replaceAll("_+", "_");
-    return sanitized;
+  /**
+   * The class whose code triggered the probe that is calling an extension on this thread, for
+   * {@link ExtensionContextImpl#callerClass()}; {@code null} if there is none.
+   */
+  public final Class<?> callerClass() {
+    return pickCaller(stackClasses());
+  }
+
+  /**
+   * The traced JVM's process id, for {@link ExtensionContextImpl#processId()}; -1 where this JVM
+   * offers no way to find it.
+   */
+  public long processId() {
+    return -1;
+  }
+
+  /**
+   * The classes of the current thread's stack frames, innermost first, as far as this JVM reports
+   * them; empty where it does not.
+   */
+  protected Class<?>[] stackClasses() {
+    return new Class<?>[0];
+  }
+
+  /**
+   * Picks the traced class from the classes of a stack, innermost first. The stack starts with
+   * frames of this runtime package (the context and the runtime asking), then the extension that
+   * asked. Below it, frames of BTrace (including probe handlers), of the method-handle and
+   * reflection machinery, and of the asking extension's class loader are skipped; the first other
+   * class is the answer.
+   */
+  static Class<?> pickCaller(Class<?>[] frames) {
+    int i = 0;
+    while (i < frames.length && (isRuntimePackage(frames[i]) || isMachinery(frames[i]))) {
+      i++;
+    }
+    if (i == frames.length) {
+      return null;
+    }
+    ClassLoader extensionLoader = frames[i].getClassLoader();
+    if (extensionLoader == ClassLoader.getSystemClassLoader()) {
+      // an extension on the application class path: its loader says nothing about the frame
+      extensionLoader = null;
+    }
+    // frames[i] is the asking extension itself
+    for (i++; i < frames.length; i++) {
+      Class<?> c = frames[i];
+      if (isMachinery(c) || c.getName().startsWith("io.btrace.")) {
+        continue;
+      }
+      if (extensionLoader != null && c.getClassLoader() == extensionLoader) {
+        continue;
+      }
+      return c;
+    }
+    return null;
+  }
+
+  private static final String RUNTIME_PACKAGE = "io.btrace.runtime.";
+
+  private static boolean isRuntimePackage(Class<?> c) {
+    String name = c.getName();
+    return name.startsWith(RUNTIME_PACKAGE) && name.indexOf('.', RUNTIME_PACKAGE.length()) < 0;
+  }
+
+  private static boolean isMachinery(Class<?> c) {
+    String name = c.getName();
+    return name.startsWith("java.lang.invoke.")
+        || name.startsWith("java.lang.reflect.")
+        || name.startsWith("jdk.internal.")
+        || name.startsWith("sun.reflect.")
+        || name.startsWith("sun.invoke.");
   }
 
   private static void initMemoryPoolList() {
@@ -1276,39 +1022,6 @@ public abstract class BTraceRuntimeImplBase implements BTraceRuntime.Impl, BTrac
               (PrivilegedExceptionAction<ThreadMXBean>) ManagementFactory::getThreadMXBean);
     } catch (Exception e) {
       throw new RuntimeException(e);
-    }
-  }
-
-  private static void initGcMBeans() {
-    try {
-      gcBeanList =
-          AccessController.doPrivileged(
-              (PrivilegedExceptionAction<List<GarbageCollectorMXBean>>)
-                  ManagementFactory::getGarbageCollectorMXBeans);
-    } catch (Exception e) {
-      throw new RuntimeException(e);
-    }
-  }
-
-  private static void initHotspotMBean() {
-    try {
-      hotspotMBean =
-          AccessController.doPrivileged(
-              (PrivilegedExceptionAction<HotSpotDiagnosticMXBean>)
-                  () -> {
-                    MBeanServer server = ManagementFactory.getPlatformMBeanServer();
-                    Set<ObjectName> s = server.queryNames(new ObjectName(HOTSPOT_BEAN_NAME), null);
-                    Iterator<ObjectName> itr = s.iterator();
-                    if (itr.hasNext()) {
-                      ObjectName name = itr.next();
-                      return ManagementFactory.newPlatformMXBeanProxy(
-                          server, name.toString(), HotSpotDiagnosticMXBean.class);
-                    } else {
-                      return null;
-                    }
-                  });
-    } catch (Exception e) {
-      throw new UnsupportedOperationException(e);
     }
   }
 

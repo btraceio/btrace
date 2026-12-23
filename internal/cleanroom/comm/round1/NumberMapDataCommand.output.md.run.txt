@@ -1,0 +1,10 @@
+started:        2026-12-20T11:12:00Z
+finished:       2026-12-20T11:12:17Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.c01lK6sq1V (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/comm/NumberMapDataCommand.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/comm/NumberMapDataCommand.prompt.md sha256=7e6cb07f0d81ffe9d5da8c3370b504e65fe910fd68246e9193efc252a9668920
+reply:          internal/cleanroom/comm/NumberMapDataCommand.output.md sha256=6d6eb69b5fdf9cbb0319398acf88f6c033032269ac606e4aa342de1d323fa9a3

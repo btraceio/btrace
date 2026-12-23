@@ -515,6 +515,7 @@ class ResolvedExtension {
             'BTrace-Extension-Services': 'services',
             'BTrace-Extension-Requires': 'requires.extensions',
             'BTrace-Extension-Permissions': 'permissions',
+            'BTrace-Permission-Rules': 'permission.rules',
             'BTrace-Extension-Exports': 'exports'
         ]
 

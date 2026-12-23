@@ -1,0 +1,10 @@
+started:        2026-12-20T10:52:17Z
+finished:       2026-12-20T10:52:27Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.PXOkxrQXag (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/core-annotations/TLS.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/core-annotations/TLS.prompt.md sha256=978b6ca76793691d907c508b37ba0f4c2c8be3758081a5a51bb5312aa4a6f1fa
+reply:          internal/cleanroom/core-annotations/TLS.output.md sha256=87a5c59b13efaa635ae4895cc82fe24dc3ca276a648bb56d6352578dc2cb6a39

@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.btrace.client.Client;
 import io.btrace.core.comm.Command;
@@ -125,26 +124,6 @@ public class BTraceFunctionalTests extends RuntimeTest {
           public void validate(String stdout, String stderr, int retcode, String jfrFile) {
             assertFalse(stdout.contains("FAILED"), "Script should not have failed");
             assertTrue(stderr.isEmpty(), "Non-empty stderr");
-          }
-        });
-  }
-
-  @Test
-  public void testOnProbe() throws Exception {
-    assumeTrue(
-        hasJaxbProbeDescriptorSupport(),
-        "@OnProbe XML probe descriptors require javax.xml.bind.JAXBException/JAXB support, which is unavailable");
-    testDynamic(
-        "resources.Main",
-        "btrace/OnProbeTest.java",
-        Completion.untilContains("[this, noargs]", "[this, args]"),
-        new ResultValidator() {
-          @Override
-          public void validate(String stdout, String stderr, int retcode, String jfrFile) {
-            assertFalse(stdout.contains("FAILED"), "Script should not have failed");
-            assertTrue(stderr.isEmpty(), "Non-empty stderr");
-            assertTrue(stdout.contains("[this, noargs]"));
-            assertTrue(stdout.contains("[this, args]"));
           }
         });
   }
@@ -822,7 +801,7 @@ public class BTraceFunctionalTests extends RuntimeTest {
           listProbesWithProtocol(host).stream().anyMatch(p -> p.startsWith(probeId + " ")),
           "detached probe not listed");
 
-      Client stopper = createClientForTests(locateTrace("btrace/OnMethodTest.java").getParent());
+      Client stopper = createClientForTests();
       stopper.attach(String.valueOf(testApp.getPid()), null, getEventsClassPath());
       stopper.connectAndExitProbe(host, probeId);
 
@@ -839,7 +818,7 @@ public class BTraceFunctionalTests extends RuntimeTest {
     File traceFile = locateTrace("btrace/OnMethodTest.java");
 
     String pid = String.valueOf(testApp.getPid());
-    Client client = createClientForTests(traceFile.getParentFile().getAbsolutePath());
+    Client client = createClientForTests();
     client.attach(pid, null, getEventsClassPath());
     byte[] code = client.compile(traceFile.getAbsolutePath(), getEventsClassPath());
     assertNotNull(code, "BTrace compilation failed");

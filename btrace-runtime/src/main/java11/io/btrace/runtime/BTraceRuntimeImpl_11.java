@@ -1,26 +1,18 @@
 /*
- * Copyright (c) 2008, 2016, Oracle and/or its affiliates. All rights reserved.
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ * Copyright (c) 2019, 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * All rights reserved.
  *
- * This code is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 only, as
- * published by the Free Software Foundation.  Oracle designates this
- * particular file as subject to the "Classpath" exception as provided
- * by Oracle in the LICENSE file that accompanied this code.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This code is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
- * version 2 for more details (a copy is included in the LICENSE file that
- * accompanied this code).
+ *     https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License version
- * 2 along with this work; if not, write to the Free Software Foundation,
- * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
- *
- * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
- * or visit www.oracle.com if you need additional information or have any
- * questions.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 package io.btrace.runtime;
@@ -51,7 +43,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
   public static final class Factory extends BTraceRuntimeImplFactory<BTraceRuntimeImpl_11> {
-
     public Factory() {
       super(new BTraceRuntimeImpl_11());
     }
@@ -226,7 +217,7 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
 
       // JDK 11-14: fall back to per-probe anchor + isolated ClassLoader so the
       // probe class and its defining loader become unreachable on detach.
-      // Pass the ClassLoader that can see BTraceUtils and other agent classes.
+      // Pass the ClassLoader that can see the DSL and other agent classes.
       ClassLoader parent = BTraceRuntimeImpl_11.class.getClassLoader();
       if (parent == null) {
         // If BTraceRuntimeImpl_11 is in bootstrap, use the current thread's context CL
@@ -248,20 +239,14 @@ public final class BTraceRuntimeImpl_11 extends BTraceRuntimeImplBase {
   }
 
   @Override
-  public ClassLoader getCallerClassLoader(int stackDec) {
-    AtomicInteger cont = new AtomicInteger(stackDec);
-    AtomicReference<ClassLoader> cl = new AtomicReference<>(null);
-    StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-        .forEach(
-            f -> {
-              if (f.getClassName().startsWith("io.btrace.runtime.auxiliary.")) {
-                return;
-              }
-              if (cont.getAndDecrement() == 0) {
-                cl.compareAndSet(null, f.getDeclaringClass().getClassLoader());
-              }
-            });
-    return cl.get();
+  public long processId() {
+    return ProcessHandle.current().pid();
+  }
+
+  @Override
+  protected Class<?>[] stackClasses() {
+    return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+        .walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass).toArray(Class<?>[]::new));
   }
 
   @Override

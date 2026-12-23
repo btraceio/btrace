@@ -2,7 +2,9 @@ BTrace
 Copyright 2008, 2026, Jaroslav Bachorik <j.bachorik@btrace.io>
 
 Licensed under the Apache License, Version 2.0. The full license text is in the LICENSE file
-next to this one.
+next to this one. Some files remain under the GNU General Public License version 2 with the
+Classpath Exception; they are listed in NOTICE and the full text of that license is in
+LICENSE-GPLv2-CPE.txt.
 
 This product was originally developed at Sun Microsystems and has been independently maintained
 since 2010. Third-party components bundled with the distribution and their licenses are listed in

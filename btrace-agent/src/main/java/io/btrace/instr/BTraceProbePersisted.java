@@ -28,7 +28,6 @@ import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Sampled;
 import io.btrace.core.annotations.Where;
 import io.btrace.core.comm.RetransformClassNotification;
-import io.btrace.core.extensions.Permission;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -46,6 +45,9 @@ import org.slf4j.LoggerFactory;
 
 public class BTraceProbePersisted implements BTraceProbe {
   private static final Logger log = LoggerFactory.getLogger(BTraceProbePersisted.class);
+  private static final String FIELD_DESC = "Ljava/lang/reflect/Field;";
+  // what the reflection extension makes of Field (see BTraceUtilsCalls)
+  private static final String FIELD_REF_DESC = "Lio/btrace/reflection/FieldRef;";
 
   static final int MAGIC = 0xbacecaca;
 
@@ -91,9 +93,6 @@ public class BTraceProbePersisted implements BTraceProbe {
     Set<Handler> roots = new HashSet<>();
     for (OnMethod om : bpn.onmethods()) {
       roots.add(new Handler(om.getTargetName(), om.getTargetDescriptor()));
-    }
-    for (OnProbe op : bpn.onprobes()) {
-      roots.add(new Handler(op.getTargetName(), op.getTargetDescriptor()));
     }
     for (Handler h : roots) {
       String rootKey = CallGraph.methodId(h.name, h.desc);
@@ -207,7 +206,7 @@ public class BTraceProbePersisted implements BTraceProbe {
     readOnMethods(dis);
     readOnProbes(dis);
     readCallees(dis);
-    readPermissions(dis);
+    skipPermissions(dis);
     readDataHolderClass(dis);
     readFullData(dis);
   }
@@ -271,24 +270,15 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
+  /**
+   * Every pack version has a slot for {@code @OnProbe} handlers. {@code @OnProbe} was removed in
+   * 3.1.0, so a pack that still carries any is refused instead of loading without them.
+   */
   private void readOnProbes(DataInputStream dis) throws IOException {
     int num = dis.readInt();
-    for (int i = 0; i < num; i++) {
-      OnProbe op = new OnProbe();
-      op.setNamespace(dis.readUTF());
-      op.setName(dis.readUTF());
-      op.setTargetDescriptor(dis.readUTF());
-      op.setTargetName(dis.readUTF());
-      op.setClassNameParameter(dis.readInt());
-      op.setDurationParameter(dis.readInt());
-      op.setMethodParameter(dis.readInt());
-      op.setReturnParameter(dis.readInt());
-      op.setSelfParameter(dis.readInt());
-      op.setTargetInstanceParameter(dis.readInt());
-      op.setTargetMethodOrFieldParameter(dis.readInt());
-      op.setMethodFqn(dis.readBoolean());
-      op.setTargetMethodOrFieldFqn(dis.readBoolean());
-      delegate.addOnProbe(op);
+    if (num != 0) {
+      throw new IOException(
+          "BTrace pack contains " + num + " @OnProbe handler(s); @OnProbe is no longer supported");
     }
   }
 
@@ -299,24 +289,33 @@ public class BTraceProbePersisted implements BTraceProbe {
     // 2.x packs reference org/openjdk/btrace; remap before the verifier sees the bytecode
     fullData = ProbePackageMigrator.migrate(fullData);
     // perf counters and @Property moved to extensions, DTrace was removed
-    fullData = LegacyExtensionUsageRewriter.rewrite(fullData);
+    rewriteLegacyUsage();
     if (fullData.length > 0 && isClassRenamed()) {
       fullData = ProbeRenameVisitor.rename(getClassName(), fullData);
     }
+    if (dataHolder.length > 0 && isClassRenamed()) {
+      dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
+    }
   }
 
+  /** Read before the full class, which decides how the data holder class is rewritten. */
   private void readDataHolderClass(DataInputStream dis) throws IOException {
     int holderLen = dis.readInt();
     dataHolder = new byte[holderLen];
     dis.readFully(dataHolder);
     dataHolder = ProbePackageMigrator.migrate(dataHolder);
-    if (dataHolder.length > 0) {
-      // the full class, rewritten next, reports what is dropped
-      dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false);
-    }
-    if (dataHolder.length > 0 && isClassRenamed()) {
-      dataHolder = ProbeRenameVisitor.rename(getClassName(), dataHolder);
-    }
+  }
+
+  /**
+   * Rewrites the legacy usages of both classes of the probe. The full class decides whether {@code
+   * Field} becomes {@code FieldRef}, so that the data holder class, which may hold the fields but
+   * not the calls, agrees with it.
+   */
+  private void rewriteLegacyUsage() {
+    boolean remapField = LegacyExtensionUsageRewriter.remapsFieldType(fullData);
+    fullData = LegacyExtensionUsageRewriter.rewrite(fullData, true, remapField);
+    // the full class reports what is dropped
+    dataHolder = LegacyExtensionUsageRewriter.rewrite(dataHolder, false, remapField);
   }
 
   private void readCallees(DataInputStream dis) throws IOException {
@@ -332,15 +331,14 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
-  private void readPermissions(DataInputStream dis) throws IOException {
+  /**
+   * Skips the permission block. Packs from 3.0 builds may list permission names; nothing enforces
+   * them, because only the extension policy decides what a probe can link.
+   */
+  private static void skipPermissions(DataInputStream dis) throws IOException {
     int cnt = dis.readInt();
     for (int i = 0; i < cnt; i++) {
-      String permName = dis.readUTF();
-      try {
-        delegate.addRequiredPermission(Permission.valueOf(permName));
-      } catch (IllegalArgumentException e) {
-        log.warn("Unknown permission in probe: {}", permName);
-      }
+      dis.readUTF();
     }
   }
 
@@ -403,24 +401,8 @@ public class BTraceProbePersisted implements BTraceProbe {
   }
 
   private void writeOnProbes(DataOutputStream dos) throws IOException {
-    Collection<OnProbe> onProbes = delegate.getOnProbes();
-    int cnt = onProbes.size();
-    dos.writeInt(cnt);
-    for (OnProbe op : onProbes) {
-      dos.writeUTF(op.getNamespace());
-      dos.writeUTF(op.getName());
-      dos.writeUTF(op.getTargetDescriptor());
-      dos.writeUTF(op.getTargetName());
-      dos.writeInt(op.getClassNameParameter());
-      dos.writeInt(op.getDurationParameter());
-      dos.writeInt(op.getMethodParameter());
-      dos.writeInt(op.getReturnParameter());
-      dos.writeInt(op.getSelfParameter());
-      dos.writeInt(op.getTargetInstanceParameter());
-      dos.writeInt(op.getTargetMethodOrFieldParameter());
-      dos.writeBoolean(op.isMethodFqn());
-      dos.writeBoolean(op.isTargetMethodOrFieldFqn());
-    }
+    // the slot stays in the format; it is always empty now
+    dos.writeInt(0);
   }
 
   private void writeFullData(DataOutputStream dos) throws IOException {
@@ -452,12 +434,9 @@ public class BTraceProbePersisted implements BTraceProbe {
     }
   }
 
-  private void writePermissions(DataOutputStream dos) throws IOException {
-    Set<Permission> perms = delegate.getRequiredPermissions();
-    dos.writeInt(perms.size());
-    for (Permission perm : perms) {
-      dos.writeUTF(perm.name());
-    }
+  /** Writes an empty permission block, kept so the pack format stays the same. */
+  private static void writePermissions(DataOutputStream dos) throws IOException {
+    dos.writeInt(0);
   }
 
   @Override
@@ -549,11 +528,6 @@ public class BTraceProbePersisted implements BTraceProbe {
 
   public Collection<OnMethod> getOnMethods() {
     return delegate.getOnMethods();
-  }
-
-  @Override
-  public Iterable<OnProbe> onprobes() {
-    return delegate.onprobes();
   }
 
   @Override
@@ -675,11 +649,6 @@ public class BTraceProbePersisted implements BTraceProbe {
     return delegate.getActionPrefix();
   }
 
-  @Override
-  public Set<Permission> getRequiredPermissions() {
-    return delegate.getRequiredPermissions();
-  }
-
   /**
    * Packs written before the handlers were dispatched via invokedynamic (BTrace 2.x) keep the
    * handler methods out of the data holder class because they were copied straight into the
@@ -694,9 +663,6 @@ public class BTraceProbePersisted implements BTraceProbe {
     Set<String> roots = new HashSet<>();
     for (OnMethod om : delegate.getOnMethods()) {
       roots.add(CallGraph.methodId(om.getTargetName(), om.getTargetDescriptor()));
-    }
-    for (OnProbe op : delegate.getOnProbes()) {
-      roots.add(CallGraph.methodId(op.getTargetName(), op.getTargetDescriptor()));
     }
     keep.addAll(roots);
     for (String root : roots) {
@@ -729,7 +695,7 @@ public class BTraceProbePersisted implements BTraceProbe {
             if (name.startsWith("<")) {
               return super.visitMethod(access, name, desc, sig, exceptions);
             }
-            if (keep.contains(id)) {
+            if (inCallGraph(keep, name, desc)) {
               // handlers are invoked with Object in place of AnyType
               boolean handler = roots.contains(id);
               return super.visitMethod(
@@ -748,18 +714,32 @@ public class BTraceProbePersisted implements BTraceProbe {
     dataHolder = cw.toByteArray();
   }
 
-  private void upgradeBytecode() {
+  /**
+   * Whether a method of the rewritten full class is among the method ids of a pack's call graph.
+   * The call graph was written before {@code Field} became {@code FieldRef} in the descriptors.
+   */
+  static boolean inCallGraph(Set<String> ids, String name, String desc) {
+    return ids.contains(CallGraph.methodId(name, desc))
+        || ids.contains(CallGraph.methodId(name, desc.replace(FIELD_REF_DESC, FIELD_DESC)));
+  }
+
+  private void upgradeBytecode() throws IOException {
+    try {
+      upgradeBytecode0();
+    } catch (VerifierException e) {
+      // a removed API (see LegacyExtensionUsageRewriter); refused like an @OnProbe pack
+      throw new IOException(e.getMessage(), e);
+    }
+  }
+
+  private void upgradeBytecode0() {
     // Upgrade com/sun/btrace → org/openjdk/btrace first, then migrate org/openjdk/btrace →
     // io/btrace so that probes compiled against either legacy namespace are fully remapped.
     fullData =
-        LegacyExtensionUsageRewriter.rewrite(
-            ProbePackageMigrator.migrate(
-                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData))));
+        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(fullData)));
     dataHolder =
-        LegacyExtensionUsageRewriter.rewrite(
-            ProbePackageMigrator.migrate(
-                ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder))),
-            false);
+        ProbePackageMigrator.migrate(ProbeUpgradeVisitor_1_2.upgrade(new ClassReader(dataHolder)));
+    rewriteLegacyUsage();
   }
 
   private void verifyBytecode() throws VerifierException {

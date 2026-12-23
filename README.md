@@ -168,17 +168,17 @@ See [Fat Agent Plugin Architecture](docs/architecture/fat-agent-plugin.md) and [
 ### Extensions and Permissions
 BTrace supports extensions (like the bundled StatsD extension) that provide additional functionality. Extensions require explicit permissions for security:
 
-* **Default permissions** (always granted): MESSAGING, AGGREGATION, JFR_EVENTS, PROFILING
-* **Standard permissions** (granted unless denied): FILE_READ, SYSTEM_PROPS, THREAD_INFO, MEMORY_INFO
-* **Privileged permissions** (require explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY
+* **Default permissions** (always granted): MESSAGING, JFR_EVENTS
+* **Standard permissions** (granted unless denied with `deny=`): FILE_READ, SYSTEM_PROPS, THREAD_INFO, MEMORY_INFO
+* **Privileged permissions** (require an explicit grant): FILE_WRITE, NETWORK, THREADS, NATIVE, EXEC, REFLECTION, CLASSLOADER, UNLIMITED_MEMORY, ENVIRONMENT, JVM_CONTROL, APPLICATION_ACCESS
 
-Permissions are declared in extension descriptors; whether an extension may link is decided by the target JVM's agent options and permission policy file.
+Permissions are declared by extensions and decided per extension by the target JVM's agent options and permission policy file; nothing is granted per probe.
 
-An extension that declares a privileged permission links only when the operator allows it via agent options (there is no client-side flag), e.g. when starting the target with the agent:
+An extension that declares a privileged permission links only when the operator allows it via agent options (there is no client-side flag): `grant=` lists every privileged permission it declares, `allowExtensions=` names it, or `allowPrivileged=true` (alias `grantAll=true`) allows them all. `deny=` and `denyExtensions=` block extensions and win over any allow. For example, when starting the target with the agent:
 ```sh
 java -javaagent:btrace.jar=allowExtensions=btrace-metrics ... MainClass
 ```
-or persistently via a policy file (see [PermissionPolicy](docs/PermissionPolicy.md)). The older `grant=`/`deny=`/`grantAll=` agent arguments are accepted but have no effect.
+or `grant=THREADS,REFLECTION,CLASSLOADER`, or persistently via a policy file (see [PermissionPolicy](docs/PermissionPolicy.md)).
 
 If extensions fail to load, use `-le` to troubleshoot:
 ```sh
@@ -190,9 +190,13 @@ See the [Tutorial](docs/BTraceTutorial.md) for detailed documentation.
 Extensions CLI: use `btracex` to inspect and manage extensions and the simplified permission policy:
 - `btracex inspect <zip|dir>` prints extension id, version, services, and whether it’s privileged.
 - `btracex policy print|set [--policy-file <path>|--home|--classpath <outDir>]` edits `allowExtensions`, `denyExtensions`, `allowPrivileged`.
-- `btracex list` shows installed extensions; `btracex install` accepts a local extension package or
-  Maven coordinates. BTrace-built packages are supplied in the distribution's `extensions/`
-  directory and are also published to Maven Central as `io.btrace:<extension-id>:<version>`.
+- `btracex list` shows installed extensions; `btracex install` installs one from a GitHub release
+  (`gh:<owner>/<repo>@<tag>/<extension-id>`, checked against its build provenance attestation), a
+  Maven coordinate (checked against its published checksum) or, with `--trust-unverified`, a local
+  zip. It shows the extension's license first, and asks you to accept any license other than
+  Apache-2.0, MIT or BSD. BTrace-built packages are supplied in the distribution's `extensions/`
+  directory, attached to each GitHub release, and published to Maven Central as
+  `io.btrace:<extension-id>:<version>`. See [Installing Extensions](docs/InstallingExtensions.md).
 
 Note: Extension “required permissions” are informational and help operators assess risk. Implementation linking is controlled by per‑extension allow/deny lists and the `allowPrivileged` flag. When an extension is blocked, a plain `@Injected` field fails the probe deployment fast; only `@Injected(optional = true)` falls back, and the fallback is a throwing stub by default (`mode = SHIM` or `-Dbtrace.extension.shimMode=shim` selects a no-op shim).
 
@@ -281,9 +285,14 @@ Contributions are accepted under the [Apache License 2.0](LICENSE). See [CONTRIB
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). The `btrace-jvmstat` and `btrace-jmx` extensions are
-the exception: they carry code originally written at Sun Microsystems and are licensed under GPLv2
-with the Classpath Exception; each ships its own LICENSE and NOTICE.
+Apache License 2.0. See [LICENSE](LICENSE). The exceptions are licensed under GPLv2 with the
+Classpath Exception:
+
+- the `btrace-jvmstat` and `btrace-jmx` extensions, which carry code originally written at Sun
+  Microsystems; each ships its own LICENSE and NOTICE;
+- the files listed in [NOTICE](NOTICE). One of them ships: the `BTraceUtils` compatibility class
+  from `btrace-legacy-api`, which `btrace.jar` contains so that the script compiler can still
+  compile scripts written for BTrace 3.0 and earlier. The traced JVM never loads it.
 
 ---
 

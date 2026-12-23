@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,27 +15,38 @@
  * limitations under the License.
  */
 
-
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
+import io.btrace.memory.MemoryService;
 
-import static io.btrace.core.BTraceUtils.Sys;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.BTrace.println;
 
 /**
- * Simple BTrace program that prints memory
- * usage once every 4 seconds. It is possible
- * to modify this to dump heap depending on
- * used memory crossing a threshold or some other
- * such condition. [dumpHeap is a built-in function].
+ * Prints the memory usage of the traced JVM every 4 seconds: first the heap
+ * usage, then the non-heap usage, each under its own heading.
+ * <p>
+ * The memory figures come from the {@code btrace-memory} extension, which
+ * ships with BTrace and needs no setup.
+ * <p>
+ * This sample is a good starting point for your own memory checks. For
+ * example, you could compare the heap usage against a limit and dump the
+ * heap once usage goes past it.
  */
 @BTrace
 public class Memory {
+    // Filled in by BTrace; reads the JVM's heap and non-heap usage.
+    @Injected
+    private static MemoryService memory;
+
+    /**
+     * Runs every 4000 ms and prints the current heap and non-heap usage.
+     */
     @OnTimer(4000)
-    public static void printMem() {
-        println("Heap:");
-        println(Sys.Memory.heapUsage());
-        println("Non-Heap:");
-        println(Sys.Memory.nonHeapUsage());
+    public static void reportMemory() {
+        println("heap usage:");
+        println(memory.heapUsage());
+        println("non-heap usage:");
+        println(memory.nonHeapUsage());
     }
 }

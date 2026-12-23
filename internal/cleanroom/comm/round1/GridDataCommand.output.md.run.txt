@@ -1,0 +1,10 @@
+started:        2026-12-20T11:12:00Z
+finished:       2026-12-20T11:12:30Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.CBvXt2ag9j (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/comm/GridDataCommand.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/comm/GridDataCommand.prompt.md sha256=0484dfb9a93a51ddb71f1713279425f7b0271656f761fda2f0feca8e329d7528
+reply:          internal/cleanroom/comm/GridDataCommand.output.md sha256=545384caa8cdc32521868a811bb0e4f55e826137bebb63443b8c013d58105b2f

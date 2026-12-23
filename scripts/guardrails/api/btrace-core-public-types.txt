@@ -4,7 +4,6 @@ io.btrace.core.ArgsMap
 io.btrace.core.BTraceRuntime
 io.btrace.core.BTraceRuntimeAccess
 io.btrace.core.BTraceRuntimeBridge
-io.btrace.core.BTraceUtils
 io.btrace.core.CircularBuffer
 io.btrace.core.DebugSupport
 io.btrace.core.Function
@@ -15,7 +14,6 @@ io.btrace.core.Messages
 io.btrace.core.MethodID
 io.btrace.core.PackGenerator
 io.btrace.core.PrefixMap
-io.btrace.core.Profiler
 io.btrace.core.SharedSettings
 io.btrace.core.VerifierException
 io.btrace.core.annotations.BTrace
@@ -31,7 +29,6 @@ io.btrace.core.annotations.OnEvent
 io.btrace.core.annotations.OnExit
 io.btrace.core.annotations.OnLowMemory
 io.btrace.core.annotations.OnMethod
-io.btrace.core.annotations.OnProbe
 io.btrace.core.annotations.OnTimer
 io.btrace.core.annotations.PeriodicEvent
 io.btrace.core.annotations.ProbeClassName
@@ -113,6 +110,7 @@ io.btrace.core.extensions.ExtensionConfigurator
 io.btrace.core.extensions.ExtensionContext
 io.btrace.core.extensions.ExtensionDescriptor
 io.btrace.core.extensions.ExtensionException
+io.btrace.core.extensions.ExtensionValue
 io.btrace.core.extensions.ExternalType
 io.btrace.core.extensions.ExternalTypeResolutionException
 io.btrace.core.extensions.Permission
@@ -120,6 +118,7 @@ io.btrace.core.extensions.PermissionSet
 io.btrace.core.extensions.ProbeConfiguration
 io.btrace.core.extensions.RequiresExports
 io.btrace.core.extensions.RuntimeEnvironment
+io.btrace.core.extensions.SafeValues
 io.btrace.core.extensions.ServiceDescriptor
 io.btrace.core.handlers.ErrorHandler
 io.btrace.core.handlers.EventHandler
@@ -138,6 +137,7 @@ io.btrace.extension.ExtensionRegistry
 io.btrace.extension.ExtensionRepository
 io.btrace.extension.ImplementationPermissions
 io.btrace.extension.PermissionPolicy
+io.btrace.extension.RewrittenProbe
 io.btrace.extension.ServiceDeclarationRegistry
 io.btrace.extension.impl.ClassDataLoader
 io.btrace.extension.impl.EmbeddedExtensionRepository

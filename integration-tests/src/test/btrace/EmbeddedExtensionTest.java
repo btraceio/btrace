@@ -3,9 +3,10 @@ package btrace;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.utils.PrinterService;
+import io.btrace.utils.TextService;
 
 import static io.btrace.core.BTraceUtils.exit;
+import static io.btrace.BTrace.println;
 
 /**
  * Integration probe for extensions embedded in the published artifact.
@@ -16,11 +17,11 @@ import static io.btrace.core.BTraceUtils.exit;
  */
 @BTrace
 public class EmbeddedExtensionTest {
-  @Injected private static PrinterService printer;
+  @Injected private static TextService text;
 
   @OnMethod(clazz = "resources.Main", method = "callA")
   public static void onCall() {
-    printer.println("embedded-extension-linked");
+    println("embedded-extension-linked (" + text.toHexString(255) + ")");
     exit(0);
   }
 }

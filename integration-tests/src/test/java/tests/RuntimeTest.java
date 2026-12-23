@@ -336,22 +336,6 @@ public abstract class RuntimeTest {
     agentProtocolSettings = new ProtocolSettings(protocol, autoNegotiate, forceVersion);
   }
 
-  protected boolean hasJaxbProbeDescriptorSupport() throws IOException, InterruptedException {
-    ProcessBuilder processBuilder =
-        new ProcessBuilder(javaHome + "/bin/java", "-cp", cp, "resources.JaxbCapability");
-    processBuilder.environment().remove("JAVA_TOOL_OPTIONS");
-    Process process = processBuilder.start();
-    if (!process.waitFor(10, TimeUnit.SECONDS)) {
-      process.destroyForcibly();
-      return false;
-    }
-    try (BufferedReader output =
-        new BufferedReader(
-            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-      return process.exitValue() == 0 && "JAXB_CAPABLE".equals(output.readLine());
-    }
-  }
-
   @SuppressWarnings("DefaultCharset")
   public void testWithJfr(
       String testApp,
@@ -482,7 +466,8 @@ public abstract class RuntimeTest {
                 String l = null;
                 while ((l = stderrReader.readLine()) != null) {
                   targetTail.add("err", l);
-                  if (l.contains("Server VM warning")
+                  if (OutputPump.isLauncherNote(l)
+                      || l.contains("Server VM warning")
                       || l.contains("XML libraries not available")
                       || l.contains("terminally deprecated method in sun.misc.Unsafe")
                       || l.contains("sun.misc.Unsafe::objectFieldOffset")
@@ -493,7 +478,6 @@ public abstract class RuntimeTest {
                       || l.contains("ASM verification OK for ")) {
                     continue;
                   }
-                  testAppLatch.countDown();
                   if (debugTestApp) {
                     System.err.println("[traced app] " + l);
                   }
@@ -507,6 +491,9 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
+    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
+    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
+    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
@@ -689,7 +676,8 @@ public abstract class RuntimeTest {
                 String l = null;
                 while ((l = stderrReader.readLine()) != null) {
                   targetTail.add("err", l);
-                  if (l.contains("Server VM warning")
+                  if (OutputPump.isLauncherNote(l)
+                      || l.contains("Server VM warning")
                       || l.contains("XML libraries not available")
                       || l.contains("terminally deprecated method in sun.misc.Unsafe")
                       || l.contains("sun.misc.Unsafe::objectFieldOffset")
@@ -700,7 +688,6 @@ public abstract class RuntimeTest {
                       || l.contains("ASM verification OK for ")) {
                     continue;
                   }
-                  testAppLatch.countDown();
                   if (debugTestApp) {
                     System.err.println("[traced app] " + l);
                   }
@@ -714,6 +701,9 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
+    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
+    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
+    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
@@ -1094,7 +1084,8 @@ public abstract class RuntimeTest {
                 try {
                   String l = null;
                   while ((l = stderrReader.readLine()) != null) {
-                    if (l.contains("Server VM warning")
+                    if (OutputPump.isLauncherNote(l)
+                        || l.contains("Server VM warning")
                         || l.contains("XML libraries not available")) {
                       continue;
                     }
@@ -1359,7 +1350,8 @@ public abstract class RuntimeTest {
                 boolean callbackActive = true;
                 while ((line = br.readLine()) != null) {
                   System.out.println("[btrace err] " + line);
-                  if (line.contains("Server VM warning")
+                  if (OutputPump.isLauncherNote(line)
+                      || line.contains("Server VM warning")
                       || line.contains("XML libraries not available")
                       || line.contains("Successfully started BTrace probe")
                       || line.contains("Connection reset")) {
@@ -1368,6 +1360,10 @@ public abstract class RuntimeTest {
                   }
                   if (line.startsWith("[traced app]") || line.startsWith("[btrace out]")) {
                     // skip test debug lines
+                    continue;
+                  }
+                  if (line.contains(" uses BTraceUtils, ")) {
+                    // old-style test probes on purpose: the compiler names the extensions they need
                     continue;
                   }
                   if (callbackActive && !outputProcessor.onStderr(++lineno, line)) {
@@ -1500,7 +1496,11 @@ public abstract class RuntimeTest {
         completion,
         timeout,
         debugBTrace,
-        Arrays.asList("Server VM warning", "XML libraries not available", "Connection reset"),
+        Arrays.asList(
+            "Server VM warning",
+            "XML libraries not available",
+            "Connection reset",
+            " uses BTraceUtils, "),
         Arrays.asList("[traced app]", "[btrace out]"),
         stdout,
         stderr);
@@ -1533,7 +1533,7 @@ public abstract class RuntimeTest {
               @Override
               public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
                   throws IOException {
-                if (file.toString().endsWith(trace)) {
+                if (file.toString().replace('\\', '/').endsWith(trace)) {
                   tracePath[0] = file;
                   return FileVisitResult.TERMINATE;
                 }
@@ -1560,6 +1560,23 @@ public abstract class RuntimeTest {
       }
     }
     return null;
+  }
+
+  private static void releaseWhenExited(Process target, CountDownLatch latch) {
+    Thread waiter =
+        new Thread(
+            () -> {
+              try {
+                target.waitFor();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              } finally {
+                latch.countDown();
+              }
+            },
+            "Target Process Waiter");
+    waiter.setDaemon(true);
+    waiter.start();
   }
 
   private Process attach(
@@ -1590,9 +1607,7 @@ public abstract class RuntimeTest {
                 "-cp",
                 eventsClassPath,
                 "-d",
-                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString(),
-                "-pd",
-                traceFile.getParentFile().getAbsolutePath()));
+                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString()));
     argVals.addAll(4, clientProtocolSettings.arguments());
     if (debugBTrace) {
       argVals.add("-v");
@@ -1632,7 +1647,11 @@ public abstract class RuntimeTest {
             completion,
             timeout,
             debugBTrace,
-            Arrays.asList("Server VM warning", "XML libraries not available", "Connection reset"),
+            Arrays.asList(
+                "Server VM warning",
+                "XML libraries not available",
+                "Connection reset",
+                " uses BTraceUtils, "),
             Arrays.asList("[traced app]", "[btrace out]"),
             stdout,
             stderr);
@@ -1712,9 +1731,7 @@ public abstract class RuntimeTest {
                 "-d",
                 Paths.get(System.getProperty("java.io.tmpdir"), "btrace-test").toString(),
                 "-n",
-                oneliner,
-                "-pd",
-                Paths.get(System.getProperty("java.io.tmpdir"), "btrace-oneliner").toString()));
+                oneliner));
     if (debugBTrace) {
       argVals.add("-v");
     }
@@ -1760,7 +1777,9 @@ public abstract class RuntimeTest {
                 "sun.misc.Unsafe::arrayBaseOffset",
                 "Please consider reporting this to the maintainers of class",
                 "org.jctools.util.UnsafeAccess",
-                "A restricted method"),
+                "A restricted method",
+                // old-style test probes on purpose: the compiler names the extensions they need
+                " uses BTraceUtils, "),
             Arrays.asList("[traced app]", "[btrace out]"),
             stdout,
             stderr);
@@ -1819,7 +1838,7 @@ public abstract class RuntimeTest {
     return targetAppCp;
   }
 
-  protected Client createClientForTests(String probeDescPath) {
+  protected Client createClientForTests() {
     String libs = System.getProperty("btrace.libs");
     String agentJar = null;
 
@@ -1831,16 +1850,7 @@ public abstract class RuntimeTest {
     }
 
     return new Client(
-        getBTracePort(),
-        null,
-        probeDescPath,
-        debugBTrace,
-        trackRetransforms,
-        false,
-        false,
-        null,
-        null,
-        agentJar);
+        getBTracePort(), null, debugBTrace, trackRetransforms, false, false, null, null, agentJar);
   }
 
   protected List<String> listProbesWithProtocol(String host) throws IOException {

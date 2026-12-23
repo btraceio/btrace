@@ -25,6 +25,7 @@ import io.btrace.core.extensions.Permission;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.lang.management.ManagementFactory;
 import java.net.Socket;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -88,6 +89,32 @@ class BytecodePermissionRulesTest {
   }
 
   @Test
+  void environmentReadsAreReported() throws IOException {
+    assertEquals(set("ENVIRONMENT"), scan(ReadsEnvironment.class));
+  }
+
+  @Test
+  void gcAndFinalizationAreReported() throws IOException {
+    assertEquals(set("JVM_CONTROL"), scan(ControlsJvm.class));
+  }
+
+  @Test
+  void gcThroughTheMemoryMXBeanIsOnlyJvmControl() throws IOException {
+    assertEquals(set("JVM_CONTROL"), scan(GcThroughMXBean.class));
+  }
+
+  @Test
+  void managementBeansAreJudgedByWhatTheyRead() throws IOException {
+    assertEquals(set("MEMORY_INFO"), scan(ReadsHeap.class));
+    assertEquals(set("THREAD_INFO"), scan(ReadsOtherThreads.class));
+    assertEquals(set("THREAD_INFO"), scan(DumpsAllThreads.class));
+    assertEquals(set(), scan(ReadsCurrentThread.class));
+    assertEquals(set("SYSTEM_PROPS"), scan(ReadsJvmArguments.class));
+    assertEquals(Collections.emptySet(), scan(ReadsOwnProcessNumbers.class));
+    assertEquals(set("THREAD_INFO", "MEMORY_INFO", "SYSTEM_PROPS"), scan(UsesMBeanServer.class));
+  }
+
+  @Test
   void plainCodeNeedsNothing() throws IOException {
     assertEquals(Collections.emptySet(), scan(Plain.class));
   }
@@ -116,6 +143,72 @@ class BytecodePermissionRulesTest {
     Object run() throws IOException {
       new Thread().start();
       return new Socket();
+    }
+  }
+
+  static final class ReadsEnvironment {
+    Object run() {
+      return System.getenv("HOME") + System.getenv().size();
+    }
+  }
+
+  static final class ControlsJvm {
+    @SuppressWarnings("deprecation")
+    void run() {
+      System.gc();
+      Runtime.getRuntime().gc();
+      System.runFinalization();
+    }
+  }
+
+  static final class ReadsHeap {
+    Object run() {
+      return ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+    }
+  }
+
+  static final class ReadsOtherThreads {
+    Object run() {
+      return ManagementFactory.getThreadMXBean().findDeadlockedThreads();
+    }
+  }
+
+  static final class DumpsAllThreads {
+    Object run() {
+      return Thread.getAllStackTraces();
+    }
+  }
+
+  static final class ReadsCurrentThread {
+    Object run() {
+      Thread t = Thread.currentThread();
+      return t.getName() + t.getState();
+    }
+  }
+
+  static final class ReadsJvmArguments {
+    Object run() {
+      return ManagementFactory.getRuntimeMXBean().getInputArguments();
+    }
+  }
+
+  static final class ReadsOwnProcessNumbers {
+    long run() {
+      return ManagementFactory.getRuntimeMXBean().getUptime()
+          + ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime()
+          + ManagementFactory.getOperatingSystemMXBean().getAvailableProcessors();
+    }
+  }
+
+  static final class UsesMBeanServer {
+    Object run() {
+      return ManagementFactory.getPlatformMBeanServer();
+    }
+  }
+
+  static final class GcThroughMXBean {
+    void run() {
+      ManagementFactory.getMemoryMXBean().gc();
     }
   }
 

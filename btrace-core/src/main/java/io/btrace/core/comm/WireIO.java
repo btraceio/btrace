@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,86 +20,48 @@ import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
 
+/**
+ * Reads and writes commands in protocol version 1, where a command on the stream is its type byte
+ * followed by its payload.
+ *
+ * @deprecated Protocol version 1 was deprecated in BTrace 3.1.0 and a later release drops it. New
+ *     code should use protocol version 2, the binary protocol ({@link BinaryWireProtocol}).
+ */
+@Deprecated
 public class WireIO {
+  /** The protocol version handled by this class. */
   public static final int VERSION = 1;
 
   private WireIO() {}
 
+  /**
+   * Reads one command, its type byte followed by its payload, from the given stream.
+   *
+   * @param in the stream to read from
+   * @return the command read
+   * @throws IOException if the stream fails, the type is unknown or the payload cannot be read
+   */
   public static Command read(ObjectInput in) throws IOException {
-    byte type = in.readByte();
-    Command cmd;
-    switch (type) {
-      case Command.ERROR:
-        cmd = new ErrorCommand();
-        break;
-      case Command.EVENT:
-        cmd = new EventCommand();
-        break;
-      case Command.EXIT:
-        cmd = new ExitCommand();
-        break;
-      case Command.INSTRUMENT:
-        cmd = new InstrumentCommand();
-        break;
-      case Command.MESSAGE:
-        cmd = new MessageCommand();
-        break;
-      case Command.RENAME:
-        cmd = new RenameCommand();
-        break;
-      case Command.STATUS:
-        cmd = new StatusCommand();
-        break;
-      case Command.NUMBER_MAP:
-        cmd = new NumberMapDataCommand();
-        break;
-      case Command.STRING_MAP:
-        cmd = new StringMapDataCommand();
-        break;
-      case Command.NUMBER:
-        cmd = new NumberDataCommand();
-        break;
-      case Command.GRID_DATA:
-        cmd = new GridDataCommand();
-        break;
-      case Command.RETRANSFORMATION_START:
-        cmd = new RetransformationStartNotification();
-        break;
-      case Command.RETRANSFORM_CLASS:
-        cmd = new RetransformClassNotification();
-        break;
-      case Command.SET_PARAMS:
-        cmd = new SetSettingsCommand();
-        break;
-      case Command.LIST_PROBES:
-        cmd = new ListProbesCommand();
-        break;
-      case Command.DISCONNECT:
-        cmd = new DisconnectCommand();
-        break;
-      case Command.RECONNECT:
-        cmd = new ReconnectCommand();
-        break;
-      case Command.LIST_FAILED_EXTENSIONS:
-        cmd = new ListFailedExtensionsCommand();
-        break;
-      default:
-        // Must be an IOException so callers' stream-error handling (client commandLoop,
-        // agent handshake) can close the session cleanly instead of leaking the socket.
-        throw new IOException("invalid command: " + type);
-    }
+    int type = in.readByte();
+    Command cmd = newCommand(type);
     try {
       cmd.read(in);
-    } catch (ClassNotFoundException cnfe) {
-      throw new IOException(cnfe);
+    } catch (ClassNotFoundException e) {
+      throw new IOException(e);
     }
     return cmd;
   }
 
-  @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
+  /**
+   * Writes one command, its type byte followed by its payload, to the given stream. Urgent commands
+   * are flushed after writing.
+   *
+   * @param out the stream to write to
+   * @param cmd the command to write
+   * @throws IOException if the stream fails or the command is not supported by protocol version 1
+   */
   public static void write(ObjectOutput out, Command cmd) throws IOException {
     if (cmd.getType() == Command.HEARTBEAT) {
-      // Refuse before writing the type byte, so the stream stays intact.
       throw new IOException("HEARTBEAT is only supported by the v2 protocol");
     }
     synchronized (out) {
@@ -108,6 +70,49 @@ public class WireIO {
       if (cmd.isUrgent()) {
         out.flush();
       }
+    }
+  }
+
+  private static Command newCommand(int type) throws IOException {
+    switch (type) {
+      case Command.ERROR:
+        return new ErrorCommand();
+      case Command.EVENT:
+        return new EventCommand();
+      case Command.EXIT:
+        return new ExitCommand();
+      case Command.INSTRUMENT:
+        return new InstrumentCommand();
+      case Command.MESSAGE:
+        return new MessageCommand();
+      case Command.RENAME:
+        return new RenameCommand();
+      case Command.STATUS:
+        return new StatusCommand();
+      case Command.NUMBER_MAP:
+        return new NumberMapDataCommand();
+      case Command.STRING_MAP:
+        return new StringMapDataCommand();
+      case Command.NUMBER:
+        return new NumberDataCommand();
+      case Command.GRID_DATA:
+        return new GridDataCommand();
+      case Command.RETRANSFORMATION_START:
+        return new RetransformationStartNotification();
+      case Command.RETRANSFORM_CLASS:
+        return new RetransformClassNotification();
+      case Command.SET_PARAMS:
+        return new SetSettingsCommand();
+      case Command.LIST_PROBES:
+        return new ListProbesCommand();
+      case Command.DISCONNECT:
+        return new DisconnectCommand();
+      case Command.RECONNECT:
+        return new ReconnectCommand();
+      case Command.LIST_FAILED_EXTENSIONS:
+        return new ListFailedExtensionsCommand();
+      default:
+        throw new IOException("invalid command: " + type);
     }
   }
 }

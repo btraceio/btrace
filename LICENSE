@@ -200,3 +200,11 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+------------------------------------------------------------------------------
+
+NOTE: Not all of BTrace is covered by the Apache License above. Some source
+files and test scripts remain under the GNU GPL version 2 with the Classpath
+Exception. Each of those files says so in its own header, NOTICE lists them,
+and the full text of that license is in LICENSE-GPLv2-CPE.txt.

@@ -34,7 +34,8 @@ class TargetLauncherTest {
   @Test
   void portIsAppendedWhenTheCaseSetsNone() {
     assertEquals(
-        "script=/probes/P.class,scriptOutputFile=/run/out,port=4242",
+        // placeholders become the platform's path text; the case's own '/' stays as written
+        "script=" + PROBES + "/P.class,scriptOutputFile=" + RUN + "/out,port=4242",
         TargetLauncher.resolveAgentArgs(
             "script=${probeClassesDir}/P.class,scriptOutputFile=${runDir}/out", 4242, PROBES, RUN));
   }
@@ -59,11 +60,13 @@ class TargetLauncherTest {
 
   @Test
   void jvmArgPlaceholdersAreSubstituted() {
+    Path jar = Paths.get("/libs/btrace.jar");
+    Path target = Paths.get("/repo/demos/03");
     assertEquals(
         java.util.List.of(
-            "-javaagent:/libs/btrace.jar=port=0",
-            "-Dbtrace.permissions=/repo/demos/03/permissions.properties",
-            "-Dout=/run/x",
+            "-javaagent:" + jar + "=port=0",
+            "-Dbtrace.permissions=" + target + "/permissions.properties",
+            "-Dout=" + RUN + "/x",
             "-Dport=4242"),
         TargetLauncher.resolvePlaceholders(
             java.util.List.of(
@@ -71,10 +74,10 @@ class TargetLauncherTest {
                 "-Dbtrace.permissions=${targetDir}/permissions.properties",
                 "-Dout=${runDir}/x",
                 "-Dport=${port}"),
-            Paths.get("/libs/btrace.jar"),
+            jar,
             RUN,
             4242,
-            Paths.get("/repo/demos/03")));
+            target));
   }
 
   @Test

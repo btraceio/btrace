@@ -16,8 +16,6 @@
  */
 package io.btrace.core;
 
-import io.btrace.core.extensions.Permission;
-import io.btrace.core.extensions.PermissionSet;
 import java.util.Map;
 
 /**
@@ -29,16 +27,12 @@ public final class SharedSettings {
   @Deprecated public static final String UNSAFE_KEY = "unsafe";
   public static final String TRUSTED_KEY = "trusted";
   public static final String TRACK_RETRANSFORMS_KEY = "trackRetransforms";
-  public static final String PROBE_DESC_PATH_KEY = "probeDescPath";
   public static final String STATSD_HOST_KEY = "statsdHost";
   public static final String STATSD_PORT_KEY = "statsdPort";
   public static final String FILEROLL_INTERVAL_KEY = "fileRollMilliseconds";
   public static final String FILEROLL_MAXROLLS_KEY = "fileRollMaxRolls";
   public static final String OUTPUT_FILE_KEY = "scriptOutputFile";
   public static final String OUTPUT_DIR_KEY = "scriptOutputDir";
-  public static final String GRANT_PERMISSIONS_KEY = "grantPermissions";
-  public static final String DENY_PERMISSIONS_KEY = "denyPermissions";
-  public static final String GRANT_ALL_KEY = "grantAll";
 
   public static final SharedSettings GLOBAL = new SharedSettings();
 
@@ -50,7 +44,6 @@ public final class SharedSettings {
   private volatile boolean trackRetransforms = false;
   private volatile boolean retransformStartup = true;
   private volatile String dumpDir = null;
-  private volatile String probeDescPath = ".";
   private volatile String bootClassPath = "";
   private final String systemClassPath = "";
   private volatile String statsdHost = null;
@@ -61,9 +54,6 @@ public final class SharedSettings {
   private volatile String scriptDir;
   private volatile String scriptOutputDir;
   private volatile String clientName;
-  private volatile PermissionSet grantedPermissions = PermissionSet.empty();
-  private volatile PermissionSet deniedPermissions = PermissionSet.empty();
-  private volatile boolean grantAll = false;
 
   public void from(Map<String, Object> params) {
     Boolean b = (Boolean) params.get(DEBUG_KEY);
@@ -88,10 +78,6 @@ public final class SharedSettings {
     String s = (String) params.get(DUMP_DIR_KEY);
     if (s != null && !s.isEmpty()) {
       dumpDir = s;
-    }
-    s = (String) params.get(PROBE_DESC_PATH_KEY);
-    if (s != null && !s.isEmpty()) {
-      probeDescPath = s;
     }
 
     s = (String) params.get(Args.BOOT_CLASS_PATH);
@@ -123,37 +109,6 @@ public final class SharedSettings {
     if (s != null && !s.isEmpty()) {
       scriptOutputDir = s;
     }
-    s = (String) params.get(GRANT_PERMISSIONS_KEY);
-    if (s != null && !s.isEmpty()) {
-      grantedPermissions = parsePermissions(s);
-    }
-    s = (String) params.get(DENY_PERMISSIONS_KEY);
-    if (s != null && !s.isEmpty()) {
-      deniedPermissions = parsePermissions(s);
-    }
-    b = (Boolean) params.get(GRANT_ALL_KEY);
-    if (b != null) {
-      grantAll = b;
-    }
-  }
-
-  public static PermissionSet parsePermissions(String permissionString) {
-    if (permissionString == null || permissionString.isEmpty()) {
-      return PermissionSet.empty();
-    }
-    PermissionSet result = PermissionSet.empty();
-    for (String name : permissionString.split(",")) {
-      String trimmed = name.trim().toUpperCase();
-      if (!trimmed.isEmpty()) {
-        try {
-          Permission p = Permission.valueOf(trimmed);
-          result = result.with(p);
-        } catch (IllegalArgumentException e) {
-          // Ignore invalid permission names
-        }
-      }
-    }
-    return result;
   }
 
   public void from(SharedSettings other) {
@@ -165,16 +120,12 @@ public final class SharedSettings {
     outputFile = other.outputFile;
     scriptDir = other.scriptDir;
     scriptOutputDir = other.scriptOutputDir;
-    probeDescPath = other.probeDescPath;
     bootClassPath = other.bootClassPath;
     retransformStartup = other.retransformStartup;
     statsdHost = other.statsdHost;
     statsdPort = other.statsdPort;
     trackRetransforms = other.trackRetransforms;
     trusted = other.trusted;
-    grantedPermissions = other.grantedPermissions;
-    deniedPermissions = other.deniedPermissions;
-    grantAll = other.grantAll;
   }
 
   public boolean isDebug() {
@@ -217,14 +168,6 @@ public final class SharedSettings {
 
   public void setTrackRetransforms(boolean value) {
     trackRetransforms = value;
-  }
-
-  public String getProbeDescPath() {
-    return probeDescPath;
-  }
-
-  public void setProbeDescPath(String probeDescPath) {
-    this.probeDescPath = probeDescPath;
   }
 
   public String getBootClassPath() {
@@ -301,57 +244,5 @@ public final class SharedSettings {
 
   public void setClientName(String clientName) {
     this.clientName = clientName;
-  }
-
-  public PermissionSet getGrantedPermissions() {
-    return grantedPermissions;
-  }
-
-  public void setGrantedPermissions(PermissionSet grantedPermissions) {
-    this.grantedPermissions = grantedPermissions;
-  }
-
-  public PermissionSet getDeniedPermissions() {
-    return deniedPermissions;
-  }
-
-  public void setDeniedPermissions(PermissionSet deniedPermissions) {
-    this.deniedPermissions = deniedPermissions;
-  }
-
-  public boolean isGrantAll() {
-    return grantAll;
-  }
-
-  public void setGrantAll(boolean grantAll) {
-    this.grantAll = grantAll;
-  }
-
-  /**
-   * Computes the effective permissions based on granted, denied, and grantAll settings.
-   *
-   * <p>Logic:
-   *
-   * <ul>
-   *   <li>If grantAll is true, all permissions are granted
-   *   <li>Otherwise, start with standard permissions (default + standard tier)
-   *   <li>Add explicitly granted permissions
-   *   <li>Remove explicitly denied permissions
-   * </ul>
-   *
-   * @return the effective permission set
-   */
-  public PermissionSet getEffectivePermissions() {
-    if (grantAll) {
-      return PermissionSet.all();
-    }
-    PermissionSet effective = PermissionSet.standard();
-    for (Permission p : grantedPermissions) {
-      effective = effective.with(p);
-    }
-    for (Permission p : deniedPermissions) {
-      effective = effective.without(p);
-    }
-    return effective;
   }
 }

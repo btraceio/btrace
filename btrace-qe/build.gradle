@@ -50,11 +50,22 @@ task compileQeProbes {
         def args = ['-cp', path.getAsPath(), '-d', outDir.toString()]
         args.addAll(fileTree('src/main/btrace').include('**/*.java').files.collect { it.toString() }.sort())
         def prev = Thread.currentThread().contextClassLoader
+        // ResourceBundle reads the compiler's messages through jar: URL connections, which the JVM
+        // caches by URL for its lifetime: with caching on, a later build in this daemon would read a
+        // rebuilt btrace-core jar through the stale cached one
+        def jarCaches = URLConnection.getDefaultUseCaches('jar')
+        URLConnection.setDefaultUseCaches('jar', false)
         try {
             Thread.currentThread().contextClassLoader = loader
-            compiler.main(args as String[])
+            // run, not main: main exits the JVM on a failed compile, here the Gradle daemon
+            int status = compiler.run(args as String[])
+            if (status != 0) {
+                throw new GradleException("btracec failed (status ${status}) compiling the QE probes")
+            }
         } finally {
             Thread.currentThread().contextClassLoader = prev
+            URLConnection.setDefaultUseCaches('jar', jarCaches)
+            loader.close()
         }
     }
 }

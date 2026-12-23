@@ -1,0 +1,26 @@
+AllLines: 0 shared 6-word runs
+ArgArray: 0 shared 6-word runs
+Classload: 0 shared 6-word runs
+FileTracker: 1 shared 6-word runs
+    void java io file boolean location
+FileTrackerJfr: 4 shared 6-word runs
+    event field type event fieldtype string
+    field type event fieldtype string name
+    fields event field type event fieldtype
+    void java io file boolean location
+FinalizeTracker: 0 shared 6-word runs
+JInfo: 0 shared 6-word runs
+MemAlerter: 0 shared 6-word runs
+Memory: 0 shared 6-word runs
+MultiClass: 0 shared 6-word runs
+NewArray: 0 shared 6-word runs
+OnThrow: 0 shared 6-word runs
+ProbeExit: 0 shared 6-word runs
+SocketTracker: 2 shared 6-word runs
+    type void int int java net
+    void int int java net inetaddress
+SubtypeTracer: 0 shared 6-word runs
+SysProp: 0 shared 6-word runs
+ThreadCounter: 1 shared 6-word runs
+    btracex policy set allowextensions btrace jvmstat
+URLTracker: 0 shared 6-word runs

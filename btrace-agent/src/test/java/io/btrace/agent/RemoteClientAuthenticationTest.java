@@ -32,7 +32,9 @@ import io.btrace.core.comm.ListProbesCommand;
 import io.btrace.core.comm.ProtocolNegotiator;
 import io.btrace.core.comm.ProtocolVersion;
 import io.btrace.core.comm.WireProtocol;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -55,12 +57,43 @@ class RemoteClientAuthenticationTest {
 
   @Test
   void authenticatedV1CanListProbes() throws Exception {
-    runAuthenticatedListSession(ProtocolVersion.V1);
+    String log = captureStderr(() -> runAuthenticatedListSession(ProtocolVersion.V1));
+    assertEquals(1, occurrences(log, V1_WARNING), "one V1 deprecation warning per connection");
   }
 
   @Test
   void authenticatedV2CanListProbes() throws Exception {
-    runAuthenticatedListSession(ProtocolVersion.V2);
+    String log = captureStderr(() -> runAuthenticatedListSession(ProtocolVersion.V2));
+    assertEquals(0, occurrences(log, V1_WARNING), "no V1 deprecation warning for V2");
+  }
+
+  private static final String V1_WARNING = "deprecated V1 protocol";
+
+  private interface Session {
+    void run() throws Exception;
+  }
+
+  // slf4j-simple writes to whatever System.err is at the time of the call
+  private static String captureStderr(Session session) throws Exception {
+    PrintStream original = System.err;
+    ByteArrayOutputStream captured = new ByteArrayOutputStream();
+    System.setErr(new PrintStream(captured, true, "UTF-8"));
+    try {
+      session.run();
+    } finally {
+      System.setErr(original);
+    }
+    String log = new String(captured.toByteArray(), StandardCharsets.UTF_8);
+    original.print(log);
+    return log;
+  }
+
+  private static int occurrences(String text, String needle) {
+    int count = 0;
+    for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
+      count++;
+    }
+    return count;
   }
 
   @Test

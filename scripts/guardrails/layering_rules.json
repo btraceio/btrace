@@ -62,7 +62,31 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-appaccess"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-classloader"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-dump"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-env"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-jfr"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-jmx"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-jvmcontrol"
     ],
     [
       "btrace-agent",
@@ -70,11 +94,31 @@
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-memory"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-reflection"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-statsd"
     ],
     [
       "btrace-agent",
+      "btrace-extensions:btrace-sysprops"
+    ],
+    [
+      "btrace-agent",
+      "btrace-extensions:btrace-threads"
+    ],
+    [
+      "btrace-agent",
       "btrace-extensions:btrace-utils"
+    ],
+    [
+      "btrace-agent",
+      "btrace-legacy-api"
     ],
     [
       "btrace-agent",
@@ -97,6 +141,10 @@
       "btrace-core"
     ],
     [
+      "btrace-client",
+      "btrace-verify"
+    ],
+    [
       "btrace-compiler",
       "btrace-agent"
     ],
@@ -113,8 +161,20 @@
       "btrace-extensions:btrace-metrics"
     ],
     [
+      "btrace-compiler",
+      "btrace-extensions:btrace-utils"
+    ],
+    [
+      "btrace-compiler",
+      "btrace-legacy-api"
+    ],
+    [
       "btrace-dist",
       "btrace-agent"
+    ],
+    [
+      "btrace-dist",
+      "btrace-verify"
     ],
     [
       "btrace-dist",
@@ -133,7 +193,27 @@
       "btrace-core"
     ],
     [
+      "btrace-dist",
+      "btrace-legacy-api"
+    ],
+    [
+      "btrace-extensions:btrace-appaccess",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-classloader",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-contracts",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-dump",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-env",
       "btrace-core"
     ],
     [
@@ -145,7 +225,15 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-jfr",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-jmx",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-jvmcontrol",
       "btrace-core"
     ],
     [
@@ -154,6 +242,10 @@
     ],
     [
       "btrace-extensions:btrace-llm-trace",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-memory",
       "btrace-core"
     ],
     [
@@ -169,7 +261,19 @@
       "btrace-core"
     ],
     [
+      "btrace-extensions:btrace-reflection",
+      "btrace-core"
+    ],
+    [
       "btrace-extensions:btrace-statsd",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-sysprops",
+      "btrace-core"
+    ],
+    [
+      "btrace-extensions:btrace-threads",
       "btrace-core"
     ],
     [
@@ -182,6 +286,10 @@
     ],
     [
       "btrace-extensions:examples:btrace-spark",
+      "btrace-core"
+    ],
+    [
+      "btrace-legacy-api",
       "btrace-core"
     ],
     [
@@ -270,8 +378,7 @@
         "btrace-client/src/main/java/io/btrace/client/ProbePrinter.java": [
           "io.btrace.instr.BTraceProbe",
           "io.btrace.instr.BTraceProbeFactory",
-          "io.btrace.instr.OnMethod",
-          "io.btrace.instr.OnProbe"
+          "io.btrace.instr.OnMethod"
         ]
       }
     },
@@ -386,6 +493,10 @@
     {
       "file": "integration-tests/build.gradle",
       "reason": "not shipped; its dummy test fixtures use jdk.jfr, which --release 8 omits"
+    },
+    {
+      "file": "btrace-verify/build.gradle",
+      "reason": "not in the distribution; the separately installed attestation verifier needs Java 11 (sigstore-java) and is compiled with --release 11; btracex loads it only on Java 11+"
     }
   ]
 }

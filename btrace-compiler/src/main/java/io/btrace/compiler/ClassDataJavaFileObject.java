@@ -17,6 +17,7 @@
 package io.btrace.compiler;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -60,7 +61,8 @@ class ClassDataJavaFileObject implements JavaFileObject {
     this.jarFile = jarFile;
     this.entry = entry;
     this.entryName = name;
-    this.uri = URI.create("jar:file:" + jarFile.getName() + "!/" + name);
+    // File.toURI: an absolute, escaped file: URI also for a relative Windows path
+    this.uri = URI.create("jar:" + new File(jarFile.getName()).toURI() + "!/" + name);
   }
 
   @Override

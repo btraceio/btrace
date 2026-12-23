@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,16 +17,27 @@
 package io.btrace.core;
 
 /**
- * Instance of this exception type is thrown by BTrace Verifier when an input .class is not a valid
- * BTrace program.
- *
- * @author A. Sundararajan
+ * Unchecked exception thrown by the BTrace script verifier when a compiled class is not an
+ * acceptable BTrace script, for example because it uses a construct scripts may not use.
  */
 public class VerifierException extends RuntimeException {
+  private static final long serialVersionUID = 1L;
+
+  /**
+   * Creates a verifier exception with the given message and no cause.
+   *
+   * @param msg the detail message
+   */
   public VerifierException(String msg) {
     super(msg);
   }
 
+  /**
+   * Creates a verifier exception wrapping the given cause. The message is the one {@link
+   * RuntimeException#RuntimeException(Throwable)} produces.
+   *
+   * @param cause the cause of this exception
+   */
   public VerifierException(Throwable cause) {
     super(cause);
   }

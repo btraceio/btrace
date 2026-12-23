@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,14 +23,11 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Type;
 
 /**
- * This visitor helps in inserting code whenever an exception is caught or finally block is reached.
- * The code to insert on exception catch or finally may be decided by derived class. By default,
- * this class inserts code to print a message.
- *
- * @author A. Sundararajan
+ * Method visitor base class that allows subclasses to generate code at the entry point of each
+ * exception handler catching a specific exception type.
  */
 public class CatchInstrumentor extends MethodInstrumentor {
-  private final Map<Label, String> handlers = new HashMap<>();
+  private final Map<Label, String> handlerTypes = new HashMap<Label, String>();
 
   public CatchInstrumentor(
       ClassLoader cl,
@@ -45,24 +42,24 @@ public class CatchInstrumentor extends MethodInstrumentor {
   }
 
   @Override
-  public void visitLabel(Label label) {
-    super.visitLabel(label);
-    String catchType = handlers.get(label);
-    if (catchType != null) {
-      insertFrameReplaceStack(label, Type.getObjectType(catchType));
-      onCatch(catchType);
-    }
-  }
-
-  @Override
   public void visitTryCatchBlock(Label start, Label end, Label handler, String type) {
     if (type != null) {
-      handlers.put(handler, type);
+      handlerTypes.put(handler, type);
     }
     super.visitTryCatchBlock(start, end, handler, type);
   }
 
+  @Override
+  public void visitLabel(Label label) {
+    super.visitLabel(label);
+    String type = handlerTypes.get(label);
+    if (type != null) {
+      insertFrameReplaceStack(label, Type.getObjectType(type));
+      onCatch(type);
+    }
+  }
+
   protected void onCatch(String type) {
-    asm.println("catching " + type);
+    asm.println("catch: " + type);
   }
 }

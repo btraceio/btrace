@@ -20,6 +20,7 @@ Get up and running in 5 minutes with installation, your first script, and common
 | **[FAQ](FAQ.md)** | Common questions, best practices, comparisons | All users, decision-making |
 | **[MCP Server](MCPServer.md)** | Pointer to the `btrace-observability` MCP plugin, which ships in the external [btraceio/agent-plugins](https://github.com/btraceio/agent-plugins) repository | AI-assisted debugging, LLM integrations |
 | **[Migration Guide 2.x → 3.0](Migration-2.x-to-3.0.md)** | Upgrading from BTrace 2.x: package rename, Java version policy, breaking changes | Existing 2.x users |
+| **[Installing Extensions](InstallingExtensions.md)** | `btracex install` from GitHub releases, Maven and local zips: what is checked, attestations, license acceptance | Users, operators |
 | **[Extension Development Guide](BTraceExtensionDevelopmentGuide.md)** | Writing, packaging, and publishing BTrace extensions | Extension authors, platform maintainers |
 | **[Design Principles](architecture/DesignPrinciples.md)** | The structural rules (layering, sibling implementations, never failing open), the case behind each, and what enforces it | Contributors, maintainers, coding agents |
 | **[Extension Interface Rules](ExtensionInterfaceRules.md)** | Rules for extension API interfaces, the Gradle plugin's build-time checks, shims and stubs | Extension authors |
@@ -129,7 +130,7 @@ Tip: Want latency histograms fast? See [Quick Start: Histogram Metrics Extension
 
 ## Sample Scripts
 
-BTrace includes 50+ sample scripts demonstrating real-world use cases:
+BTrace includes 40+ sample scripts demonstrating real-world use cases:
 - Location: `btrace-dist/src/main/resources/samples/`
 - Examples: File I/O tracking, JDBC monitoring, HTTP requests, memory allocation, thread analysis
 - Browse: [BTrace Samples Directory](../btrace-dist/src/main/resources/samples/)
@@ -165,7 +166,7 @@ BTrace is an open-source project welcoming contributions. To contribute:
 
 - **Current Version**: Check [GitHub Releases](https://github.com/btraceio/btrace/releases/latest)
 - **Java Compatibility**: BTrace 3.0 runs on Java 8–27+. Running BTrace against a JVM older than Java 17 is deprecated: it continues to work throughout 3.x but emits a deprecation warning. Support for Java < 17 will be removed in the next major release (4.0). See the [migration guide](Migration-2.x-to-3.0.md) and [JDK Compatibility](JDKCompatibility.md) for the tested JDK matrix.
-- **License**: Apache License 2.0
+- **License**: Apache License 2.0, with the exceptions listed in the [README](../README.md#license)
 
 ## Documentation Feedback
 

@@ -1,0 +1,22 @@
+Originals at HEAD (4479b054), the class each new one is cut from: agent Main.java for AgentArgsParser,
+client Main.java for ClientOptions and ClientConsole, Client.java for ScriptBytes.
+Shared runs: the --compat error message and the compile log message, which the program prints
+(the first is checked by the tests), and the CommandListener method signature. One phrase the first
+draft of the AgentArgsParser spec shared with a code comment of the original was reworded.
+Rerun after the ClientOptions spec's -r rule was corrected (round 2).
+
+AgentArgsParser: 0 shared 6-word runs
+ClientConsole: 0 shared 6-word runs
+ClientOptions: 6 shared 6-word runs
+    compat for compat the only known
+    compat the only known level is
+    compatibility level compat for compat the
+    for compat the only known level
+    level compat for compat the only
+    unknown compatibility level compat for compat
+ScriptBytes: 5 shared 6-word runs
+    classes or more than one class
+    more than one class in script
+    no classes or more than one
+    or more than one class in
+    void oncommand command cmd throws ioexception

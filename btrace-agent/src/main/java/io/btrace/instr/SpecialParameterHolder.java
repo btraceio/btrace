@@ -104,16 +104,4 @@ abstract class SpecialParameterHolder {
   public final void setDurationParameter(int durationParameter) {
     this.durationParameter = durationParameter;
   }
-
-  public final void copyFrom(SpecialParameterHolder other) {
-    classNameParameter = other.classNameParameter;
-    durationParameter = other.durationParameter;
-    methodParameter = other.methodParameter;
-    returnParameter = other.returnParameter;
-    selfParameter = other.selfParameter;
-    targetInstanceParameter = other.targetInstanceParameter;
-    targetMethodOrFieldParameter = other.targetMethodOrFieldParameter;
-    methodFqn = other.methodFqn;
-    targetMethodFqn = other.targetMethodFqn;
-  }
 }

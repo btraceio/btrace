@@ -26,8 +26,6 @@ import io.btrace.core.JavaVersionCheck;
 import io.btrace.core.Messages;
 import io.btrace.core.comm.Command;
 import io.btrace.core.comm.CommandListener;
-import io.btrace.core.comm.ExitCommand;
-import io.btrace.core.comm.PrintableCommand;
 import io.btrace.core.comm.StatusCommand;
 import java.io.Console;
 import java.io.File;
@@ -58,7 +56,6 @@ public final class Main {
   private static boolean DUMP_CLASSES;
   private static String OUTPUT_FILE;
   private static String DUMP_DIR;
-  private static String PROBE_DESC_PATH;
   private static boolean ONELINER_MODE;
   private static String ONELINER_SCRIPT;
 
@@ -81,7 +78,6 @@ public final class Main {
     if (DUMP_CLASSES) {
       if (log.isDebugEnabled()) log.debug("dumpDir is {}", DUMP_DIR);
     }
-    PROBE_DESC_PATH = System.getProperty("com.sun.btrace.probeDescPath", ".");
     con = suppressConsole(JavaVersionCheck.javaFeatureVersion()) ? null : System.console();
     out = getOutWriter(con);
   }
@@ -120,22 +116,6 @@ public final class Main {
       return;
     }
 
-    int port = BTRACE_DEFAULT_PORT;
-    String host = BTRACE_DEFAULT_HOST;
-    String classPath = ".";
-
-    int count = 0;
-    boolean hostDefined = false;
-    boolean portDefined = false;
-    boolean classpathDefined = false;
-    String statsdDef = "";
-    String resumeProbe = null;
-    String probeCommand = null;
-    String probeCommandArg = null;
-    boolean listProbes = false;
-    boolean listFailedExtensions = false;
-    boolean unattended = false;
-
     for (int i = 0; i < args.length; i++) {
       String arg = args[i];
       switch (arg) {
@@ -162,107 +142,43 @@ public final class Main {
       }
     }
 
-    if (args.length < 2) {
-      usage();
-    }
-
-    for (; ; ) {
-      if (args[count].isEmpty()) {
-        // Skip the empty token; must advance count or the loop spins forever.
-        count++;
-        if (count >= args.length) {
-          break;
-        }
-        continue;
-      }
-      if (args[count].charAt(0) == '-') {
-        if (args.length <= count + 1) {
-          usage();
-        }
-        if (args[count].equals("-p") && !portDefined) {
-          try {
-            port = Integer.parseInt(args[++count]);
-            if (log.isDebugEnabled()) log.debug("accepting port {}", port);
-          } catch (NumberFormatException nfe) {
-            usage();
-          }
-          portDefined = true;
-        } else if (args[count].equals("-u")) {
-          TRUSTED = true;
-          log.debug("btrace trusted mode is set");
-        } else if (args[count].equals("-o")) {
-          OUTPUT_FILE = args[++count];
-          if (log.isDebugEnabled()) log.debug("outputFile is {}", OUTPUT_FILE);
-        } else if (args[count].equals("-d")) {
-          DUMP_CLASSES = true;
-          DUMP_DIR = args[++count];
-          if (log.isDebugEnabled()) log.debug("dumpDir is {}", DUMP_DIR);
-        } else if (args[count].equals("-pd")) {
-          PROBE_DESC_PATH = args[++count];
-          if (log.isDebugEnabled()) log.debug("probeDescDir is {}", PROBE_DESC_PATH);
-        } else if ((args[count].equals("-cp") || args[count].equals("-classpath"))
-            && !classpathDefined) {
-          classPath = args[++count];
-          if (log.isDebugEnabled()) log.debug("accepting classpath {}", classPath);
-          classpathDefined = true;
-        } else if (args[count].equals("-statsd")) {
-          statsdDef = args[++count];
-        } else if (args[count].equals("-v")) {
-          // already processed
-        } else if (args[count].equals("-host") && !hostDefined) {
-          host = args[++count];
-          hostDefined = true;
-        } else if (args[count].equals("-r")) {
-          if (log.isDebugEnabled())
-            log.debug("reconnecting to an already active probe {}", resumeProbe);
-          resumeProbe = args[++count];
-          if (count < args.length - 2 && !args[count + 1].startsWith("-")) {
-            probeCommand = args[++count].toLowerCase();
-            if (probeCommand.equalsIgnoreCase("event") && count < args.length - 2) {
-              probeCommandArg = args[++count];
-            }
-          }
-          if (probeCommand != null && log.isDebugEnabled()) {
-            log.debug(
-                "executing probe command '{}'{}",
-                probeCommand,
-                (probeCommandArg != null ? "(" + probeCommandArg + ")" : ""));
-          }
-        } else if (args[count].equals("-lp")) {
-          log.debug("listing active probes");
-          listProbes = true;
-        } else if (args[count].equals("-le")) {
-          log.debug("listing failed extensions");
-          listFailedExtensions = true;
-        } else if (args[count].equals("-x")) {
-          log.debug("submitting probe in unattended mode");
-          unattended = true;
-        } else if (args[count].equals("-n") || args[count].equals("--oneliner")) {
-          ONELINER_MODE = true;
-          ONELINER_SCRIPT = args[++count];
-          if (log.isDebugEnabled()) log.debug("oneliner: {}", ONELINER_SCRIPT);
-        } else {
-          usage();
-        }
-        count++;
-        if (count >= args.length) {
-          break;
-        }
+    ClientOptions options;
+    try {
+      options = ClientOptions.parse(args);
+    } catch (ClientOptions.Invalid e) {
+      if (e.getMessage() == null) {
+        usage();
       } else {
-        break;
+        errorExit(e.getMessage(), 1);
       }
+      return;
     }
-
-    if (!portDefined) {
-      if (log.isDebugEnabled()) log.debug("assuming default port {}", port);
+    int port = options.port;
+    String host = options.host;
+    boolean hostDefined = options.hostGiven;
+    String classPath = options.classPath;
+    String statsdDef = options.statsd;
+    String compat = options.compat;
+    String resumeProbe = options.resumeProbe;
+    String probeCommand = options.probeCommand;
+    String probeCommandArg = options.probeCommandArg;
+    boolean listProbes = options.listProbes;
+    boolean listFailedExtensions = options.listFailedExtensions;
+    boolean unattended = options.unattended;
+    int count = options.targetIndex;
+    if (options.trusted) {
+      TRUSTED = true;
     }
-
-    if (!classpathDefined) {
-      if (log.isDebugEnabled()) log.debug("assuming default classpath '{}'", classPath);
+    if (options.outputFile != null) {
+      OUTPUT_FILE = options.outputFile;
     }
-
-    if (args.length < (count + 1)) {
-      usage();
+    if (options.dumpDir != null) {
+      DUMP_CLASSES = true;
+      DUMP_DIR = options.dumpDir;
+    }
+    if (options.oneliner != null) {
+      ONELINER_MODE = true;
+      ONELINER_SCRIPT = options.oneliner;
     }
 
     boolean fileMode =
@@ -293,13 +209,13 @@ public final class Main {
           new Client(
               port,
               OUTPUT_FILE,
-              PROBE_DESC_PATH,
               DEBUG,
               TRACK_RETRANSFORM,
               TRUSTED,
               DUMP_CLASSES,
               DUMP_DIR,
               statsdDef);
+      client.setCompat(compat);
       if (resumeProbe != null) {
         if (!hostDefined) {
           client.discoverPreparedAgent(pid.toString());
@@ -454,21 +370,7 @@ public final class Main {
   }
 
   private static CommandListener createCommandListener(Client client) {
-    return cmd -> {
-      int type = cmd.getType();
-      if (cmd instanceof PrintableCommand) {
-        ((PrintableCommand) cmd).print(out);
-        out.flush();
-      } else if (type == Command.EXIT) {
-        exiting = true;
-        out.flush();
-        ExitCommand ecmd = (ExitCommand) cmd;
-        System.exit(ecmd.getExitCode());
-      }
-      if (type == Command.DISCONNECT) {
-        System.exit(0);
-      }
-    };
+    return ClientConsole.printer(out, () -> exiting = true, System::exit);
   }
 
   private static void registerExitHook(Client client) {
@@ -496,60 +398,61 @@ public final class Main {
 
   private static void registerSignalHandler(Client client) {
     log.debug("registering signal handler for SIGINT");
-    Signal.handle(
-        new Signal("INT"),
-        sig -> {
-          try {
-            con.printf("Please enter your option:\n");
-            con.printf(
-                "\t1. exit\n"
-                    + "\t2. send an event\n"
-                    + "\t3. send a named event\n"
-                    + "\t4. flush console output\n"
-                    + "\t5. list probes\n"
-                    + "\t6. detach client\n"
-                    + "\t7. list failed extensions\n");
-            con.flush();
-            String option = con.readLine();
-            if (option == null) {
-              return;
-            }
-            option = option.trim();
-            switch (option) {
-              case "1":
-                System.exit(0);
-              case "2":
-                log.debug("sending event command");
-                client.sendEvent();
-                break;
-              case "3":
-                con.printf("Please enter the event name: ");
-                String name = con.readLine();
-                if (name != null) {
-                  log.debug("sending event command");
-                  client.sendEvent(name);
-                }
-                break;
-              case "4":
-                out.flush();
-                break;
-              case "5":
-                client.listProbes();
-                break;
-              case "6":
-                client.disconnect();
-                break;
-              case "7":
-                client.listFailedExtensions();
-                break;
-              default:
-                con.printf("invalid option!\n");
-                break;
-            }
-          } catch (IOException ioexp) {
-            log.debug(ioexp.toString(), ioexp);
+    ClientConsole.Terminal terminal =
+        new ClientConsole.Terminal() {
+          @Override
+          public void print(String text) {
+            con.printf("%s", text);
           }
-        });
+
+          @Override
+          public void flush() {
+            con.flush();
+          }
+
+          @Override
+          public String readLine() {
+            return con.readLine();
+          }
+        };
+    ClientConsole.MenuActions actions =
+        new ClientConsole.MenuActions() {
+          @Override
+          public void exit() {
+            System.exit(0);
+          }
+
+          @Override
+          public void sendEvent() throws IOException {
+            client.sendEvent();
+          }
+
+          @Override
+          public void sendEvent(String name) throws IOException {
+            client.sendEvent(name);
+          }
+
+          @Override
+          public void flushOutput() {
+            out.flush();
+          }
+
+          @Override
+          public void listProbes() throws IOException {
+            client.listProbes();
+          }
+
+          @Override
+          public void disconnect() throws IOException {
+            client.disconnect();
+          }
+
+          @Override
+          public void listFailedExtensions() throws IOException {
+            client.listFailedExtensions();
+          }
+        };
+    Signal.handle(new Signal("INT"), sig -> ClientConsole.runMenu(terminal, actions));
   }
 
   private static void usage() {

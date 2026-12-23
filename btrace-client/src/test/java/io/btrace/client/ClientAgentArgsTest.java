@@ -77,7 +77,6 @@ class ClientAgentArgsTest {
     args = Client.appendAgentArg(args, Args.DUMP_DIR, "/tmp/dump");
     args = Client.appendAgentArg(args, Args.TRACK_RETRANSFORMS, "true");
     args = Client.appendAgentArg(args, Args.CMD_QUEUE_LIMIT, "512");
-    args = Client.appendAgentArg(args, Args.PROBE_DESC_PATH, ".");
     args = Client.appendAgentArg(args, "$btrace.system.appendJar", "/tmp/x.jar");
 
     ArgsMap parsed = new ArgsMap(args.split(","));

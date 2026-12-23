@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,15 +17,31 @@
 package io.btrace.core.annotations;
 
 /**
- * This enum is specified in the Location annotation to specify whether a probe point is after or
- * before specific point of interest.
+ * Tells whether a handler runs just before or just after the place in the probed method that a
+ * {@link Location} describes.
  *
- * @author A. Sundararajan
+ * <p>Use it as the value of {@link Location#where()}, for example {@code @Location(value =
+ * Kind.CALL, clazz = "/.*&#47;", method = "/.*&#47;", where = Where.AFTER)}.
+ *
+ * @see Location
+ * @see Kind
  */
 public enum Where {
-  /** after the location of interest */
+
+  /**
+   * The handler runs once the instruction of interest has completed.
+   *
+   * <p>Because the instruction has already executed, its result can be passed to the handler
+   * through a parameter annotated with {@link Return}, and the time it took through a parameter
+   * annotated with {@link Duration}, for those location kinds that support them.
+   */
   AFTER,
 
-  /** before the location of interest */
+  /**
+   * The handler runs before the instruction of interest executes, for example before the method
+   * call, the field access or the object allocation.
+   *
+   * <p>This is the default value of {@link Location#where()}.
+   */
   BEFORE
 }

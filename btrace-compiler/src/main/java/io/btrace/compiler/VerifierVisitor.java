@@ -30,7 +30,6 @@ import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
-import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ReturnTree;
@@ -40,11 +39,9 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.tree.WhileLoopTree;
-import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import io.btrace.core.Messages;
-import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.OnError;
@@ -52,27 +49,28 @@ import io.btrace.core.annotations.OnEvent;
 import io.btrace.core.annotations.OnExit;
 import io.btrace.core.annotations.OnLowMemory;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.core.annotations.OnProbe;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.PeriodicEvent;
 import io.btrace.core.annotations.Sampled;
-import io.btrace.core.extensions.Permission;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -115,10 +113,11 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   private final Set<String> servicePackages = new HashSet<>();
   private final Set<String> injectedServiceTypes = new HashSet<>();
 
-  /** Permissions required by extensions used in this probe */
-  private final EnumSet<Permission> requiredPermissions = EnumSet.noneOf(Permission.class);
+  /** The {@code BTraceUtils} stub's marker naming the extension that replaces a method. */
+  private static final String MOVED_TO = "io.btrace.core.BTraceUtils.MovedTo";
 
-  // Probe-declared permissions removed; permissions enforced via manifest/runtime grants.
+  // extension id -> BTraceUtils methods of the current script that the agent rewrites to it
+  private final Map<String, Set<String>> legacyExtensions = new TreeMap<>();
 
   private final TreeScanner<Void, Void> jfrFieldNameCollector =
       new TreeScanner<Void, Void>() {
@@ -184,6 +183,11 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         }
         if (isBTraceClass(typeName)) {
           if (typeName.contains("BTraceUtils")) {
+            for (String extension : movedTo(e)) {
+              legacyExtensions
+                  .computeIfAbsent(extension, k -> new TreeSet<>())
+                  .add(e.getSimpleName().toString());
+            }
             if (e.getSimpleName().contentEquals("setEventField")) {
               String nameValue = node.getArguments().get(1).toString();
               if (!eventFieldNames.contains(nameValue)) {
@@ -221,7 +225,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
               OnTimer.class.getName(),
               OnEvent.class.getName(),
               OnError.class.getName(),
-              OnProbe.class.getName(),
               PeriodicEvent.class.getName()));
 
   private static boolean isGuardedHandler(Element method) {
@@ -287,89 +290,30 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
 
   @Override
   public Void visitClass(ClassTree node, Void v) {
-    // check for local class
-    if (insideMethod) {
-      reportError("no.local.class", node);
-    }
-
-    // check for short BTrace syntax (inferring redundant access qualifiers)
-    Set<Modifier> mods = node.getModifiers().getFlags();
-    if (!mods.contains(Modifier.PRIVATE)
-        && !mods.contains(Modifier.PROTECTED)
-        && !mods.contains(Modifier.PUBLIC)) {
+    if (ScriptClassRules.usesShortSyntax(node)) {
       shortSyntax = true;
     }
-    // check for inner and nested class
-    List<? extends Tree> members = node.getMembers();
-    for (Tree m : members) {
-      if (m.getKind() == Tree.Kind.CLASS) {
-        reportError("no.nested.class", m);
-      }
-
-      if (m.getKind() == Tree.Kind.VARIABLE) {
-        VariableTree vt = (VariableTree) m;
-        boolean isStatic = isStatic(vt.getModifiers().getFlags());
-        if (shortSyntax) {
-          if (isStatic) {
-            reportError("no.static.variables", m);
-          }
-        } else {
-          if (!isStatic) {
-            reportError("no.instance.variables", m);
-          }
+    if (ScriptClassRules.checkDeclaration(node, insideMethod, shortSyntax, this::reportError)) {
+      String oldClassName = className;
+      try {
+        className = node.getSimpleName().toString();
+        btraceClass = (TypeElement) getElement(node);
+        fqn = btraceClass.asType().toString();
+        callGraph.clear();
+        handlerMethods.clear();
+        legacyExtensions.clear();
+        Void result = super.visitClass(node, v);
+        if (hasHandlerReachableCycle()) {
+          reportError("execution.loop.danger", node);
         }
-      }
-    }
-
-    // should extend java.lang.Object
-    Tree superClass = node.getExtendsClause();
-    if (superClass != null) {
-      String name = superClass.toString();
-      if (!name.equals("Object") && !name.equals("java.lang.Object")) {
-        reportError("object.superclass.required", superClass);
-      }
-    }
-
-    // should not implement interfaces
-    List<? extends Tree> interfaces = node.getImplementsClause();
-    if (interfaces != null && interfaces.size() > 0) {
-      reportError("no.interface.implementation", interfaces.get(0));
-    }
-
-    ModifiersTree mt = node.getModifiers();
-    if (!shortSyntax && !isPublic(mt.getFlags())) {
-      reportError("class.should.be.public", node);
-    }
-    List<? extends AnnotationTree> anno = mt.getAnnotations();
-    if (anno != null && !anno.isEmpty()) {
-      String btrace = BTrace.class.getName();
-      boolean isBTrace = false;
-      for (AnnotationTree at : anno) {
-        String name = at.getAnnotationType().toString();
-        if (name.equals(btrace) || name.equals("BTrace")) {
-          isBTrace = true;
+        if (!legacyExtensions.isEmpty()) {
+          warnLegacyExtensions(node);
         }
-        // RequestPermission annotations removed; nothing to collect here.
-      }
-      if (isBTrace) {
-        String oldClassName = className;
-        try {
-          className = node.getSimpleName().toString();
-          btraceClass = (TypeElement) getElement(node);
-          fqn = btraceClass.asType().toString();
-          callGraph.clear();
-          handlerMethods.clear();
-          Void result = super.visitClass(node, v);
-          if (hasHandlerReachableCycle()) {
-            reportError("execution.loop.danger", node);
-          }
-          // Permissions are enforced against agent grants at runtime.
-          return result;
-        } finally {
-          className = oldClassName;
-          btraceClass = null;
-          currentMethod = null;
-        }
+        return result;
+      } finally {
+        className = oldClassName;
+        btraceClass = null;
+        currentMethod = null;
       }
     }
     reportError("not.a.btrace.program", node);
@@ -624,10 +568,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
         if (vt.getInitializer() != null) {
           reportError("injected.no.initializer", vt.getInitializer());
         }
-        // Best effort: if the field type is itself an Extension subtype, collect permissions
-        if (extensionTm != null && verifier.getTypeUtils().isSubtype(ve.asType(), extensionTm)) {
-          collectExtensionPermissions(ve.asType());
-        }
       } else {
         // JFR field name collection still applies for non-injected fields
         vt.accept(jfrFieldNameCollector, null);
@@ -753,30 +693,15 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   }
 
   private boolean isStatic(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.STATIC) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.STATIC);
   }
 
   private boolean isSynchronized(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.SYNCHRONIZED) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.SYNCHRONIZED);
   }
 
   private boolean isPublic(Set<Modifier> modifiers) {
-    for (Modifier m : modifiers) {
-      if (m == Modifier.PUBLIC) {
-        return true;
-      }
-    }
-    return false;
+    return ScriptClassRules.hasModifier(modifiers, Modifier.PUBLIC);
   }
 
   private boolean isErrorHandler(MethodTree node) {
@@ -852,37 +777,71 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
   }
 
   private void checkLValue(Tree variable) {
-    if (variable.getKind() == Tree.Kind.ARRAY_ACCESS) {
+    if (!ScriptClassRules.isAllowedAssignmentTarget(variable, className)) {
       reportError("no.assignment", variable);
-      return;
-    }
-
-    if (variable.getKind() != Tree.Kind.IDENTIFIER) {
-      if (className != null) {
-        String name = variable.toString();
-        name = name.substring(0, name.lastIndexOf('.'));
-        if (!className.equals(name)) {
-          reportError("no.assignment", variable);
-        }
-      } else {
-        reportError("no.assignment", variable);
-      }
     }
   }
 
-  private void reportError(String msg, Tree node) {
-    SourcePositions srcPos = verifier.getSourcePositions();
+  /**
+   * The extension ids the {@code BTraceUtils} stub names for a method, empty when it names none.
+   * The value is an array; a single string, as older stubs wrote it, is read too.
+   */
+  private static List<String> movedTo(Element method) {
+    List<String> ids = new ArrayList<>();
+    for (AnnotationMirror am : method.getAnnotationMirrors()) {
+      if (MOVED_TO.equals(am.getAnnotationType().toString())) {
+        for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e :
+            am.getElementValues().entrySet()) {
+          if (e.getKey().getSimpleName().contentEquals("extension")) {
+            Object value = e.getValue().getValue();
+            if (value instanceof List) {
+              for (Object item : (List<?>) value) {
+                ids.add(String.valueOf(((AnnotationValue) item).getValue()));
+              }
+            } else {
+              ids.add(String.valueOf(value));
+            }
+          }
+        }
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Warns that the script compiled against the {@code BTraceUtils} stub and that the agent loads it
+   * only where the extensions taking over its calls are installed, and says how to get them.
+   */
+  private void warnLegacyExtensions(Tree node) {
+    StringBuilder uses = new StringBuilder();
+    for (Map.Entry<String, Set<String>> e : legacyExtensions.entrySet()) {
+      if (uses.length() > 0) {
+        uses.append("; ");
+      }
+      uses.append(e.getKey()).append(" (").append(String.join(", ", e.getValue())).append(')');
+    }
+    String msg =
+        Messages.format(
+            "btraceutils.needs.extensions", fqn, uses, String.join(",", legacyExtensions.keySet()));
     CompilationUnitTree compUnit = verifier.getCompilationUnit();
     if (compUnit != null) {
-      long pos = srcPos.getStartPosition(compUnit, node);
-      long line = compUnit.getLineMap().getLineNumber(pos);
-      String name = compUnit.getSourceFile().getName();
-      Element e = getElement(node);
-      msg = String.format("%s:%d:%s [%s]", name, line, Messages.get(msg), e);
-      verifier.getMessager().printMessage(Diagnostic.Kind.ERROR, msg, e);
-    } else {
-      verifier.getMessager().printMessage(Diagnostic.Kind.ERROR, msg);
+      long pos = verifier.getSourcePositions().getStartPosition(compUnit, node);
+      msg =
+          String.format(
+              "%s:%d:%s",
+              compUnit.getSourceFile().getName(), compUnit.getLineMap().getLineNumber(pos), msg);
     }
+    verifier.getMessager().printMessage(Diagnostic.Kind.WARNING, msg);
+  }
+
+  private void reportError(String msg, Tree node) {
+    ScriptClassRules.reportError(
+        verifier.getMessager(),
+        verifier.getCompilationUnit(),
+        verifier.getSourcePositions(),
+        node,
+        () -> getElement(node),
+        msg);
   }
 
   private Element getElement(Tree t) {
@@ -912,55 +871,6 @@ public class VerifierVisitor extends TreeScanner<Void, Void> {
     return verifier.getTreeUtils().getTypeMirror(tp);
   }
 
-  // Collect extension permissions from manifest (canonical). Legacy annotations removed.
-  private void collectExtensionPermissions(TypeMirror extensionType) {
-    Element extensionElement = verifier.getTypeUtils().asElement(extensionType);
-    if (extensionElement == null) {
-      return;
-    }
-
-    // Also try to read permissions from the extension API JAR manifest
-    // Attribute: BTrace-Extension-Permissions: CSV of Permission names
-    try {
-      String className = extensionType.toString();
-      String resourceName = className.replace('.', '/') + ".class";
-      ClassLoader cl = Thread.currentThread().getContextClassLoader();
-      if (cl == null) {
-        cl = getClass().getClassLoader();
-      }
-      URL res = cl != null ? cl.getResource(resourceName) : null;
-      if (res != null && "jar".equals(res.getProtocol())) {
-        String spec = res.getFile();
-        int idx = spec.indexOf('!');
-        if (idx > 0) {
-          String jarUrl = spec.substring(0, idx);
-          if (jarUrl.startsWith("file:")) {
-            jarUrl = jarUrl.substring(5);
-          }
-          String jarPath = URLDecoder.decode(jarUrl, StandardCharsets.UTF_8.name());
-          try (JarFile jf = new JarFile(jarPath)) {
-            Manifest mf = jf.getManifest();
-            if (mf != null) {
-              Attributes attrs = mf.getMainAttributes();
-              String perms = attrs.getValue("BTrace-Extension-Permissions");
-              if (perms != null && !perms.trim().isEmpty()) {
-                String[] parts = perms.split("[,\\s]+");
-                for (String p : parts) {
-                  try {
-                    requiredPermissions.add(Permission.valueOf(p.trim()));
-                  } catch (IllegalArgumentException ignored) {
-                    // ignore unknown entries
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch (Exception ignored) {
-      // Best-effort only; ignore any IO errors
-    }
-  }
-
-  // No compile-time check for probe-declared permissions; runtime grants enforce permissions.
+  // Permissions are not checked at compile time: the agent links an extension only when its
+  // permission policy allows the extension.
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,10 +22,29 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * BTrace method annotated by this annotation is called when any exception is thrown by any of the
- * BTrace action methods.
+ * Marks a handler that BTrace calls when another handler of the same script throws an exception.
  *
- * @author A. Sundararajan
+ * <p>The annotated method must be a static method of a {@link BTrace} script and must declare
+ * exactly one parameter, of type {@link java.lang.Throwable}. When a handler of the script fails,
+ * this handler receives the exception that handler threw. The BTrace compiler rejects an {@code
+ * OnError} handler with any other signature.
+ *
+ * <p>If a script declares no {@code OnError} handler, an exception thrown by one of its handlers is
+ * reported to the BTrace client instead.
+ *
+ * <p>Example:
+ *
+ * <pre>
+ * &#64;BTrace
+ * public class Errors {
+ *   &#64;OnError
+ *   public static void onError(Throwable t) {
+ *     // react to the failure of another handler
+ *   }
+ * }
+ * </pre>
+ *
+ * @see BTrace
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)

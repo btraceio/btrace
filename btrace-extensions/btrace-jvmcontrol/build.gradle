@@ -1,0 +1,31 @@
+plugins {
+    id 'io.btrace.extension'
+    alias(libs.plugins.shadow)
+}
+
+compileJava {
+    sourceCompatibility = 8
+    targetCompatibility = 8
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }
+}
+
+btraceExtension {
+    id = 'btrace-jvmcontrol'
+    name = 'BTrace JVM Control'
+    description = 'Actions that change the state of the traced JVM: GC and finalization'
+    services = ['io.btrace.jvmcontrol.JvmControlService']
+}
+
+dependencies {
+    apiCompileOnly project(':btrace-core')
+    // the agent provides btrace-core on the bootstrap path
+    implCompileOnly project(':btrace-core')
+    testImplementation project(':btrace-core')
+    testImplementation libs.junit.jupiter
+}
+
+test {
+    useJUnitPlatform()
+}

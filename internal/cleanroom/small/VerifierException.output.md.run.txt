@@ -1,0 +1,10 @@
+started:        2026-12-20T11:22:14Z
+finished:       2026-12-20T11:22:21Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.EuZ4xfRKL3 (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/small/VerifierException.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/small/VerifierException.prompt.md sha256=d90434fddaa2d6ff092c286790756d997701eca2bb8363df478eb693de046ef2
+reply:          internal/cleanroom/small/VerifierException.output.md sha256=db5dc4e462ed6488173208f52f198339546a912f44fe7894aacdc1a0767fcf9f

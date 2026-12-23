@@ -102,7 +102,7 @@ the final `vX.Y.Z` tag, which carries the commit with it. (Earlier runs pushed a
 
 The release workflow performs these steps:
 
-1. **Validation**: Verifies inputs, checks tag doesn't exist, and fails before the build if a [secret the release needs](#secrets) is not set
+1. **Validation**: Verifies inputs, checks tag doesn't exist, fails before the build if a [secret the release needs](#secrets) is not set, and (unless it is a dry run) fails unless the workflow was dispatched from `main` or a `release/X.Y._` branch: the release assets are attested for the dispatch branch, and `btracex` accepts BTrace's attestations only from those. `scripts/release.sh` dispatches on `main`
 2. **Build & Test**: Runs full build and unit tests
 3. **Integration Tests**: Tests on JDK 8, 11, 17, 21, 25, 27, and the configured OpenJDK EA build
 4. **Prepare Release**: Creates/updates release branch, updates version, creates tag
@@ -113,7 +113,8 @@ The release workflow performs these steps:
 8. **Build Distributions**: Creates tar.gz, zip, deb, rpm packages
 9. **Release Smoke**: Exercises acquisition, first-trace, prepared, migration, extension, protocol,
    archive, container, version, and license paths against the release candidate
-10. **GitHub Release**: Creates release with artifacts and changelog
+10. **Attest Release Assets**: Signs one SLSA build provenance attestation over every file the release attaches except `btrace-<version>.jar`, a copy of the Maven Central artifact that is signed there, in a job of its own that runs only GitHub's actions, since any step of a job allowed to sign could sign as this workflow
+10a. **GitHub Release**: Creates release with artifacts and changelog, then installs one of its extensions with the released `btracex` from `gh:btraceio/btrace@<tag>`, checked once with the `gh` CLI and once with the verifier bundle `btracex verifier install` fetches from the release
 10b. **Container images**: Builds the Debian, Alpine, and distroless variants for `linux/amd64` and `linux/arm64` from the candidate distribution and pushes them to `ghcr.io/btraceio/btrace` (tags `<version>`, `latest`, `-alpine`, `-distroless`) using the workflow's `GITHUB_TOKEN`; no registry account or secret is needed
 11. **SDKMan Update**: Announces new version to SDKMan (not for release candidates; see above)
 12. **JBang**: Verifies both the Maven coordinate and catalog alias
@@ -208,8 +209,18 @@ only through pull requests with the `build`, `tests-passed` and `pr-metadata` ch
 The same applies to the snapshot bump: `update-develop` (major and minor releases) opens
 `build: bump develop to <next_snapshot> after v<version>` from `release-automation/develop-v<version>`
 instead of pushing to `main`. Merge it before starting work that depends on the new version.
-`update-release-branch` still pushes, because the "Release Branches" ruleset only forbids deletion
-and force-pushes.
+`update-release-branch` still pushes, as `prepare-release` does when it creates the branch, but
+with `RELEASE_AUTOMATION_PAT` rather than `GITHUB_TOKEN`.
+
+Two rulesets cover `release/*`. "Release Branches" forbids deletion and force-pushes. "Release
+Branch Writes" lets only repository admins create or update the branches. That is what protects
+the attestations of patch releases: `btracex` accepts BTrace's attestations from `release.yml` run
+on `main` or on a `release/X.Y._` branch, and the attestation is signed by whatever `release.yml`
+that branch holds, so anyone who could push to a release branch, or create one, could change the
+workflow there and sign with it, without a pull request. GitHub does not accept GitHub Actions as
+a bypass actor in a repository ruleset, so the two pushes use `RELEASE_AUTOMATION_PAT`, and **the
+token's owner must be a repository admin**: otherwise a release fails at "Push release branch",
+before anything is published, and a patch release's version bump fails in `update-release-branch`.
 
 `--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
 URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
@@ -294,7 +305,7 @@ resource owner `btraceio` and:
 | Repository | Permissions | Why |
 |------------|-------------|-----|
 | `btraceio/agent-plugins` | Contents: read and write; Pull requests: read and write | push the `release-automation/*` branch and open the pull request; `GITHUB_TOKEN` has no access to another repository |
-| `btraceio/btrace` | Contents: read and write; Pull requests: read and write | push to `gh-pages` so that Pages builds, and open the documentation pull request so that its checks run (a pull request opened with `GITHUB_TOKEN` starts no workflow) |
+| `btraceio/btrace` | Contents: read and write; Pull requests: read and write | push the release branch and its version bump (only admins may, see above), push to `gh-pages` so that Pages builds, and open the documentation pull request so that its checks run (a pull request opened with `GITHUB_TOKEN` starts no workflow) |
 
 `GITHUB_TOKEN` can push to `gh-pages` (no rule covers the branch), so the `btraceio/btrace` grant
 is not about access: it is what makes the push publish and the pull request testable.

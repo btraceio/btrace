@@ -104,11 +104,13 @@ Services : io.btrace.contracts.ContractService
 ```sh
 mkdir -p ~/.btrace
 cat > ~/.btrace/permissions.properties <<'EOF'
-allowExtensions=btrace-llm-trace,btrace-contracts
+allowExtensions=btrace-llm-trace,btrace-contracts,btrace-reflection
 EOF
 ```
 
-`allowExtensions` takes a comma-separated list of extension ids, so one line covers both. Since
+`allowExtensions` takes a comma-separated list of extension ids, so one line covers both. A
+third id, `btrace-reflection`, is for the script itself: Step 5 reads the response object's fields
+through it, and it is privileged too (it needs `REFLECTION`). Since
 you haven't attached BTrace to this `LlmDemoApp` process yet, the very next attach (Step 5) will be
 the *first* one — exactly when this policy file gets read. (See [Tutorial 4](04-extensions-and-permissions.md)
 for what it looks like when you *skip* this step, and the full `btracex policy` reference.)
@@ -122,15 +124,16 @@ latency budget on that same call:
 ```java
 @Injected private static LlmTraceService llm;
 @Injected private static ContractService contracts;
+@Injected private static ReflectionService reflection;
 
 @OnMethod(clazz = "OpenAiClient", method = "chat", location = @Location(Kind.RETURN))
 public static void onChatReturn(@Return Object response, @Duration long durationNanos) {
-  Object usage = get(field("ChatCompletion", "usage"), response);
+  Object usage = reflection.get("usage", response);
   int promptTokens = 0;
   int completionTokens = 0;
   if (usage != null) {
-    promptTokens = getInt(field("Usage", "promptTokens"), usage);
-    completionTokens = getInt(field("Usage", "completionTokens"), usage);
+    promptTokens = reflection.getInt("promptTokens", usage);
+    completionTokens = reflection.getInt("completionTokens", usage);
   }
 
   llm.call("gpt-4o-mini")
@@ -144,16 +147,16 @@ public static void onChatReturn(@Return Object response, @Duration long duration
 }
 ```
 
-> **What just happened?** `field`/`get`/`getInt` walk the mocked response the same way
-> [Lesson 12](../BTraceTutorial.md) pulls `TokenUsage` out of a real LangChain4j response — but
-> those three are `io.btrace.core.BTraceUtils` methods, not methods on the flat-DSL
-> `io.btrace.BTrace` facade, so this script statically imports `io.btrace.core.BTraceUtils.*`
-> instead of `io.btrace.BTrace.*`. That's not a style choice: BTrace's verifier only lets a script
-> call methods directly on itself, on `BTraceUtils`/`BTrace`, on an injected `Extension` subtype, or
-> on a type that lives in an injected service's own package. The demo's `ChatCompletion` and
-> `Usage` classes match none of those, so their fields have to be read reflectively rather than
-> through a getter — the same restriction is why Lesson 12's own example reaches for `field`/`get`
-> instead of calling `response.getUsage()` directly.
+> **What just happened?** `reflection.get`/`reflection.getInt` walk the mocked response the same
+> way [Lesson 12](../BTraceTutorial.md) pulls `TokenUsage` out of a real LangChain4j response.
+> Reflection is not part of the core `io.btrace.BTrace` DSL: it lives in the privileged
+> `btrace-reflection` extension, injected like the other two services, which is why Step 4 allows
+> it. Reading fields reflectively is not a style choice: BTrace's verifier only lets a script call
+> methods directly on itself, on the `io.btrace.BTrace` DSL, on an injected extension service, or on
+> a type that lives in an injected service's own package. The demo's `ChatCompletion` and `Usage`
+> classes match none of those, so their fields have to be read reflectively rather than through a
+> getter — the same restriction is why Lesson 12's own example reads fields reflectively instead of
+> calling `response.getUsage()` directly.
 
 Deploy it:
 

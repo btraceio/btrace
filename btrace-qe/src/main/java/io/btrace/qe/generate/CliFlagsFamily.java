@@ -37,17 +37,7 @@ public final class CliFlagsFamily implements MutatorFamily {
   /** Flags that consume the next token. */
   private static final List<String> VALUE_FLAGS =
       Arrays.asList(
-          "-p",
-          "-o",
-          "-d",
-          "-pd",
-          "-cp",
-          "-classpath",
-          "-statsd",
-          "-host",
-          "-r",
-          "-n",
-          "--oneliner");
+          "-p", "-o", "-d", "-cp", "-classpath", "-statsd", "-host", "-r", "-n", "--oneliner");
 
   /** Flags that do not consume a value, plus one that is not a flag at all. */
   private static final List<String> BARE_FLAGS =

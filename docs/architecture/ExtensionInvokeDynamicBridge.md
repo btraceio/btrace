@@ -75,7 +75,7 @@ The BTrace extension system uses invokedynamic to bridge between script classloa
 │ ┌─────────────────────────────────┐  │                      │
 │ │ btrace-boot.jar                 │  │                      │
 │ │ - BTraceRuntime                 │  │                      │
-│ │ - BTraceUtils                   │  │                      │
+│ │ - io.btrace.BTrace (DSL)        │  │                      │
 │ │ - Core annotations              │  │                      │
 │ └─────────────────────────────────┘  │                      │
 └──────────────────────────────────────┘                      │

@@ -47,7 +47,7 @@ Placeholders in `agentArgs`: `${probeClassesDir}`, `${runDir}` (fresh per case),
 | Surface | Parse/act site | Doc claims |
 |---|---|---|
 | agent-args | `btrace-core/.../core/Args.java` (keys), `btrace-agent/.../agent/Main.java` `parseArgs`, `loadArgs`, `locateScripts`, `loadBTraceScript`; `agent/ControlServer.java` (`parsePort`, `resolveAddress`) | `docs/QuickReference.md` (agent options), `docs/GettingStarted.md`, `docs/PermissionPolicy.md` |
-| cli | `btrace-client/.../client/Main.java` arg loop (`-p -u -o -d -pd -cp -statsd -host -r -lp -le -x -n -v -l --version`), `JpsUtils`, `Doctor` | `docs/QuickReference.md` (CLI), `docs/OnelinerGuide.md`, `docs/Troubleshooting.md` |
+| cli | `btrace-client/.../client/Main.java` arg loop (`-p -u -o -d -cp -statsd -host -r -lp -le -x -n -v -l --version`), `JpsUtils`, `Doctor` | `docs/QuickReference.md` (CLI), `docs/OnelinerGuide.md`, `docs/Troubleshooting.md` |
 | not executable yet (log as *blocked*) | script compile/verifier (`btrace-compiler` `VerifierVisitor`), attach lifecycle, wire protocol, extensions | — |
 
 ## Mutation lenses (use ≥2 per batch)

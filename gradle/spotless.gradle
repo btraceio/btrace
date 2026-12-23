@@ -1,22 +1,54 @@
 apply plugin: 'com.diffplug.spotless'
 
+// Files that keep their original GPLv2 + Classpath Exception header. gradle/gpl-cpe-files.txt is
+// the only list of them; here it is narrowed to this project's files under the Java target and
+// made relative to the project directory.
+def gplCpeFiles = rootProject.file('gradle/gpl-cpe-files.txt').readLines()
+        .collect { it.trim() }
+        .findAll { it && !it.startsWith('#') }
+def projectPrefix = rootProject.relativePath(projectDir).replace('\\', '/') + '/'
+def ownGplCpeFiles = gplCpeFiles
+        .findAll { it.startsWith(projectPrefix) }
+        .collect { it.substring(projectPrefix.length()) }
+        .findAll { it ==~ /src\/[^\/]+\/java\/.+\.java/ }
+
+// Formatting shared by every Java file. Only the license-header step differs between the two
+// formats below.
+def javaFormatting = { ext ->
+    // note: you can use an empty string for all the imports you didn't specify explicitly, and '\\#` prefix for static imports
+    ext.importOrder('java', 'javax', 'io.btrace', '', '\\#io.btrace', '\\#')
+
+    // Pinned: an unpinned googleJavaFormat() follows the Spotless plugin's default, so a
+    // Spotless patch bump can silently reformat the codebase (8.10.4 moved 1.30.0 -> 1.36.1).
+    ext.googleJavaFormat('1.30.0')
+
+    ext.formatAnnotations()  // fixes formatting of type annotations
+}
+
 spotless {
     java {
         target 'src/*/java/**/*.java'
-        // note: you can use an empty string for all the imports you didn't specify explicitly, and '\\#` prefix for static imports
-        importOrder('java', 'javax', 'io.btrace', '', '\\#io.btrace', '\\#')
-
-        // Pinned: an unpinned googleJavaFormat() follows the Spotless plugin's default, so a
-        // Spotless patch bump can silently reformat the codebase (8.10.4 moved 1.30.0 -> 1.36.1).
-        googleJavaFormat('1.30.0')   // has its own section below
-
-        formatAnnotations()  // fixes formatting of type annotations, see below
+        if (ownGplCpeFiles) {
+            targetExclude ownGplCpeFiles
+        }
+        javaFormatting(delegate)
 
         // Extensions under GPLv2 with the Classpath Exception keep the license headers of the Sun
         // code they carry, which name Oracle and vary from file to file; only Apache-licensed
         // projects get the BTrace header enforced.
         if (!(project.path in rootProject.ext.gplClasspathExceptionProjects)) {
             licenseHeaderFile(rootProject.file('license.header')).yearSeparator(', ')
+        }
+    }
+    if (ownGplCpeFiles) {
+        // Same formatting, no license-header step: it would replace the restored header.
+        // A script applied with `apply from` cannot name plugin classes, so load JavaExtension
+        // through the Spotless plugin's own class loader.
+        def javaExtension = delegate.getClass().classLoader
+                .loadClass('com.diffplug.gradle.spotless.JavaExtension')
+        format 'javaGplCpe', javaExtension, { ext ->
+            ext.target ownGplCpeFiles
+            javaFormatting(ext)
         }
     }
 }

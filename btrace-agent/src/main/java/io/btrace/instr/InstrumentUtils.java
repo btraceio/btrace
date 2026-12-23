@@ -16,8 +16,6 @@
  */
 package io.btrace.instr;
 
-import static io.btrace.instr.TypeUtils.isAnyType;
-import static io.btrace.instr.TypeUtils.isPrimitive;
 import static org.objectweb.asm.Opcodes.*;
 
 import java.io.IOException;
@@ -114,50 +112,11 @@ public final class InstrumentUtils {
 
   public static boolean isAssignable(
       Type[] args1, Type[] args2, ClassLoader cl, boolean exactTypeCheck) {
-    if (args1.length != args2.length) {
-      return false;
-    }
-    for (int i = 0; i < args1.length; i++) {
-      if (!args1[i].equals(args2[i])) {
-        int sort2 = args2[i].getSort();
-        /*
-         * if destination is AnyType and right side is
-         * Object or Array (i.e., any reference type)
-         * then we allow it - because AnyType is mapped to
-         * java.lang.Object.
-         */
-        if (!(isAnyType(args1[i])
-            && (sort2 == Type.OBJECT || sort2 == Type.ARRAY || isPrimitive(args2[i])))) {
-          if (!isAssignable(args1[i], args2[i], cl, exactTypeCheck)) {
-            return false;
-          }
-        }
-      }
-    }
-    return true;
+    return ArgumentTypes.isAssignable(args1, args2, cl, exactTypeCheck);
   }
 
   public static String arrayDescriptorFor(int typeCode) {
-    switch (typeCode) {
-      case T_BOOLEAN:
-        return "[Z";
-      case T_CHAR:
-        return "[C";
-      case T_FLOAT:
-        return "[F";
-      case T_DOUBLE:
-        return "[D";
-      case T_BYTE:
-        return "[B";
-      case T_SHORT:
-        return "[S";
-      case T_INT:
-        return "[I";
-      case T_LONG:
-        return "[J";
-      default:
-        throw new IllegalArgumentException();
-    }
+    return ValueInsns.arrayDescriptorFor(typeCode);
   }
 
   public static void accept(BTraceClassReader reader, ClassVisitor visitor) {
@@ -168,22 +127,6 @@ public final class InstrumentUtils {
     if (reader == null || visitor == null) return;
 
     reader.accept(visitor, flags);
-  }
-
-  private static boolean isJDK16OrAbove(byte[] code) {
-    return isJDK16OrAbove(getMajor(code));
-  }
-
-  private static boolean isJDK16OrAbove(BTraceClassReader cr) {
-    return isJDK16OrAbove(getMajor(cr));
-  }
-
-  private static boolean isJDK16OrAbove(int major) {
-    return major >= 50;
-  }
-
-  private static int getMajor(BTraceClassReader cr) {
-    return cr.getClassVersion();
   }
 
   static int getMajor(byte[] code) {

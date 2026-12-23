@@ -45,15 +45,25 @@ class BTraceJarPackagingTest {
       Collections.unmodifiableSet(
           new HashSet<>(
               Arrays.asList(
+                  "btrace-appaccess",
+                  "btrace-classloader",
                   "btrace-contracts",
+                  "btrace-dump",
+                  "btrace-env",
                   "btrace-gpu-bridge",
+                  "btrace-jfr",
                   "btrace-jmx",
+                  "btrace-jvmcontrol",
                   "btrace-jvmstat",
                   "btrace-llm-trace",
+                  "btrace-memory",
                   "btrace-metrics",
                   "btrace-otel",
                   "btrace-rag-quality",
+                  "btrace-reflection",
                   "btrace-statsd",
+                  "btrace-sysprops",
+                  "btrace-threads",
                   "btrace-utils")));
 
   @Test
@@ -169,7 +179,8 @@ class BTraceJarPackagingTest {
                 "BTrace-Extension-Version",
                 "BTrace-Extension-Name",
                 "BTrace-Extension-Services",
-                "BTrace-Extension-Permissions")) {
+                "BTrace-Extension-Permissions",
+                "BTrace-Permission-Rules")) {
           String value = attributes.getValue(attribute);
           assertNotNull(value, name + ": missing manifest attribute " + attribute);
           assertFalse(value.trim().isEmpty(), name + ": blank manifest attribute " + attribute);

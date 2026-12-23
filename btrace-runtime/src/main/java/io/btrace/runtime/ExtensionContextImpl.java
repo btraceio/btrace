@@ -40,7 +40,7 @@ public final class ExtensionContextImpl implements ExtensionContext {
    *
    * @param runtime the BTrace runtime instance
    * @param scriptClassName the script class name
-   * @param permissions the granted permissions
+   * @param permissions the permissions declared by the extension this context is for
    */
   public ExtensionContextImpl(
       BTraceRuntimeImplBase runtime, String scriptClassName, PermissionSet permissions) {
@@ -70,16 +70,53 @@ public final class ExtensionContextImpl implements ExtensionContext {
   }
 
   @Override
+  public Class<?> callerClass() {
+    return runtime.callerClass();
+  }
+
+  @Override
+  public long processId() {
+    return runtime.processId();
+  }
+
+  @Override
+  public int speculation() {
+    return runtime.speculation();
+  }
+
+  @Override
+  public void speculate(int id) {
+    runtime.speculate(id);
+  }
+
+  @Override
+  public void commitSpeculation(int id) {
+    runtime.commit(id);
+  }
+
+  @Override
+  public void discardSpeculation(int id) {
+    runtime.discard(id);
+  }
+
+  @Override
+  public String resolveFileName(String name) {
+    return runtime.resolveFileName(name);
+  }
+
+  @Override
   public String getScriptClassName() {
     return scriptClassName;
   }
 
   @Override
+  @Deprecated
   public PermissionSet getPermissions() {
     return permissions;
   }
 
   @Override
+  @Deprecated
   public boolean hasPermission(Permission permission) {
     return permissions.has(permission);
   }

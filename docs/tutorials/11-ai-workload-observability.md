@@ -29,9 +29,10 @@ local ONNX session (`OnnxSession.run`), searches a mocked vector store (`VectorS
 "generates" an answer. One deliberate defect is hidden inside: roughly 1 retrieval in 10 comes back
 empty, and the app carries on and answers from no context.
 
-The two extensions are privileged, so the target JVM needs a permission policy. The demo ships one
+The probe uses three privileged extensions (the two above, plus `btrace-reflection` to read result
+fields), so the target JVM needs a permission policy. The demo ships one
 ([permissions.properties](../../demos/05-rag-and-inference/permissions.properties)) containing a
-single line, `allowExtensions=btrace-rag-quality,btrace-gpu-bridge`, and passes it on the app's own
+single line, `allowExtensions=btrace-rag-quality,btrace-gpu-bridge,btrace-reflection`, and passes it on the app's own
 command line, so nothing global changes on your machine. In terminal 1:
 
 ```sh
@@ -69,15 +70,16 @@ injects both services and hooks two methods:
 ```java
 @Injected private static RagQualityService rag;
 @Injected private static GpuBridgeService gpu;
+@Injected private static ReflectionService reflection;
 
 @OnMethod(clazz = "VectorStore", method = "search", location = @Location(Kind.RETURN))
 public static void onSearch(@Return Object result, @Duration long durationNanos) {
   if (result == null) {
     return;
   }
-  int count = getInt(field("SearchResult", "count"), result);
-  float topScore = getFloat(field("SearchResult", "topScore"), result);
-  int tokens = getInt(field("SearchResult", "totalTokens"), result);
+  int count = reflection.getInt("count", result);
+  float topScore = reflection.getFloat("topScore", result);
+  int tokens = reflection.getInt("totalTokens", result);
 
   // An empty result (count == 0) is counted as an empty retrieval by the record itself.
   rag.query("vectorstore")
@@ -102,8 +104,10 @@ public static void onEmbed(@Duration long durationNanos) {
 > as well, or every miss would be counted twice. `gpu.inference("onnx", "embed-small")` does the
 > same for the embedding model: the first argument is the runtime, the second the model name, and
 > the summary shows them as `onnx/embed-small`. The demo's `SearchResult` class is not an extension
-> type, so its fields are read reflectively with `field`/`getInt`/`getFloat` from
-> `io.btrace.core.BTraceUtils`, the same technique as in [Tutorial 7](07-llm-observability.md).
+> type, so its fields are read reflectively with `getInt`/`getFloat` from the injected
+> `ReflectionService` of the `btrace-reflection` extension, the same technique as in
+> [Tutorial 7](07-llm-observability.md). `btrace-reflection` is privileged, so the permission
+> policy must allow it too, for example `allowExtensions=btrace-rag-quality,btrace-gpu-bridge,btrace-reflection`.
 
 ## Step 3 — Read the first dashboard
 
@@ -203,7 +207,7 @@ empty retrievals: 3
 ## Step 5 — Point the same probe at a real stack
 
 The probe shape does not change; only the matchers do. Change `clazz`/`method` on `onSearch` to
-your vector store client and read its result with the same `get(field(...))` helpers, and change
+your vector store client and read its result with the same `reflection.get(...)` helpers, and change
 `onEmbed` to your inference runtime. Matchers from the bundled samples
 ([GpuBridge.java](../../btrace-dist/src/main/resources/samples/GpuBridge.java) and
 [RagQuality.java](../../btrace-dist/src/main/resources/samples/RagQuality.java)):

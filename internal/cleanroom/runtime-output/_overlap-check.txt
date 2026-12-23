@@ -1,0 +1,30 @@
+Originals at HEAD (fdaf5eb1), the class each new one is cut from: BTraceRuntimeImplBase.java for
+SpeculativeQueueManager (its nested class of that name) and ScriptOutputPaths (resolveFileName),
+MessageCommand.java for MessageCommand. All shared runs are exception messages the code throws
+(two of them pinned by the tests) and the public, protected or package-private declarations the
+specs must keep exact.
+
+MessageCommand: 14 shared 6-word runs
+    1 throw new ioexception unexpected end
+    long time string msg boolean urgent
+    messagecommand long time string msg boolean
+    new ioexception unexpected end of stream
+    protected void read objectinput in throws
+    protected void write objectoutput out throws
+    public messagecommand long time string msg
+    public messagecommand string msg boolean urgent
+    public static messagecommand line string msg
+    public static string terminated string msg
+    read objectinput in throws classnotfoundexception ioexception
+    throw new ioexception unexpected end of
+    void read objectinput in throws classnotfoundexception
+    void write objectoutput out throws ioexception
+ScriptOutputPaths: 2 shared 6-word runs
+    new illegalargumentexception directories are not allowed
+    throw new illegalargumentexception directories are not
+SpeculativeQueueManager: 5 shared 6-word runs
+    new runtimeexception invalid speculative buffer id
+    runtimeexception invalid speculative buffer id id
+    throw new runtimeexception invalid speculative buffer
+    void commit int id commandqueue result
+    void send command cmd commandqueue result

@@ -27,22 +27,23 @@ package btrace;
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
-import io.btrace.utils.PrinterService;
+import io.btrace.utils.TextService;
 
 import static io.btrace.core.BTraceUtils.exit;
+import static io.btrace.BTrace.println;
 
 @BTrace
 public class ExtensionLifecycleErrorTest {
   private static boolean exited = false;
 
-  @Injected private static PrinterService printer;
+  @Injected private static TextService text;
 
   @OnMethod(clazz = "resources.Main", method = "callB")
   public static void onCallB() {
-    printer.println("LIFECYCLE: extension method called");
+    println("LIFECYCLE: extension method called (" + text.toHexString(255) + ")");
     if (!exited) {
       exited = true;
-      printer.println("Triggering error exit");
+      println("Triggering error exit (" + text.toHexString(255) + ")");
       // Exit with error code to simulate abnormal termination
       exit(1);
     }

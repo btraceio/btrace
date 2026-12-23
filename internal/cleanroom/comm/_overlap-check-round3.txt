@@ -1,0 +1,4 @@
+GridDataCommand: 3 shared 6-word runs
+    read objectinput in throws ioexception classnotfoundexception
+    void read objectinput in throws ioexception
+    void write objectoutput out throws ioexception

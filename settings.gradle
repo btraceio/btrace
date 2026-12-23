@@ -54,12 +54,24 @@ include 'btrace-extensions:btrace-gpu-bridge'
 include 'btrace-extensions:btrace-otel'
 include 'btrace-extensions:btrace-jvmstat'
 include 'btrace-extensions:btrace-jmx'
+include 'btrace-extensions:btrace-appaccess'
+include 'btrace-extensions:btrace-dump'
+include 'btrace-extensions:btrace-env'
+include 'btrace-extensions:btrace-jfr'
+include 'btrace-extensions:btrace-jvmcontrol'
+include 'btrace-extensions:btrace-memory'
+include 'btrace-extensions:btrace-sysprops'
+include 'btrace-extensions:btrace-classloader'
+include 'btrace-extensions:btrace-threads'
+include 'btrace-extensions:btrace-reflection'
 
 dependencyResolutionManagement {
     versionCatalogs {
         libs {
             // Families...
             version('asm', '9.11.1')
+            // LGPL-3.0: LICENSE-3RD-PARTY.txt names this exact version and its sources jar
+            version('lanterna', '3.1.5')
             version('jmh', '1.37')
             version('jmhGradlePlugin', '0.7.4')
             version('slf4j', '2.0.20')
@@ -92,6 +104,7 @@ dependencyResolutionManagement {
 
             // https://mvnrepository.com/artifact/org.ow2.asm
             library ('asm',  'org.ow2.asm', 'asm').versionRef('asm')
+            library ('lanterna', 'com.googlecode.lanterna', 'lanterna').versionRef('lanterna')
             library ('asm-tree',  'org.ow2.asm', 'asm-tree').versionRef('asm')
             library ('asm-util',  'org.ow2.asm', 'asm-util').versionRef('asm')
 

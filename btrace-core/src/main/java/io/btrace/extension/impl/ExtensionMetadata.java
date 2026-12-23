@@ -50,6 +50,7 @@ final class ExtensionMetadata {
   private static final String ATTR_SERVICES = "BTrace-Extension-Services";
   private static final String ATTR_REQUIRES = "BTrace-Extension-Requires";
   private static final String ATTR_PERMISSIONS = "BTrace-Extension-Permissions";
+  private static final String ATTR_PERMISSION_RULES = "BTrace-Permission-Rules";
 
   private ExtensionMetadata() {}
 
@@ -143,6 +144,7 @@ final class ExtensionMetadata {
         .services(services)
         .requiredExtensions(parseList(attrs.getValue(ATTR_REQUIRES)))
         .requiredPermissions(parsePermissions(attrs.getValue(ATTR_PERMISSIONS)))
+        .permissionRules(attrs.getValue(ATTR_PERMISSION_RULES))
         .repository(repository)
         .build();
   }

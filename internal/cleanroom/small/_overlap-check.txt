@@ -1,0 +1,18 @@
+BTraceMap: 2 shared 6-word runs
+    final class btracemap k v implements
+    public final class btracemap k v
+MemoryJavaFileManager: 8 shared 6-word runs
+    getjavafileforoutput javafilemanager location location string classname
+    javafileobject getjavafileforoutput javafilemanager location location string
+    javafileobject makestringsource string name string code
+    mfm org openjdk btrace script java
+    openjdk btrace script java java_source public
+    org openjdk btrace script java java_source
+    public javafileobject getjavafileforoutput javafilemanager location location
+    static javafileobject makestringsource string name string
+Messages: 4 shared 6-word runs
+    public static string format string key
+    public static string get string key
+    static string format string key object
+    string format string key object args
+VerifierException: 0 shared 6-word runs

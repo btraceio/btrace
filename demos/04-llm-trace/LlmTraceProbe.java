@@ -18,7 +18,8 @@
 import io.btrace.core.annotations.*;
 import io.btrace.llm.LlmTraceService;
 import io.btrace.contracts.ContractService;
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.reflection.ReflectionService;
+import static io.btrace.BTrace.*;
 
 /**
  * Probe for demos/04-llm-trace, from docs/tutorials/07-llm-observability.md.
@@ -28,28 +29,28 @@ import static io.btrace.core.BTraceUtils.*;
  * {@code btrace-llm-trace}'s {@link LlmTraceService} for token/latency/cost accounting, and {@code
  * btrace-contracts}'s {@link ContractService} for a hard latency budget on the same call.
  *
- * <p>Statically imports {@code io.btrace.core.BTraceUtils.*} rather than the flat-DSL {@code
- * io.btrace.BTrace} facade: {@code field(...)} and {@code get(...)}/{@code getInt(...)} - needed
- * here to pull token counts off the mocked response object - live only on {@code BTraceUtils}.
- * BTrace's verifier only allows a script to call methods directly on itself, on {@code
- * BTraceUtils}/{@code BTrace}, on an injected {@code Extension} subtype, or on a type in an
+ * <p>The token counts are read off the mocked response object through {@code btrace-reflection}'s
+ * {@link ReflectionService}. BTrace's verifier only allows a script to call methods directly on
+ * itself, on the {@code io.btrace.BTrace} DSL, on an injected extension service, or on a type in an
  * injected service's own package - the demo's {@code ChatCompletion}/{@code Usage} classes match
- * none of those, so their fields are read reflectively instead of through a getter.
+ * none of those, so their fields are read reflectively instead of through a getter. {@code
+ * btrace-reflection} is privileged, so the permission policy must allow it.
  */
 @BTrace
 public class LlmTraceProbe {
 
   @Injected private static LlmTraceService llm;
   @Injected private static ContractService contracts;
+  @Injected private static ReflectionService reflection;
 
   @OnMethod(clazz = "OpenAiClient", method = "chat", location = @Location(Kind.RETURN))
   public static void onChatReturn(@Return Object response, @Duration long durationNanos) {
-    Object usage = get(field("ChatCompletion", "usage"), response);
+    Object usage = reflection.get("usage", response);
     int promptTokens = 0;
     int completionTokens = 0;
     if (usage != null) {
-      promptTokens = getInt(field("Usage", "promptTokens"), usage);
-      completionTokens = getInt(field("Usage", "completionTokens"), usage);
+      promptTokens = reflection.getInt("promptTokens", usage);
+      completionTokens = reflection.getInt("completionTokens", usage);
     }
 
     llm.call("gpt-4o-mini")

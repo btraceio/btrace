@@ -17,31 +17,38 @@
 
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
+import io.btrace.reflection.ReflectionService;
 
-import java.lang.reflect.Field;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
-import static io.btrace.core.BTraceUtils.Reflective;
-import static io.btrace.core.BTraceUtils.println;
+import static io.btrace.BTrace.println;
 
 /**
  * Simple log message tracer class. This class
  * prints all log messages regardless of log Level.
  * Note that we read LogRecord's private "message"
- * field using "field()" and "objectValue()" built-ins.
+ * field through the btrace-reflection extension. Its
+ * REFLECTION permission is privileged, so the permission
+ * policy of the traced JVM must allow it first:
+ * <pre>
+ * btracex policy set --allowExtensions btrace-reflection
+ * </pre>
  */
 @BTrace
 public class LogTracer {
-    private static Field msgField = Reflective.field("java.util.logging.LogRecord", "message");
+    // Filled in by BTrace. Reads fields, private ones included.
+    @Injected
+    private static ReflectionService reflection;
 
     @OnMethod(
             clazz = "+java.util.logging.Logger",
             method = "log"
     )
     public static void onLog(@Self Logger self, LogRecord record) {
-        println(Reflective.get(msgField, record));
+        println(reflection.get("message", record));
     }
 }

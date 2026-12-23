@@ -21,17 +21,14 @@ import static io.btrace.instr.ClassFilter.isSubTypeOf;
 import io.btrace.core.ArgsMap;
 import io.btrace.core.BTraceRuntime;
 import io.btrace.core.BTraceRuntimeAccess;
-import io.btrace.core.extensions.Permission;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.regex.Pattern;
@@ -46,9 +43,7 @@ public final class BTraceProbeSupport {
       AtomicReferenceFieldUpdater.newUpdater(
           BTraceProbeSupport.class, String.class, "actionPrefix");
   private final List<OnMethod> onMethods;
-  private final List<OnProbe> onProbes;
   private final Map<String, String> serviceFields;
-  private final EnumSet<Permission> requiredPermissions;
 
   private final Object filterLock = new Object();
   private volatile ClassFilter filter;
@@ -69,9 +64,7 @@ public final class BTraceProbeSupport {
 
   BTraceProbeSupport() {
     onMethods = new ArrayList<>();
-    onProbes = new ArrayList<>();
     serviceFields = new HashMap<>();
-    requiredPermissions = EnumSet.noneOf(Permission.class);
   }
 
   void setClassName(String name) {
@@ -181,16 +174,8 @@ public final class BTraceProbeSupport {
     return Collections.unmodifiableCollection(onMethods);
   }
 
-  Collection<OnProbe> getOnProbes() {
-    return Collections.unmodifiableCollection(onProbes);
-  }
-
   Iterable<OnMethod> onmethods() {
     return () -> Collections.unmodifiableCollection(onMethods).iterator();
-  }
-
-  Iterable<OnProbe> onprobes() {
-    return () -> onProbes.iterator();
   }
 
   Map<String, String> serviceFields() {
@@ -228,20 +213,8 @@ public final class BTraceProbeSupport {
     onMethods.add(om);
   }
 
-  void addOnProbe(OnProbe op) {
-    onProbes.add(op);
-  }
-
   void addServiceField(String fldName, String svcType) {
     serviceFields.put(fldName, svcType);
-  }
-
-  void addRequiredPermission(Permission permission) {
-    requiredPermissions.add(permission);
-  }
-
-  Set<Permission> getRequiredPermissions() {
-    return Collections.unmodifiableSet(requiredPermissions);
   }
 
   boolean willInstrument(Class clz) {
@@ -361,8 +334,6 @@ public final class BTraceProbeSupport {
     return "BTraceProbeSupport{"
         + "onMethods="
         + onMethods
-        + ", onProbes="
-        + onProbes
         + ", trustedScript="
         + trustedScript
         + ", serviceFields="

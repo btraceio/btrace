@@ -25,6 +25,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
+import java.security.cert.Certificate;
 import java.util.Enumeration;
 import java.util.NoSuchElementException;
 import java.util.jar.JarEntry;
@@ -106,6 +107,29 @@ public final class MaskedClassLoader extends URLClassLoader {
   protected Class<?> findClass(String name) throws ClassNotFoundException {
     debug("findClass: " + name);
 
+    byte[] bytes;
+    boolean guarded = ProbeGuard.enter();
+    try {
+      bytes = readClassBytes(name);
+    } finally {
+      if (guarded) {
+        ProbeGuard.exit();
+      }
+    }
+    try {
+      // Define the class with a CodeSource pointing to the JAR
+      URL jarUrl = jarPath.toURI().toURL();
+      CodeSource codeSource = new CodeSource(jarUrl, (Certificate[]) null);
+      ProtectionDomain pd = new ProtectionDomain(codeSource, null, this, null);
+
+      return defineClass(name, bytes, 0, bytes.length, pd);
+    } catch (IOException e) {
+      throw new ClassNotFoundException(name, e);
+    }
+  }
+
+  /** The bytes of {@code name} from the masked sections; probes do not fire while they are read. */
+  private byte[] readClassBytes(String name) throws ClassNotFoundException {
     // Convert class name to path: org.foo.Bar -> META-INF/btrace/agent/org/foo/Bar.classdata
     String classPath = name.replace('.', '/') + ".classdata";
 
@@ -130,13 +154,7 @@ public final class MaskedClassLoader extends URLClassLoader {
     try {
       byte[] bytes = readEntry(entry);
       debug("Loaded " + bytes.length + " bytes for class: " + name);
-
-      // Define the class with a CodeSource pointing to the JAR
-      URL jarUrl = jarPath.toURI().toURL();
-      CodeSource codeSource = new CodeSource(jarUrl, (java.security.cert.Certificate[]) null);
-      ProtectionDomain pd = new ProtectionDomain(codeSource, null, this, null);
-
-      return defineClass(name, bytes, 0, bytes.length, pd);
+      return bytes;
     } catch (IOException e) {
       throw new ClassNotFoundException(name, e);
     }

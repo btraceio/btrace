@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import static io.btrace.BTrace.*;
 
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Export;
@@ -22,55 +23,64 @@ import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.core.annotations.Self;
-
 import io.btrace.jvmstat.PerfCounters;
-import static io.btrace.core.BTraceUtils.println;
 
 /**
- * This sample creates a jvmstat counter and
- * increments it everytime Thread.start() is
- * called. This thread count may be accessed
- * from outside the process. The @Export annotated
- * fields are mapped to jvmstat counters. The counter
- * name is "btrace." + <className> + "." + <fieldName>,
- * where <className> is the internal class name: a probe
- * in a package gets slashes, e.g. btrace.com/example/X.count
+ * Counts the threads started in the traced JVM and publishes the count as a
+ * jvmstat performance counter.
  *
- * Needs the btrace-jvmstat extension, which ships with BTrace
- * and must be allowed in the target JVM's permission policy
- * because it reads JDK-internal perf data:
+ * <p>A static {@code long} field annotated {@code @Export} is also published as
+ * a jvmstat counter named {@code btrace.<class name>.<field name>}. The class
+ * name is the script's internal class name, so a script declared in a package
+ * gets slashes instead of dots, for example {@code btrace.com/example/X.count}.
+ * This script is in the default package, so its counter is
+ * {@code btrace.ThreadCounter.threadsStarted}.
  *
+ * <p>Every 2 seconds the script prints the field's value and then the same
+ * value read back from the performance counter through the
+ * {@code PerfCounters} service.
+ *
+ * <p>Requirements: the {@code btrace-jvmstat} extension. It is part of the
+ * BTrace distribution, but because it accesses JDK-internal performance data
+ * it is privileged, and the permission policy of the traced JVM has to allow
+ * it first:
+ * <pre>
  *   btracex policy set --allowExtensions btrace-jvmstat
+ * </pre>
  *
- * Read the counter from outside the process with
- *   jcmd <pid> PerfCounter.print | grep btrace.
+ * <p>While the script runs, the counter can also be read from outside the
+ * traced JVM with:
+ * <pre>
+ *   jcmd &lt;pid&gt; PerfCounter.print
+ * </pre>
  */
 @BTrace
 public class ThreadCounter {
 
-    // create a jvmstat counter using @Export
+    /** Number of threads started; exported as btrace.ThreadCounter.threadsStarted. */
     @Export
-    private static long count;
+    private static long threadsStarted;
 
+    /** Reads jvmstat performance counters; filled in by BTrace. */
     @Injected
-    private static PerfCounters perf;
+    private static PerfCounters counters;
 
-    @OnMethod(
-            clazz = "java.lang.Thread",
-            method = "start"
-    )
-    public static void onnewThread(@Self Thread t) {
-        // updating counter is easy. Just assign to
-        // the static field!
-        count++;
+    /**
+     * Runs on entry to Thread.start() and counts one more started thread.
+     */
+    @OnMethod(clazz = "java.lang.Thread", method = "start")
+    public static void threadStarting(@Self Thread thread) {
+        threadsStarted++;
     }
 
+    /**
+     * Every 2 seconds prints the field's value, then the same value read back
+     * through the exported performance counter.
+     */
     @OnTimer(2000)
-    public static void ontimer() {
-        // we can access counter as "count" as well
-        // as from jvmstat counter directly.
-        println(count);
-        // or equivalently, through the jvmstat counter ...
-        println(perf.perfLong("btrace.ThreadCounter.count"));
+    public static void report() {
+        println("threads started: " + threadsStarted);
+        println("threads started (perf counter): "
+                + counters.perfLong("btrace.ThreadCounter.threadsStarted"));
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,25 +15,32 @@
  * limitations under the License.
  */
 
-
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
-/*
- * This BTrace script inserts a probe into
- * method entry of java.lang.Thread.start() method.
- * At each Thread.start(), it prints the name of the thread.
+/**
+ * Prints a line every time a thread is started in the traced application.
+ * <p>
+ * The probe is placed at the entry of {@code java.lang.Thread.start()}, and
+ * the {@code @Self} parameter gives the {@code Thread} object being started
+ * (not the thread that calls {@code start()}). Its name is printed.
+ * <p>
+ * No arguments or extensions are needed; attach the script to any running
+ * Java application.
  */
 @BTrace
 public class ThreadStart {
-    @OnMethod(
-            clazz = "java.lang.Thread",
-            method = "start"
-    )
-    public static void onnewThread(@Self Thread t) {
-        println("starting " + Threads.name(t));
+
+    /**
+     * Runs on entry to {@code Thread.start()}.
+     *
+     * @param t the thread about to be started
+     */
+    @OnMethod(clazz = "java.lang.Thread", method = "start")
+    public static void onThreadStart(@Self Thread t) {
+        println("starting thread: " + threadName(t));
     }
 }

@@ -38,9 +38,11 @@ import org.junit.jupiter.api.Test;
  * Checks that no class of the masked {@code btrace.jar} ships twice where only one copy can ever be
  * loaded.
  *
- * <p>The jar holds root classes ({@code .class} entries outside {@code META-INF/}) and three masked
- * sections, {@code META-INF/btrace/agent/}, {@code client/} and {@code shared/}, whose classes are
- * {@code .classdata} entries. {@code MaskedClassLoader} is parent-first, and the parent of every
+ * <p>The jar holds root classes ({@code .class} entries outside {@code META-INF/}) and four masked
+ * sections, {@code META-INF/btrace/agent/}, {@code client/}, {@code shared/} and {@code compile/},
+ * whose classes are {@code .classdata} entries. The compile section holds the {@code BTraceUtils}
+ * stub; only the script compiler reads it, together with the root and the shared section, so it may
+ * not repeat a class of either. {@code MaskedClassLoader} is parent-first, and the parent of every
  * section loader sees the root, so a masked copy of a root class is never loaded. Its {@code
  * findClass} looks in its own section and then in the shared section, so a shared class needs no
  * copy in the agent or client section. The test therefore fails when a class is both a root class
@@ -48,7 +50,7 @@ import org.junit.jupiter.api.Test;
  * class in both the agent and the client section is allowed: those are separate loaders, and a
  * class used by both stays out of the shared section unless it is placed there deliberately.
  *
- * <p>A {@code .classdata} entry under {@code META-INF/btrace/} outside the three sections fails,
+ * <p>A {@code .classdata} entry under {@code META-INF/btrace/} outside the four sections fails,
  * because no loader reads it and this rule would not cover it. A jar with no root class or an empty
  * section fails too, so a layout this test no longer understands cannot pass by finding nothing.
  *
@@ -60,6 +62,8 @@ class MaskedSectionOverlapTest {
   static final String AGENT = "agent";
   static final String CLIENT = "client";
   static final String SHARED = "shared";
+  static final String COMPILE = "compile";
+  private static final List<String> PLACES = Arrays.asList(ROOT, AGENT, CLIENT, SHARED, COMPILE);
 
   private static final String SECTIONS_PREFIX = "META-INF/btrace/";
   private static final String CLASSDATA = ".classdata";
@@ -108,11 +112,11 @@ class MaskedSectionOverlapTest {
   @Test
   void fixtureEveryForbiddenPairIsReported() {
     Map<String, Set<String>> layout = layout();
-    for (String section : Arrays.asList(ROOT, AGENT, CLIENT, SHARED)) {
+    for (String section : PLACES) {
       layout.get(section).add("a/Everywhere");
     }
     List<String> errors = overlapErrors(layout);
-    assertEquals(5, errors.size(), String.join("\n", errors));
+    assertEquals(7, errors.size(), String.join("\n", errors));
   }
 
   @Test
@@ -137,7 +141,7 @@ class MaskedSectionOverlapTest {
   /** A layout in which every section holds one class of its own and nothing overlaps. */
   private static Map<String, Set<String>> layout() {
     Map<String, Set<String>> layout = new TreeMap<>();
-    for (String section : Arrays.asList(ROOT, AGENT, CLIENT, SHARED)) {
+    for (String section : PLACES) {
       layout.put(section, new TreeSet<>(Collections.singleton("own/" + section + "/Only")));
     }
     return layout;
@@ -149,7 +153,7 @@ class MaskedSectionOverlapTest {
    */
   static Map<String, Set<String>> readLayout(File jar) throws IOException {
     Map<String, Set<String>> layout = new TreeMap<>();
-    for (String section : Arrays.asList(ROOT, AGENT, CLIENT, SHARED)) {
+    for (String section : PLACES) {
       layout.put(section, new TreeSet<>());
     }
     try (JarFile jarFile = new JarFile(jar)) {
@@ -177,14 +181,14 @@ class MaskedSectionOverlapTest {
   /** Returns one message per class that ships in two places where one copy hides the other. */
   static List<String> overlapErrors(Map<String, Set<String>> layout) {
     List<String> errors = new ArrayList<>();
-    for (String section : Arrays.asList(ROOT, AGENT, CLIENT, SHARED)) {
+    for (String section : PLACES) {
       Set<String> classes = layout.get(section);
       if (classes == null || classes.isEmpty()) {
         errors.add("btrace.jar has no " + section + " classes; the layout is not understood");
       }
     }
     for (Map.Entry<String, Set<String>> place : layout.entrySet()) {
-      if (!Arrays.asList(ROOT, AGENT, CLIENT, SHARED).contains(place.getKey())) {
+      if (!PLACES.contains(place.getKey())) {
         for (String className : place.getValue()) {
           errors.add(
               className
@@ -195,7 +199,7 @@ class MaskedSectionOverlapTest {
         }
       }
     }
-    for (String section : Arrays.asList(AGENT, CLIENT, SHARED)) {
+    for (String section : Arrays.asList(AGENT, CLIENT, SHARED, COMPILE)) {
       for (String className : common(layout, ROOT, section)) {
         errors.add(
             className
@@ -204,6 +208,12 @@ class MaskedSectionOverlapTest {
                 + " section; the parent loader always finds the root copy, so drop the masked copy"
                 + " in btrace-dist/build.gradle");
       }
+    }
+    for (String className : common(layout, SHARED, COMPILE)) {
+      errors.add(
+          className
+              + " is in the shared section and also in the compile section; the compiler reads"
+              + " both, so remove the unintended duplicate in btrace-dist/build.gradle");
     }
     for (String section : Arrays.asList(AGENT, CLIENT)) {
       for (String className : common(layout, SHARED, section)) {

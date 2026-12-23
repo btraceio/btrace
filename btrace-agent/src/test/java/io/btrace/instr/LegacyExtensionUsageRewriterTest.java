@@ -21,8 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.btrace.core.VerifierException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -174,6 +176,43 @@ class LegacyExtensionUsageRewriterTest {
     assertTrue(next instanceof MethodInsnNode);
     assertEquals("start", ((MethodInsnNode) next).name);
     assertEquals("(Ljava/lang/Class;)V", ((InvokeDynamicInsnNode) register).desc);
+  }
+
+  @Test
+  void profilerCallsAreRefused() {
+    byte[] probe =
+        probe(
+            mv -> {
+              mv.visitMethodInsn(
+                  Opcodes.INVOKESTATIC,
+                  UTILS + "$Profiling",
+                  "newProfiler",
+                  "()Lio/btrace/core/Profiler;",
+                  false);
+              mv.visitInsn(Opcodes.POP);
+              mv.visitInsn(Opcodes.RETURN);
+            },
+            false,
+            null);
+    VerifierException e =
+        assertThrows(VerifierException.class, () -> LegacyExtensionUsageRewriter.rewrite(probe));
+    assertTrue(e.getMessage().contains("method profiler"), e.getMessage());
+    assertTrue(e.getMessage().contains("Profiling.newProfiler"), e.getMessage());
+  }
+
+  @Test
+  void profilerFieldsAreRefused() {
+    ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+    cw.visit(
+        Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/ProfilerProbe", null, "java/lang/Object", null);
+    cw.visitField(
+            Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "p", "Lio/btrace/core/Profiler;", null, null)
+        .visitEnd();
+    cw.visitEnd();
+    byte[] probe = cw.toByteArray();
+    VerifierException e =
+        assertThrows(VerifierException.class, () -> LegacyExtensionUsageRewriter.rewrite(probe));
+    assertTrue(e.getMessage().contains("test/ProfilerProbe.p"), e.getMessage());
   }
 
   @Test

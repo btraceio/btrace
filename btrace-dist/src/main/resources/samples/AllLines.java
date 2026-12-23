@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-
 import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
@@ -25,20 +24,42 @@ import io.btrace.core.annotations.ProbeMethodName;
 
 import static io.btrace.BTrace.println;
 
-/*
- * This sample prints a line every time any line
- * of code of java.lang.Thread class is reached.
- * The line param may be set to any particular
- * value so that the probe fires only when that line
- * is reached. But, the value -1 means all line numbers.
+/**
+ * Demonstrates line probes ({@link Kind#LINE}).
+ *
+ * <p>Whenever execution reaches a source line in any method of {@code java.lang.Thread}, this
+ * script prints the traced class name, the method name and the line number, for example:
+ *
+ * <pre>
+ * java.lang.Thread.run at line 42
+ * </pre>
+ *
+ * <p>The probe below uses {@code line = -1}, which means "every line". To fire only at one
+ * particular line, give that line number instead, for example
+ * {@code @Location(value = Kind.LINE, line = 150)}.
+ *
+ * <p>Line probes need line number information in the traced classes; classes compiled without
+ * debug line tables report no lines. Note that tracing every line of a heavily used class such
+ * as {@code java.lang.Thread} can produce a lot of output.
  */
 @BTrace
 public class AllLines {
+
+    /**
+     * Runs each time execution reaches a source line in any method of {@code java.lang.Thread}.
+     *
+     * @param probedClass  the name of the traced class
+     * @param probedMethod the name of the traced method
+     * @param lineNumber   the source line that was reached
+     */
     @OnMethod(
             clazz = "java.lang.Thread",
+            method = "/.*/",
             location = @Location(value = Kind.LINE, line = -1)
     )
-    public static void online(@ProbeClassName String pcn, @ProbeMethodName String pmn, int line) {
-        println(pcn + "." + pmn + ":" + line);
+    public static void lineReached(@ProbeClassName String probedClass,
+                                   @ProbeMethodName String probedMethod,
+                                   int lineNumber) {
+        println(probedClass + "." + probedMethod + " at line " + lineNumber);
     }
 }

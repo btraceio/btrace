@@ -28,22 +28,23 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.metrics.MetricsService;
-import io.btrace.utils.PrinterService;
+import io.btrace.utils.TextService;
 
 import static io.btrace.core.BTraceUtils.exit;
+import static io.btrace.BTrace.println;
 
 @BTrace
 public class ExtensionLifecycleMultipleTest {
   private static boolean exited = false;
 
-  @Injected private static PrinterService printer;
+  @Injected private static TextService text;
   @Injected private static MetricsService metrics;
 
   @OnMethod(clazz = "resources.Main", method = "callB")
   public static void onCallB() {
-    printer.println("LIFECYCLE: printer extension called");
+    println("LIFECYCLE: printer extension called (" + text.toHexString(255) + ")");
     metrics.histogram("test").record(1);
-    printer.println("LIFECYCLE: metrics extension called");
+    println("LIFECYCLE: metrics extension called (" + text.toHexString(255) + ")");
     if (!exited) {
       exited = true;
       exit();

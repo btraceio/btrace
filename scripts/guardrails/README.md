@@ -5,8 +5,9 @@ Deterministic checks for rules that advisory text (AGENTS.md, CLAUDE.md, skills)
 ## Where each gate runs and what blocks a merge
 
 - The Python checks G1, G2, G4, G6, G9 (`check_launchers.py`, `check_kind_dispatch.py`), G10, G11
-  (`check_runtime_safety.py`), G12 (`check_message_keys.py`), G13 and G14
-  (`check_doc_versions.py`), and their own tests, run in
+  (`check_runtime_safety.py`), G12 (`check_message_keys.py`), G13, G14
+  (`check_doc_versions.py`), G15 (`check_gpl_notice.py`) and G16 (`check_btraceutils_use.py`),
+  and their own tests, run in
   the `guardrails` job of `.github/workflows/continuous.yml`. That job feeds the aggregate
   `tests-passed` check, together with `build`, the integration test lanes, the qe harness and the
   Gradle plugin tests.
@@ -46,6 +47,8 @@ guardrail files, baselines and exception lists but does not block a merge withou
 | `check_message_keys.py` (G12) | Every string-literal key passed to `Messages.get`, `Messages.format`, `reportError` or `reportSafetyError` in `src/main/java*` sources exists in `messages.properties`; keys built by concatenation or held in variables are not checkable and are ignored. An unreadable or empty properties file, or a scan that finds no key literal, is an error, not a pass | `python3 scripts/guardrails/check_message_keys.py .` |
 | `common.gradle` (G8) | Main code on the Java 8 target compiles against the Java 8 API: `--release 8` on a JDK 9+ compiler, or the JDK 8 compiler for the modules that use `sun.misc`, `jdk.jfr` or tools.jar APIs (listed under P3 in `docs/architecture/DesignPrinciples.md`). A compiler setting, so it runs in every build, not in the `guardrails` job | `./gradlew compileJava` |
 | `check_doc_versions.py` (G14) | User documentation names one release: every pinned image tag, Maven coordinate, download URL and archive name equals the `BTRACE_VERSION=<x.y.z>` that `README.md` declares; archive names are the ones the release publishes (`btrace-v<version>-bin.*`); `FROM` and `image:` lines pin a version instead of a floating `latest` tag. `doc-version: <reason>` on a line exempts it; `internal/` and release notes are out of scope. `--fix <version>` rewrites the declaration and every pinned reference to a published release (the release workflow's `update-docs-version` job); it skips `doc-version:` lines, except that for a final release it rewrites `doc-version: ga-only` lines and removes that marker | `python3 scripts/guardrails/check_doc_versions.py` |
+| `check_gpl_notice.py` (G15) | `gradle/gpl-cpe-files.txt` lists the files that keep their GPLv2 + Classpath Exception header (Spotless keeps them out of its license-header step). Every listed file exists and its first 3000 bytes say "GNU General Public License" and "Classpath"; NOTICE names exactly the listed files, one indented line each; and no other tracked file has "GNU General Public License" in its first 3000 bytes (the license texts, NOTICE, the distribution's COPYRIGHT, `internal/` and the guardrails are not scanned). An empty list or a NOTICE that names no file is an error, not a pass | `python3 scripts/guardrails/check_gpl_notice.py .` |
+| `check_btraceutils_use.py` (G16) | Nothing shipped teaches the deprecated `BTraceUtils` class: no line in the samples, `README.md`, `docs/`, `demos/` (Markdown and Java), the release-smoke and qe probes, or the oneliner generator imports it (from `com.sun.btrace`, `org.openjdk.btrace.core` or `io.btrace.core`) or names a member of it (`BTraceUtils.x`, also inside string literals, which is how the generator writes probes). Prose that only names the class passes; files under a `legacy/` directory are skipped; `btraceutils: <reason>` on a line exempts it. No file in scope is an error, not a pass | `python3 scripts/guardrails/check_btraceutils_use.py .` |
 
 Each check has tests under `tests/` that build throw-away trees or repositories and assert the
 check fails on bad input with the expected message, and passes on good input. Three tests in

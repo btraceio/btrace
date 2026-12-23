@@ -439,9 +439,13 @@ the metadata against your code.
 Before the agent links your implementation it scans the implementation classes itself, with the
 same rules the plugin's build-time scan uses, and compares the result with
 `BTrace-Extension-Permissions`. If the code uses a privileged permission (`FILE_WRITE`, `NETWORK`,
-`THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`) that the manifest does not declare, the
+`THREADS`, `NATIVE`, `EXEC`, `REFLECTION`, `CLASSLOADER`, `UNLIMITED_MEMORY`, `ENVIRONMENT`,
+`JVM_CONTROL`) that the manifest does not declare, the
 extension is treated as privileged and blocked unless the operator has allowed it, and the client is
-told which permissions were missing. An extension the operator has allowed still links, with a
+told which permissions were missing. `APPLICATION_ACCESS` is the exception: a call to an
+application's `toString` or `equals` looks the same in bytecode as a call to a JDK one, so no scan
+can find it. An extension that calls application code declares it itself, as `btrace-appaccess`
+does. An extension the operator has allowed still links, with a
 warning naming the undeclared permissions. See
 [Permission Policy](PermissionPolicy.md#the-declaration-is-checked-against-the-code).
 
@@ -470,7 +474,7 @@ A new rule goes there and nowhere else.
 
 ## Publishing and Registry Listing
 
-If you want users to discover your extension through the public catalog, publish the extension artifacts to Maven Central first and then add the extension to the [BTrace extension registry](https://github.com/btraceio/btrace-extensions).
+Publish the extension where `btracex install` can check it: on Maven Central (below) or as an attested GitHub release ([Publishing on GitHub releases](#publishing-on-github-releases)). If you want users to discover it through the public catalog, add it to the [BTrace extension registry](https://github.com/btraceio/btrace-extensions) too.
 
 ### The Maven publication
 
@@ -483,7 +487,7 @@ The plugin applies `maven-publish` and creates a publication named `mavenExtensi
 | `<artifactId>-<version>-javadoc.jar` | API javadoc |
 | `<artifactId>-<version>-extension.zip` | API and impl jars; what `btracex install <groupId>:<artifactId>:<version>` downloads |
 
-Name the Gradle project after the extension `id`: `btracex install` derives the installed extension id from the artifact name.
+Name the Gradle project after the extension `id`: `btracex install <groupId>:<artifactId>:<version>` installs the zip only when the artifactId equals the `BTrace-Extension-Id` in its manifest. Publish a `.sha256` next to the zip (Maven Central does); without a checksum, users need `--trust-unverified`.
 
 Maven Central also requires POM metadata the plugin cannot know, and signatures on every file. Add them to the same publication:
 
@@ -510,6 +514,83 @@ signing {
 ```
 
 The extensions bundled with BTrace are published the same way, as `io.btrace:<id>:<version>`, by the release workflow; `gradle/extension-publishing.gradle` holds their POM metadata and signing, and `./gradlew verifyReleaseExtensionPublications` (part of `check`) validates the publications before every release.
+
+### Publishing on GitHub releases
+
+Maven Central limits deployments; a GitHub release is the other source `btracex install` checks.
+Users install from it with:
+
+```bash
+btracex install gh:example-org/my-extension@v1.2.0
+```
+
+`btracex` takes the release's `*-extension.zip` (or the asset or extension id named after the tag
+when a release attaches several) and installs it only when:
+
+- the download matches the SHA-256 GitHub publishes for the asset (or a `SHA256SUMS` asset lists);
+- the repository holds a GitHub artifact attestation (SLSA build provenance) whose subject is that
+  SHA-256;
+- the attestation is signed by a workflow of the same repository, run from a branch or a tag;
+- the API jar's manifest declares a license; for a license other than Apache-2.0, MIT,
+  BSD-2-Clause or BSD-3-Clause, the zip must also ship its license texts, which users are shown and
+  asked to accept.
+
+A zip uploaded by hand has no attestation, so users can install it only with `--trust-unverified`.
+Build and attest it in a workflow instead:
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write   # store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew build
+      - name: Checksums
+        working-directory: build/distributions
+        run: sha256sum *-extension.zip > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/distributions/*-extension.zip
+            build/distributions/SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            build/distributions/*-extension.zip build/distributions/SHA256SUMS
+```
+
+Before announcing a release, install it the way a user would:
+
+```bash
+gh attestation verify my-extension-1.2.0-extension.zip --repo example-org/my-extension
+btracex install gh:example-org/my-extension@v1.2.0 --dry-run
+btracex install gh:example-org/my-extension@v1.2.0
+```
+
+Keep releases in one repository: once a user has installed an extension from it, `btracex` refuses
+an update of that id from another repository unless they pass `--replace-source`.
+
+Set the license with `btraceExtension { license = '<SPDX expression>' }` and keep its `LICENSE` and
+`NOTICE` files in the project directory, which the plugin packages into both jars and the zip.
+A license outside the short list above is still installable; users only have to accept it, and
+scripts and agents have to pass `--accept-license '<expression>'`.
+
+BTrace's own extensions are attached to each BTrace release and attested by its release workflow:
+`btracex install gh:btraceio/btrace@v<version>/<extension-id>`.
 
 ### Registry entry
 
@@ -540,7 +621,7 @@ Consumers resolve the artifacts listed above from that base coordinate.
 
 ## Bundled Extensions
 
-The distribution ships these eight extensions, already exploded under `$BTRACE_HOME/extensions/<id>/`
+The distribution ships these extensions, already exploded under `$BTRACE_HOME/extensions/<id>/`
 (the published `io.btrace:btrace` Maven artifact embeds the same set). Nothing needs to be copied;
 privileged ones only need to be allowed (`allowExtensions=<id>` or the policy file).
 
@@ -548,12 +629,32 @@ privileged ones only need to be allowed (`allowExtensions=<id>` or the policy fi
 |--------------|---------------|-------------------|------------|
 | `btrace-metrics` | BTrace HDR Histogram | `io.btrace.metrics.MetricsService` | yes (`THREADS`, `REFLECTION`, `CLASSLOADER`) |
 | `btrace-statsd` | BTrace StatsD | `io.btrace.statsd.Statsd` | yes (`NETWORK`) |
-| `btrace-otel` | BTrace OpenTelemetry | `io.btrace.otel.OTel` | yes (`NETWORK`, `THREADS`) |
-| `btrace-contracts` | BTrace Contracts | `io.btrace.contracts.ContractService` | yes (`THREADS`) |
-| `btrace-llm-trace` | BTrace LLM Tracing | `io.btrace.llm.LlmTraceService` | yes (`THREADS`) |
-| `btrace-rag-quality` | BTrace RAG Quality | `io.btrace.rag.RagQualityService` | yes (`THREADS`) |
-| `btrace-gpu-bridge` | BTrace GPU Bridge | `io.btrace.gpu.GpuBridgeService` | yes (`THREADS`) |
-| `btrace-utils` | BTrace Utilities | `io.btrace.utils.PrinterService` | no |
+| `btrace-otel` | BTrace OpenTelemetry | `io.btrace.otel.OTel` | yes (`NETWORK`, `THREADS`, `CLASSLOADER`, `SYSTEM_PROPS`) |
+| `btrace-contracts` | BTrace Contracts | `io.btrace.contracts.ContractService` | no |
+| `btrace-llm-trace` | BTrace LLM Tracing | `io.btrace.llm.LlmTraceService` | no |
+| `btrace-rag-quality` | BTrace RAG Quality | `io.btrace.rag.RagQualityService` | no |
+| `btrace-gpu-bridge` | BTrace GPU Bridge | `io.btrace.gpu.GpuBridgeService` | no |
+| `btrace-utils` | BTrace Utilities | `io.btrace.utils.TextService`, `NumbersService`, `CollectionsService`, `StackService`, `ClassInfoService`, `RuntimeInfoService`, `SpeculationService` | no |
+| `btrace-jfr` | BTrace JFR | `io.btrace.jfr.JfrService` | no |
+| `btrace-threads` | BTrace Threads | `io.btrace.threads.ThreadsService` | no |
+| `btrace-memory` | BTrace Memory | `io.btrace.memory.MemoryService` | no |
+| `btrace-sysprops` | BTrace System Properties | `io.btrace.sysprops.SystemPropertiesService` | no |
+| `btrace-env` | BTrace Environment | `io.btrace.env.EnvironmentService` | yes (`ENVIRONMENT`) |
+| `btrace-jvmcontrol` | BTrace JVM Control | `io.btrace.jvmcontrol.JvmControlService` | yes (`JVM_CONTROL`) |
+| `btrace-reflection` | BTrace Reflection | `io.btrace.reflection.ReflectionService` | yes (`REFLECTION`) |
+| `btrace-classloader` | BTrace Class Loader | `io.btrace.classloader.ClassLoaderService` | yes (`CLASSLOADER`, `THREADS`) |
+| `btrace-dump` | BTrace Dump | `io.btrace.dump.DumpService` | yes (`FILE_WRITE`) |
+| `btrace-appaccess` | BTrace Application Access | `io.btrace.appaccess.AppAccessService` | yes (`APPLICATION_ACCESS`) |
+| `btrace-jvmstat` | BTrace jvmstat | `io.btrace.jvmstat.PerfCounters` | yes (`REFLECTION`, `CLASSLOADER`) |
+| `btrace-jmx` | BTrace JMX | `io.btrace.jmx.PropertyMBeans` | yes (`REFLECTION`, `CLASSLOADER`) |
+
+The ten extensions from `btrace-utils` to `btrace-dump` replace the removed `BTraceUtils` class:
+each takes the part of it that needs one set of permissions. Old probes that call `BTraceUtils` are
+rewritten to them when the agent loads them, and refused when one is missing; see
+[BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for the privileged ones. Under
+`compat=btrace2` the 2.x map lookups go to `btrace-appaccess` instead, which uses the keys' own
+`equals` as 2.x did; without it, without the switch, or when the policy blocks it, they stay with
+`btrace-utils`.
 
 `btracex list` prints the id, privileged flag and location of whatever is installed;
 `btracex inspect <id|zip|dir>` prints the version, required permissions and services, also for a
@@ -566,8 +667,8 @@ Build artifacts:
 - Impl JAR: `build/libs/<name>-<version>-impl.jar`
 - ZIP: `build/distributions/<name>-<version>-extension.zip`
 
-Install with `btracex install <zip>` (or a Maven coordinate for a published
-extension), or by copying the ZIP contents (API + Impl) into a per-extension subdirectory of an
+Install with `btracex install <zip> --trust-unverified` (or a `gh:` target or Maven coordinate for
+a published extension; see [Installing Extensions](InstallingExtensions.md)), or by copying the ZIP contents (API + Impl) into a per-extension subdirectory of an
 extensions directory:
 
 ```bash

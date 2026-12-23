@@ -51,7 +51,6 @@ public final class AgentArgsValuesFamily implements MutatorFamily {
               Args.BOOT_CLASS_PATH,
               Args.CONFIG,
               Args.AUTH_TOKEN_FILE,
-              Args.PROBE_DESC_PATH,
               Args.DUMP_DIR,
               Args.SCRIPT_OUTPUT_FILE,
               Args.SCRIPT_OUTPUT_DIR,

@@ -58,7 +58,13 @@ import org.slf4j.LoggerFactory;
  *       {@code @DTraceRef} D-scripts are ignored.
  *   <li>A class with {@code @Property} fields, which the runtime used to expose as an MBean,
  *       registers itself with {@code PropertyMBeans} in {@code btrace-jmx} when the probe starts.
+ *   <li>Every other {@code BTraceUtils} call becomes a call to the core DSL or to the extension
+ *       service that replaced it ({@link BTraceUtilsCalls}).
  * </ul>
+ *
+ * <p>A probe that uses the method profiler ({@code BTraceUtils.Profiling} or a {@code Profiler}
+ * field), which was removed in 3.1.0, is refused with a {@link io.btrace.core.VerifierException}.
+ * Every probe passes through here, trusted or not, so the check cannot be skipped.
  *
  * <p>The rewrite expects preprocessed bytecode: the start actions are inserted just before the
  * runtime is started in the static initializer. It runs at the end of preprocessing and again when
@@ -71,6 +77,8 @@ final class LegacyExtensionUsageRewriter {
   private static final String BTRACE_UTILS = "io/btrace/core/BTraceUtils";
   private static final String BTRACE_UTILS_COUNTERS = BTRACE_UTILS + "$Counters";
   private static final String BTRACE_UTILS_D = BTRACE_UTILS + "$D";
+  private static final String BTRACE_UTILS_PROFILING = BTRACE_UTILS + "$Profiling";
+  private static final String PROFILER_DESC = "Lio/btrace/core/Profiler;";
   private static final String RUNTIME_BRIDGE = "io/btrace/core/BTraceRuntimeBridge";
   private static final String RUNTIME_BRIDGE_DESC = "L" + RUNTIME_BRIDGE + ";";
   // where ProbeUpgradeVisitor_1_2 points the static runtime calls of 1.x probes
@@ -120,9 +128,38 @@ final class LegacyExtensionUsageRewriter {
     if (bytes == null || bytes.length == 0) {
       return bytes;
     }
+    return rewrite(bytes, report, remapsFieldType(bytes));
+  }
+
+  /**
+   * Whether rewriting this probe class turns its {@code java.lang.reflect.Field} into {@code
+   * FieldRef} (see {@link BTraceUtilsCalls}). A persisted probe asks this of its full class and
+   * passes the answer to {@link #rewrite(byte[], boolean, boolean)} for both of its classes.
+   */
+  static boolean remapsFieldType(byte[] bytes) {
+    if (bytes == null || bytes.length == 0) {
+      return false;
+    }
+    ClassNode cn = new ClassNode(Opcodes.ASM9);
+    new ClassReader(bytes).accept(cn, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+    return BTraceUtilsCalls.remapsFieldType(cn, BTraceUtilsCalls.INSTALLED);
+  }
+
+  /**
+   * Rewrites a probe class file with the {@code Field} decision made by the caller.
+   *
+   * @param report whether to log what is dropped
+   * @param remapField whether {@code java.lang.reflect.Field} becomes {@code FieldRef}, from {@link
+   *     #remapsFieldType}
+   * @return the rewritten class bytes, or {@code bytes} itself when nothing needed rewriting
+   */
+  static byte[] rewrite(byte[] bytes, boolean report, boolean remapField) {
+    if (bytes == null || bytes.length == 0) {
+      return bytes;
+    }
     ClassNode cn = new ClassNode(Opcodes.ASM9);
     new ClassReader(bytes).accept(cn, 0);
-    if (!rewrite(cn, report)) {
+    if (!rewrite(cn, report, remapField)) {
       return bytes;
     }
     ClassWriter cw;
@@ -145,10 +182,11 @@ final class LegacyExtensionUsageRewriter {
    * @return whether anything was changed
    */
   static boolean rewrite(ClassNode cn) {
-    return rewrite(cn, true);
+    return rewrite(cn, true, BTraceUtilsCalls.remapsFieldType(cn, BTraceUtilsCalls.INSTALLED));
   }
 
-  private static boolean rewrite(ClassNode cn, boolean report) {
+  private static boolean rewrite(ClassNode cn, boolean report, boolean remapField) {
+    refuseProfiler(cn);
     boolean changed = false;
     boolean dtraceCalls = false;
     MethodNode clinit = null;
@@ -178,11 +216,36 @@ final class LegacyExtensionUsageRewriter {
     if (clinit != null) {
       changed |= addStartActions(cn, clinit, report);
     }
+    // the remaining BTraceUtils calls go to the core DSL and the extensions that replaced them
+    changed |=
+        BTraceUtilsCalls.rewrite(
+            cn, BTraceUtilsCalls.INSTALLED, BTraceUtilsCalls.inAgent(), remapField);
     return changed;
   }
 
   private static final int CHANGED = 1;
   private static final int DTRACE = 2;
+
+  /** Refuses a probe that uses the method profiler, which was removed in 3.1.0. */
+  private static void refuseProfiler(ClassNode cn) {
+    for (FieldNode fn : cn.fields) {
+      if (fn.desc.contains(PROFILER_DESC)) {
+        Verifier.reportError("profiler.removed", cn.name + "." + fn.name);
+      }
+    }
+    for (MethodNode mn : cn.methods) {
+      if (mn.desc.contains(PROFILER_DESC)) {
+        Verifier.reportError("profiler.removed", cn.name + "." + mn.name + mn.desc);
+      }
+      for (AbstractInsnNode insn : mn.instructions) {
+        if (insn instanceof MethodInsnNode
+            && BTRACE_UTILS_PROFILING.equals(((MethodInsnNode) insn).owner)) {
+          MethodInsnNode min = (MethodInsnNode) insn;
+          Verifier.reportError("profiler.removed", "Profiling." + min.name + min.desc);
+        }
+      }
+    }
+  }
 
   private static int rewriteCalls(MethodNode mn) {
     int result = 0;

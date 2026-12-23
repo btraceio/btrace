@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,15 +22,49 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * BTrace methods annotated by this annotation are called when BTrace client sends "event" command.
- * Client may send an event based on some form of user request to send (like pressing Ctrl-C or a
- * GUI menu). String value may used as the name of the event.
+ * Marks a handler method of a {@link BTrace} script that runs when the BTrace client sends an event
+ * to the script.
  *
- * @author A. Sundararajan
+ * <p>An event is sent, for example, when the user presses Ctrl-C in the command-line client and
+ * chooses to send an event, or when the user types an event name.
+ *
+ * <p>The handler must take no parameters.
+ *
+ * <p>Each handler answers to a single event name, given by {@link #value()}. A handler with the
+ * default empty name answers events that are sent without a name. Only one handler is called per
+ * event: if several handlers declare the same name, only one of them is called, and which one is
+ * not specified.
+ *
+ * <p>Example:
+ *
+ * <pre>
+ * &#64;BTrace
+ * public class Events {
+ *   &#64;OnEvent
+ *   public static void onUnnamed() {
+ *     // runs for events sent without a name
+ *   }
+ *
+ *   &#64;OnEvent("dump")
+ *   public static void onDump() {
+ *     // runs for events named "dump"
+ *   }
+ * }
+ * </pre>
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface OnEvent {
-  /** The event name. */
+  /**
+   * The name of the event this handler answers to.
+   *
+   * <p>The empty default means the handler answers events sent without a name.
+   *
+   * <p>The name may refer to script arguments in the form {@code ${argName}}. Each such reference
+   * is replaced by the value of the named argument before the name is compared with the name of the
+   * sent event.
+   *
+   * @return the event name, or an empty string for events sent without a name
+   */
   String value() default "";
 }

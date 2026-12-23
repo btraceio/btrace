@@ -4,14 +4,45 @@
 # The check fails on a violation that is not listed here and on a listed entry that is gone, so
 # this file only shrinks. Fix the violation, then delete its line.
 
+import btrace-extensions/btrace-appaccess/src/main/java/io/btrace/appaccess/AppAccessServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-appaccess/src/main/java/io/btrace/appaccess/AppAccessServiceImpl.java:io.btrace.core.types.BTraceMap  # only scripts' own maps, BTrace's marked type, may be changed
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/AppAccessServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/AppAccessServiceImplTest.java:io.btrace.core.types.BTraceMap  # test that only BTrace's marked maps are changed
+import btrace-extensions/btrace-appaccess/src/test/java/io/btrace/appaccess/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
 import btrace-extensions/btrace-otel/src/main/java/io/btrace/otel/OTelImpl.java:io.btrace.core.ArgsMap  # extension impl imports core internals outside io.btrace.core.extensions
 import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelImplTest.java:io.btrace.core.ArgsMap  # test of an impl class that itself imports BTrace internals
 import btrace-extensions/btrace-otel/src/test/java/io/btrace/otel/OTelOtlpConformanceTest.java:io.btrace.core.ArgsMap  # test of an impl class that itself imports BTrace internals
 import btrace-extensions/btrace-statsd/src/main/java/io/btrace/statsd/StatsdImpl.java:io.btrace.core.SharedSettings  # extension impl imports core internals outside io.btrace.core.extensions
 import btrace-extensions/btrace-statsd/src/test/java/io/btrace/statsd/StatsdImplTest.java:io.btrace.core.SharedSettings  # test of an impl class that itself imports BTrace internals
-import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.Profiler  # the @Property MBean, moved out of the runtime, renders Profiler fields as attributes
 import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.annotations.BTrace  # reads the probe's @BTrace name for the MBean object name
 import btrace-extensions/btrace-jmx/src/main/java/io/btrace/jmx/BTraceMBean.java:io.btrace.core.annotations.Property  # the annotation this extension provides, kept in its 2.x package
 import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.BTrace  # test of an impl class that itself reads @BTrace
 import btrace-extensions/btrace-jmx/src/test/java/io/btrace/jmx/BTraceMBeanTest.java:io.btrace.core.annotations.Property  # test of the annotation this extension provides
 split-package btrace-core/src/main/java/io/btrace/core/annotations:btrace-extensions/btrace-jmx,btrace-extensions/btrace-jvmstat  # @Export and @Property keep their io.btrace.core.annotations names so 2.x and 3.0 scripts and compiled probes still resolve; they live in GPLv2+CPE extensions
+literal btrace-core/src/main/java/io/btrace/ProbeSite.java:io.btrace.runtime.auxiliary  # probe handler classes live there; skipping their frames mirrors the runtime getCallerClass
+import btrace-extensions/btrace-env/src/main/java/io/btrace/env/EnvironmentServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-env/src/test/java/io/btrace/env/EnvironmentServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-sysprops/src/main/java/io/btrace/sysprops/SystemPropertiesServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map output goes to the client as the protocol command ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-sysprops/src/test/java/io/btrace/sysprops/SystemPropertiesServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-dump/src/test/java/io/btrace/dump/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-env/src/test/java/io/btrace/env/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-sysprops/src/test/java/io/btrace/sysprops/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrService.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it
+import btrace-extensions/btrace-jfr/src/main/java/io/btrace/jfr/JfrServiceImpl.java:io.btrace.core.jfr.JfrEvent  # the event type BTrace generates for @Event fields; this service fills and commits it
+import btrace-extensions/btrace-classloader/src/test/java/io/btrace/classloader/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-threads/src/test/java/io/btrace/threads/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.comm.NumberDataCommand  # map and number output goes to the client as the protocol commands ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.comm.NumberMapDataCommand  # map and number output goes to the client as the protocol commands ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.comm.StringMapDataCommand  # map and number output goes to the client as the protocol commands ExtensionContext.send(ClientMessage) takes
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.types.BTraceCollection  # scripts' own collections are BTrace's marked types, so the service can tell them from application collections
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.types.BTraceDeque  # scripts' own collections are BTrace's marked types, so the service can tell them from application collections
+import btrace-extensions/btrace-utils/src/main/java/io/btrace/utils/CollectionsServiceImpl.java:io.btrace.core.types.BTraceMap  # scripts' own collections are BTrace's marked types, so the service can tell them from application collections
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.NumberDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.NumberMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.comm.StringMapDataCommand  # test of an impl class that sends that protocol command
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceDeque  # test that the service creates BTrace's marked collections
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/CollectionsServiceImplTest.java:io.btrace.core.types.BTraceMap  # test that the service creates BTrace's marked collections
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+import btrace-extensions/btrace-utils/src/test/java/io/btrace/utils/TextServiceImplTest.java:io.btrace.core.ArgsMap  # test passes the extensionCloseTest argument that close() reads through ExtensionContext.getArgs()
+import btrace-extensions/btrace-reflection/src/test/java/io/btrace/reflection/RecordingContext.java:io.btrace.core.ArgsMap  # test ExtensionContext; getArgs returns ArgsMap
+split-package btrace-core/src/main/java/io/btrace/core:btrace-legacy-api  # the compile-only BTraceUtils stub keeps its io.btrace.core name so old scripts compile; btrace.jar ships it in the masked compile section, never next to core

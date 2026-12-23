@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,250 +23,257 @@ import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
- * A data command that holds tabular data.
- *
- * <p>The elements contained within the grid must be of type Number or String.
- *
- * @author Christian Glencross
+ * Output data in table form, optionally named and with optional column names. Each row is an {@code
+ * Object[]} of simple values; the client prints it as aligned text.
  */
 public class GridDataCommand extends DataCommand {
-  private static final Pattern INDEX_PATTERN = Pattern.compile("%(\\d)+\\$");
-  private static final HashMap<Class<?>, String> typeFormats = new HashMap<>();
+  private static final String NULL_TEXT = "<null>";
 
-  static {
-    typeFormats.put(Integer.class, "%15d");
-    typeFormats.put(Short.class, "%15d");
-    typeFormats.put(Byte.class, "%15d");
-    typeFormats.put(Long.class, "%15d");
-    typeFormats.put(BigInteger.class, "%15d");
-    typeFormats.put(Double.class, "%15f");
-    typeFormats.put(Float.class, "%15f");
-    typeFormats.put(BigDecimal.class, "%15f");
-    typeFormats.put(String.class, "%-50s");
-  }
+  private List<String> titles;
+  private List<Object[]> table;
+  private String fixedFormat;
 
-  private List<String> columnNames;
-  private List<Object[]> data;
-  private String format;
-
-  /**
-   * Used when deserializing a {@linkplain GridDataCommand} instance.<br>
-   * The instance is then initialized by calling the {@linkplain
-   * GridDataCommand#read(java.io.ObjectInput) } method
-   */
+  /** Creates an empty command; used when reading from a stream. */
   public GridDataCommand() {
-    this(null, null);
+    this(null, null, null, null);
   }
 
   /**
-   * Creates a new instance of {@linkplain GridDataCommand} with implicit format
+   * Creates a grid command without column names and format.
    *
-   * @param name The aggregation name
-   * @param data The aggregation data
+   * @param name the name of the grid
+   * @param data the rows
    */
   public GridDataCommand(String name, List<Object[]> data) {
     this(name, null, data, null);
   }
 
   /**
-   * Creates a new instance of {@linkplain GridDataCommand} with explicit format
+   * Creates a grid command without column names.
    *
-   * @param name The aggregation name
-   * @param data The aggregation data
-   * @param format The format to use. It mimics {@linkplain String#format(java.lang.String,
-   *     java.lang.Object[]) } behaviour with the addition of the ability to address the key title
-   *     as a 0-indexed item
-   * @see String#format(java.lang.String, java.lang.Object[])
+   * @param name the name of the grid
+   * @param data the rows
+   * @param format the format string used for each row
    */
   public GridDataCommand(String name, List<Object[]> data, String format) {
     this(name, null, data, format);
   }
 
+  /**
+   * Creates a grid command without a format.
+   *
+   * @param name the name of the grid
+   * @param columnNames the column names
+   * @param data the rows
+   */
   public GridDataCommand(String name, List<String> columnNames, List<Object[]> data) {
     this(name, columnNames, data, null);
   }
 
+  /**
+   * Creates a grid command.
+   *
+   * @param name the name of the grid
+   * @param columnNames the column names, copied; may be {@code null}
+   * @param data the rows, stored as is
+   * @param format the format string used for each row; may be {@code null}
+   */
   public GridDataCommand(
       String name, List<String> columnNames, List<Object[]> data, String format) {
     super(GRID_DATA, name, false);
-    this.columnNames = columnNames != null ? new ArrayList<>(columnNames) : null;
-    this.data = data;
-    this.format = format;
-  }
-
-  public List<Object[]> getData() {
-    return data;
-  }
-
-  public List<String> getColumnNames() {
-    return columnNames != null ? new ArrayList<>(columnNames) : null;
+    this.titles = columnNames != null ? new ArrayList<String>(columnNames) : null;
+    this.table = data;
+    this.fixedFormat = format;
   }
 
   /**
-   * Calculates the necessary field width of each column
+   * Returns the rows.
    *
-   * @param objects a list of objects
-   * @return a map containing as key the column number and as value the width of the longest value
+   * @return the stored row list
    */
-  private Map<Integer, Integer> getColumnWidth(List<Object[]> objects) {
-    Map<Integer, Integer> columnWidth = new LinkedHashMap<>();
-    for (Object[] obj : objects) {
-      if (obj == null) {
-        continue;
-      }
-      for (int column = 0; column < obj.length; ++column) {
-        int length = obj[column].toString().length();
-        Integer width = 0;
-        if (columnWidth.containsKey(column)) {
-          width = columnWidth.get(column);
-        }
-        if (length > width) {
-          columnWidth.put(column, length);
-        }
-      }
-    }
-    return columnWidth;
+  public List<Object[]> getData() {
+    return table;
   }
 
+  /**
+   * Returns the column names.
+   *
+   * @return a copy of the column names, or {@code null}
+   */
+  public List<String> getColumnNames() {
+    return titles != null ? new ArrayList<String>(titles) : null;
+  }
+
+  /**
+   * Prints the grid as aligned text.
+   *
+   * @param out the writer to print to
+   */
   @Override
   public void print(PrintWriter out) {
-    if (data != null) {
+    if (table != null) {
       if (name != null && !name.isEmpty()) {
         out.println(name);
       }
-      Map<Integer, Integer> columnWidth = getColumnWidth(data);
-      for (Object[] dataRow : data) {
-        if (dataRow == null) {
+      Integer[] widths = widestPerColumn();
+      for (Object[] row : table) {
+        if (row == null) {
           continue;
         }
-        // Pretty-print multi-line text
-        Object[] printRow = dataRow.clone();
-        for (int i = 0; i < printRow.length; i++) {
-          if (printRow[i] == null) {
-            printRow[i] = "<null>";
-          }
-          if (printRow[i] instanceof String) {
-            String value = (String) printRow[i];
-            if (value.contains("\n")) {
-              printRow[i] = reformatMultilineValue(value);
-            }
-          }
+        Object[] shown = new Object[row.length];
+        for (int i = 0; i < row.length; i++) {
+          shown[i] = displayValue(row[i]);
         }
-
-        // Format the text
-        String usedFormat = format;
-        if (usedFormat == null || usedFormat.length() == 0) {
-          StringBuilder buffer = new StringBuilder();
-          for (int i = 0; i < printRow.length; i++) {
-            buffer.append("  ");
-            buffer.append(getFormat(printRow[i], columnWidth, i));
+        String lineFormat;
+        if (fixedFormat != null && !fixedFormat.isEmpty()) {
+          lineFormat = fixedFormat;
+        } else {
+          StringBuilder sb = new StringBuilder();
+          for (int i = 0; i < shown.length; i++) {
+            Integer width = i < widths.length ? widths[i] : null;
+            sb.append("  ").append(defaultPattern(shown[i], width));
           }
-          usedFormat = buffer.toString();
+          lineFormat = sb.toString();
         }
-        String line = String.format(usedFormat, printRow);
-
-        out.println(line);
+        out.println(String.format(lineFormat, shown));
       }
     }
     out.flush();
   }
 
+  private Integer[] widestPerColumn() {
+    int columns = 0;
+    for (Object[] row : table) {
+      if (row != null && row.length > columns) {
+        columns = row.length;
+      }
+    }
+    Integer[] result = new Integer[columns];
+    for (Object[] row : table) {
+      if (row == null) {
+        continue;
+      }
+      for (int i = 0; i < row.length; i++) {
+        Object cell = row[i];
+        if (cell == null) {
+          continue;
+        }
+        int len = cell.toString().length();
+        if (len > 0 && (result[i] == null || len > result[i])) {
+          result[i] = len;
+        }
+      }
+    }
+    return result;
+  }
+
+  private Object displayValue(Object cell) {
+    if (cell == null) {
+      return NULL_TEXT;
+    }
+    if (cell instanceof String) {
+      String value = (String) cell;
+      if (value.indexOf('\n') >= 0) {
+        StringBuilder sb = new StringBuilder("\n");
+        for (String piece : value.split("\n")) {
+          sb.append('\t').append(piece).append('\n');
+        }
+        return sb.toString();
+      }
+    }
+    return cell;
+  }
+
+  private String defaultPattern(Object cell, Integer width) {
+    Class<?> cls = cell != null ? cell.getClass() : null;
+    if (cls == Integer.class
+        || cls == Short.class
+        || cls == Byte.class
+        || cls == Long.class
+        || cls == BigInteger.class) {
+      return width != null ? "%" + width + "d" : "%15d";
+    }
+    if (cls == Double.class || cls == Float.class || cls == BigDecimal.class) {
+      return width != null ? "%" + width + "f" : "%15f";
+    }
+    if (cls == String.class) {
+      return width != null ? "%-" + width + "s" : "%-50s";
+    }
+    return "%-15s";
+  }
+
   /**
-   * Get the format of an object
+   * Writes the name, format, column names and rows.
    *
-   * @param object get the format of this object
-   * @param columnWidth a map containing as key the column number and as value the width of the
-   *     longest value
-   * @param column get the format of that column number
-   * @return the format of an object
+   * @param out the output stream
+   * @throws IOException if writing fails
    */
-  private String getFormat(Object object, Map<Integer, Integer> columnWidth, Integer column) {
-    if (object == null) {
-      return "%-15s";
-    }
-    String usedFormat = typeFormats.get(object.getClass());
-    if (usedFormat == null) {
-      return "%-15s";
-    }
-    if (columnWidth != null && column != null && columnWidth.containsKey(column)) {
-      usedFormat = usedFormat.replaceFirst("\\d+", String.valueOf(columnWidth.get(column)));
-    }
-    return usedFormat;
-  }
-
-  /**
-   * Takes a multi-line value, prefixes and appends a blank line, and inserts tab characters at the
-   * start of every line. This is derived from how dtrace displays stack traces, and it makes for
-   * pretty readable output.
-   */
-  private String reformatMultilineValue(String value) {
-    StringBuilder result = new StringBuilder();
-    result.append("\n");
-    for (String line : value.split("\n")) {
-      result.append("\t").append(line);
-      result.append("\n");
-    }
-    return result.toString();
-  }
-
   @Override
   protected void write(ObjectOutput out) throws IOException {
     out.writeUTF(name != null ? name : "");
-    out.writeUTF(format != null ? format : "");
-    if (columnNames != null) {
-      out.writeInt(columnNames.size());
-      for (String columnName : columnNames) {
-        out.writeUTF(columnName != null ? columnName : "");
-      }
-    } else {
+    out.writeUTF(fixedFormat != null ? fixedFormat : "");
+    if (titles == null) {
       out.writeInt(0);
+    } else {
+      out.writeInt(titles.size());
+      for (String title : titles) {
+        out.writeUTF(title != null ? title : "");
+      }
     }
-    if (data != null) {
-      out.writeInt(data.size());
-      for (Object[] row : data) {
+    if (table == null) {
+      out.writeInt(0);
+    } else {
+      out.writeInt(table.size());
+      for (Object[] row : table) {
         out.writeInt(row.length);
         for (Object cell : row) {
           TypedEncoding.writeCell(out, cell);
         }
       }
-    } else {
-      out.writeInt(0);
     }
   }
 
+  /**
+   * Reads the name, format, column names and rows.
+   *
+   * @param in the input stream
+   * @throws IOException if reading fails or a count is invalid
+   * @throws ClassNotFoundException never thrown by this implementation
+   */
   @Override
   protected void read(ObjectInput in) throws IOException, ClassNotFoundException {
     name = in.readUTF();
-    format = in.readUTF();
-    if (format.length() == 0) format = null;
-
-    int columnCount = in.readInt();
-    columnNames = new ArrayList<>(columnCount);
-    for (int i = 0; i < columnCount; i++) {
-      String columnName = in.readUTF();
-      columnNames.add(columnName.length() == 0 ? null : columnName);
+    String fmt = in.readUTF();
+    fixedFormat = fmt.isEmpty() ? null : fmt;
+    int titleTotal = in.readInt();
+    if (titleTotal < 0) {
+      throw new IOException("Invalid column count: " + titleTotal);
     }
-
-    int rowCount = in.readInt();
-    if (rowCount < 0 || rowCount > TypedEncoding.MAX_ROWS)
-      throw new IOException("Invalid row count: " + rowCount);
-    data = new ArrayList<>(rowCount);
-    for (int i = 0; i < rowCount; i++) {
-      int cellCount = in.readInt();
-      if (cellCount < 0 || cellCount > TypedEncoding.MAX_CELLS)
-        throw new IOException("Invalid cell count: " + cellCount);
-      Object[] row = new Object[cellCount];
-      for (int j = 0; j < cellCount; j++) {
-        row[j] = TypedEncoding.readCell(in);
+    List<String> readTitles = new ArrayList<String>();
+    for (int t = 0; t < titleTotal; t++) {
+      String title = in.readUTF();
+      readTitles.add(title.isEmpty() ? null : title);
+    }
+    titles = readTitles;
+    int rowTotal = in.readInt();
+    if (rowTotal < 0 || rowTotal > TypedEncoding.MAX_ROWS) {
+      throw new IOException("Invalid row count: " + rowTotal);
+    }
+    List<Object[]> rows = new ArrayList<Object[]>();
+    for (int r = 0; r < rowTotal; r++) {
+      int cellTotal = in.readInt();
+      if (cellTotal < 0 || cellTotal > TypedEncoding.MAX_CELLS) {
+        throw new IOException("Invalid cell count: " + cellTotal);
       }
-      data.add(row);
+      Object[] cells = new Object[cellTotal];
+      for (int c = 0; c < cellTotal; c++) {
+        cells[c] = TypedEncoding.readCell(in);
+      }
+      rows.add(cells);
     }
+    table = rows;
   }
 }

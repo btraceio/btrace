@@ -1,0 +1,112 @@
+// The in-process attestation verifier for `btracex install gh:...`. It needs Java 11 and about
+// 23 MB of Sigstore dependencies, so it is not part of the distribution: the btraceVerifyZip task
+// builds btrace-verify-<version>.zip, attached to each GitHub release, and btrace-client pins
+// that zip's SHA-256 so `btracex verifier install` can check the download. See
+// internal/plans/2026-12-21-extension-release-attestation.md.
+
+def thirdPartyList = file('THIRD-PARTY.txt')
+
+configurations {
+    verifierRuntime {
+        extendsFrom runtimeClasspath
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    implementation('dev.sigstore:sigstore-java:2.4.0') {
+        // Only signing needs these: the gRPC Netty transport and the OAuth clients
+        exclude group: 'io.grpc', module: 'grpc-netty-shaded'
+        exclude group: 'com.google.oauth-client'
+    }
+}
+
+compileJava {
+    sourceCompatibility = 11
+    targetCompatibility = 11
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }
+    options.release = 11
+}
+
+// Tests compile and run on the build's default JDK (JUnit 6 needs 17); the main code is --release 11
+
+javadoc {
+    executable = javaToolchains.javadocToolFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }.get().executablePath.toString()
+}
+
+// The resolved runtime jars must be exactly those THIRD-PARTY.txt lists with their licenses, so a
+// dependency change cannot ship without its license being recorded.
+def checkThirdParty = tasks.register('checkThirdParty') {
+    inputs.file(thirdPartyList)
+    def ids = configurations.verifierRuntime.incoming.artifacts.resolvedArtifacts.map { arts ->
+        arts.collect { a ->
+            def c = a.id.componentIdentifier
+            c instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier ?
+                "${c.group}:${c.module}:${c.version}".toString() : c.displayName
+        } as SortedSet
+    }
+    doLast {
+        def listed = thirdPartyList.readLines()
+            .findAll { it.trim() && !it.startsWith('#') }
+            .collect { it.split('\t')[0].trim() } as SortedSet
+        def resolved = ids.get()
+        if (listed != resolved) {
+            throw new GradleException("THIRD-PARTY.txt is out of date.\n" +
+                "  resolved, not listed: ${resolved - listed}\n" +
+                "  listed, not resolved: ${listed - resolved}")
+        }
+    }
+}
+
+// Each dependency's own license and notice files, as its jar ships them, under licenses/<jar>/
+def collectLicenses = tasks.register('collectThirdPartyLicenses') {
+    def jars = configurations.verifierRuntime
+    def outDir = layout.buildDirectory.dir('third-party-licenses')
+    inputs.files(jars)
+    outputs.dir(outDir)
+    doLast {
+        def root = outDir.get().asFile
+        project.delete(root)
+        jars.files.each { f ->
+            def jarName = f.name.replaceAll(/\.jar$/, '')
+            new java.util.zip.ZipFile(f).withCloseable { z ->
+                z.entries().each { e ->
+                    def base = e.name.substring(e.name.lastIndexOf('/') + 1)
+                    def dir = e.name.contains('/') ? e.name.substring(0, e.name.lastIndexOf('/')) : ''
+                    if (!e.directory && (dir == '' || dir == 'META-INF')
+                            && base.toUpperCase().matches(/(LICENSE|NOTICE|COPYING).*/)) {
+                        def dest = new File(root, "${jarName}/${base}")
+                        dest.parentFile.mkdirs()
+                        dest.bytes = z.getInputStream(e).bytes
+                    }
+                }
+            }
+        }
+    }
+}
+
+tasks.register('btraceVerifyZip', Zip) {
+    group = 'distribution'
+    description = 'Builds btrace-verify-<version>.zip, the separately installed attestation verifier'
+    dependsOn checkThirdParty
+    archiveBaseName.set('btrace-verify')
+    archiveVersion.set(project.version.toString())
+    destinationDirectory.set(layout.buildDirectory.dir('verifier'))
+    // The release attaches this zip and btrace-client pins its SHA-256: same bytes for same inputs
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from(jar) { into 'lib' }
+    from(configurations.verifierRuntime) { into 'lib' }
+    from(rootProject.file('LICENSE'))
+    from(rootProject.file('NOTICE'))
+    from(thirdPartyList)
+    from(collectLicenses) { into 'licenses' }
+    from('licenses') { into 'licenses' }
+}
+
+tasks.named('assemble') { dependsOn 'btraceVerifyZip' }

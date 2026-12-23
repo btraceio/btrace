@@ -106,9 +106,56 @@ class BytecodePermissionRuleTableTest {
   }
 
   @Test
+  void messagingRules() {
+    assertCall("io/btrace/core/extensions/ExtensionContext", "send", "MESSAGING");
+    assertCall("io/btrace/core/extensions/ExtensionContext", "getArgs");
+  }
+
+  @Test
   void threadRules() {
     assertCall("java/lang/Thread", "start", "THREADS");
+    assertCall("java/lang/Thread", "<init>", "THREADS");
+    assertCall("java/lang/Thread", "interrupt", "THREADS");
+    assertCall("java/lang/Thread", "sleep", "THREADS");
+    assertCall("java/lang/Thread", "setName", "THREADS");
+    assertCall("java/lang/Thread", "currentThread");
+    assertCall("java/lang/Thread", "getName");
+    assertCall("java/lang/Thread", "getState");
+    assertCall("java/lang/Thread", "getAllStackTraces", "THREAD_INFO");
+    assertCall("java/lang/Thread", "getStackTrace", "THREAD_INFO");
+    assertEquals(
+        set(),
+        scan(
+            new Body() {
+              @Override
+              public void emit(MethodVisitor mv) {
+                mv.visitMethodInsn(
+                    Opcodes.INVOKESTATIC,
+                    "java/lang/Thread",
+                    "currentThread",
+                    "()Ljava/lang/Thread;",
+                    false);
+                mv.visitMethodInsn(
+                    Opcodes.INVOKEVIRTUAL,
+                    "java/lang/Thread",
+                    "getStackTrace",
+                    "()[Ljava/lang/StackTraceElement;",
+                    false);
+              }
+            }),
+        "Thread.currentThread().getStackTrace()");
+    assertCall("java/lang/Thread", "getContextClassLoader", "THREADS", "CLASSLOADER");
+    assertCall("java/lang/Thread", "setContextClassLoader", "THREADS", "CLASSLOADER");
     assertCall("java/util/concurrent/Executors", "newCachedThreadPool", "THREADS");
+    assertCall("java/util/concurrent/ThreadPoolExecutor", "execute", "THREADS");
+    assertCall("java/util/concurrent/CompletableFuture", "supplyAsync", "THREADS");
+    assertCall("java/util/concurrent/ForkJoinPool", "commonPool", "THREADS");
+    assertCall("java/util/concurrent/atomic/AtomicInteger", "incrementAndGet");
+    assertCall("java/util/concurrent/locks/ReentrantLock", "lock");
+    assertCall("java/util/concurrent/ConcurrentHashMap", "put");
+    assertCall("java/util/concurrent/ConcurrentHashMap$KeySetView", "iterator");
+    assertCall("java/util/concurrent/CountDownLatch", "await");
+    assertCall("java/util/concurrent/TimeUnit", "toNanos");
   }
 
   @Test
@@ -153,9 +200,23 @@ class BytecodePermissionRuleTableTest {
 
   @Test
   void managementAndJfrRules() {
+    assertCall("java/lang/management/ManagementFactory", "getThreadMXBean");
     assertCall(
-        "java/lang/management/ManagementFactory", "getThreadMXBean", "THREAD_INFO", "MEMORY_INFO");
-    assertCall("com/sun/management/HotSpotDiagnosticMXBean", "dumpHeap", "MEMORY_INFO");
+        "java/lang/management/ManagementFactory",
+        "getPlatformMBeanServer",
+        "THREAD_INFO",
+        "MEMORY_INFO",
+        "SYSTEM_PROPS");
+    assertCall("java/lang/management/ThreadMXBean", "getThreadInfo", "THREAD_INFO");
+    assertCall("java/lang/management/ThreadMXBean", "getCurrentThreadCpuTime");
+    assertCall("com/sun/management/ThreadMXBean", "getThreadAllocatedBytes", "THREAD_INFO");
+    assertCall("java/lang/management/MemoryMXBean", "getHeapMemoryUsage", "MEMORY_INFO");
+    assertCall("java/lang/management/MemoryPoolMXBean", "getUsage", "MEMORY_INFO");
+    assertCall("java/lang/management/GarbageCollectorMXBean", "getCollectionTime", "MEMORY_INFO");
+    assertCall("java/lang/management/RuntimeMXBean", "getInputArguments", "SYSTEM_PROPS");
+    assertCall("java/lang/management/RuntimeMXBean", "getUptime");
+    assertCall(
+        "com/sun/management/HotSpotDiagnosticMXBean", "dumpHeap", "MEMORY_INFO", "FILE_WRITE");
     assertCall("jdk/jfr/Event", "commit", "JFR_EVENTS");
     assertCall("io/btrace/core/jfr/JfrEvent", "commit", "JFR_EVENTS");
   }

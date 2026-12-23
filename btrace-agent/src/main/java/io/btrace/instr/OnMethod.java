@@ -71,20 +71,6 @@ public final class OnMethod extends SpecialParameterHolder {
     this.bmn = bmn;
   }
 
-  public void copyFrom(OnMethod other) {
-    super.copyFrom(other);
-    setClazz(other.getClazz());
-    setMethod(other.getMethod());
-    setExactTypeMatch(other.isExactTypeMatch());
-    setType(other.getType());
-    // Deep-copy the Location: the source OnMethod is a template cached in a process-wide map, and
-    // applyArgs mutates the Location in place. Sharing the reference would let concurrent sessions
-    // corrupt each other's substituted @OnProbe location values.
-    Location otherLoc = other.getLocation();
-    setLocation(otherLoc != null ? new Location(otherLoc) : null);
-    setLevel(other.getLevel());
-  }
-
   public String getClazz() {
     return clazz;
   }

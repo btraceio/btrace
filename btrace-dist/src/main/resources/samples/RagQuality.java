@@ -8,7 +8,7 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.OnTimer;
 import io.btrace.rag.RagQualityService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.*;
 
 /**
  * Traces RAG pipeline performance: vector DB query latency, similarity

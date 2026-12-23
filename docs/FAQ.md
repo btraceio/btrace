@@ -132,13 +132,12 @@ For runtime behavior modification, consider:
 ```java
 // Script reading a key=value argument
 import io.btrace.core.annotations.*;
-import static io.btrace.core.BTraceUtils.*;
 
 @BTrace
 public class MyTrace {
     @OnMethod(...)
     public static void handler(String arg) {
-        if (compare(arg, Sys.$("filterValue"))) {
+        if (compare(arg, $("filterValue"))) {
             println("Matched: " + arg);
         }
     }
@@ -295,10 +294,10 @@ public static void handler(Object obj) {
     println(str(obj));  // Could be megabytes
 }
 
-// GOOD (needs import static io.btrace.core.BTraceUtils.*;)
+// GOOD - class name and identity hash code only
 @OnMethod(...)
 public static void handler(Object obj) {
-    println(name(classOf(obj)) + "@" + str(identityHashCode(obj)));
+    println(identityStr(obj));
 }
 ```
 
@@ -344,7 +343,8 @@ import io.btrace.core.annotations.*;
 @BTrace
 public class ScriptName {
     // println, str, and other core ops are auto-imported by the BTrace compiler
-    // For advanced ops: import static io.btrace.core.BTraceUtils.*;
+    // For advanced ops: inject an extension service, e.g.
+    // @Injected private static io.btrace.utils.CollectionsService collections;
 }
 ```
 
@@ -429,13 +429,15 @@ Quick checklist:
 
 ### How do I debug a BTrace script?
 ```java
-// Add debug output (needs import static io.btrace.core.BTraceUtils.*;)
+// Add debug output (needs import io.btrace.utils.StackService;)
+@Injected private static StackService stack;
+
 @OnMethod(...)
 public static void handler() {
     println("Handler called!");
-    println("Thread: " + name(currentThread()));
+    println("Thread: " + threadName(currentThread()));
     println("Stack:");
-    jstack(3);
+    stack.jstack(3);
 }
 
 // Start simple, add complexity
@@ -539,11 +541,14 @@ BTrace has first-class support for Java Flight Recorder (JFR), allowing you to c
 
 **Example:**
 ```java
-import static io.btrace.core.BTraceUtils.*;
 import io.btrace.core.jfr.JfrEvent;
+import io.btrace.jfr.JfrService;
 
 @BTrace
 public class JfrIntegration {
+    @Injected
+    private static JfrService jfr;
+
     @Event(
         name = "MethodExecution",
         label = "Method Execution Event",
@@ -559,17 +564,17 @@ public class JfrIntegration {
 
     @OnMethod(clazz = "com.example.Service", method = "process")
     public static void onEntry() {
-        startTime = timeNanos();
+        startTime = monotonic();
     }
 
     @OnMethod(clazz = "com.example.Service", method = "process",
              location = @Location(Kind.RETURN))
     public static void onReturn(@ProbeMethodName String method) {
-        JfrEvent event = Jfr.prepareEvent(execEvent);
-        if (Jfr.shouldCommit(event)) {
-            Jfr.setEventField(event, "method", method);
-            Jfr.setEventField(event, "duration", timeNanos() - startTime);
-            Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(execEvent);
+        if (jfr.shouldCommit(event)) {
+            jfr.setEventField(event, "method", method);
+            jfr.setEventField(event, "duration", monotonic() - startTime);
+            jfr.commit(event);
         }
     }
 }
@@ -888,7 +893,7 @@ Contributions are accepted under the Apache License 2.0; no contributor agreemen
 See the [Contributing Guide](../CONTRIBUTING.md) for details.
 
 ### Where can I find more examples?
-- **Sample scripts**: `btrace-dist/src/main/resources/samples/` (50+ examples)
+- **Sample scripts**: `btrace-dist/src/main/resources/samples/` (40+ examples)
 - **Tutorial**: [BTrace Tutorial](BTraceTutorial.md)
 - **Wiki**: [BTrace Wiki](https://github.com/btraceio/btrace/wiki)
 - **GitHub**: [BTrace Issues](https://github.com/btraceio/btrace/issues) (search for examples)
@@ -914,6 +919,7 @@ See the [Contributing Guide](../CONTRIBUTING.md) for details.
 
 ## License
 BTrace is licensed under the Apache License 2.0. See [LICENSE](../LICENSE) for details. The
-`btrace-jvmstat` and `btrace-jmx` extensions are the exception: they carry code originally written
-at Sun Microsystems and are licensed under GPLv2 with the Classpath Exception; each ships its own
-LICENSE and NOTICE.
+exceptions, licensed under GPLv2 with the Classpath Exception, are the `btrace-jvmstat` and
+`btrace-jmx` extensions (each ships its own LICENSE and NOTICE) and the files listed in
+[NOTICE](../NOTICE), among them the `BTraceUtils` compatibility class that `btrace.jar` contains
+for compiling older scripts. See the [README](../README.md#license).

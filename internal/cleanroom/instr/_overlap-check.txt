@@ -1,0 +1,78 @@
+ArrayAccessInstrumentor: 12 shared 6-word runs
+    cl methodvisitor mv methodinstrumentorhelper mhelper string
+    classloader cl methodvisitor mv methodinstrumentorhelper mhelper
+    int access string name string desc
+    methodinstrumentorhelper mhelper string parentclz string superclz
+    methodvisitor mv methodinstrumentorhelper mhelper string parentclz
+    mhelper string parentclz string superclz int
+    mv methodinstrumentorhelper mhelper string parentclz string
+    parentclz string superclz int access string
+    public class arrayaccessinstrumentor extends methodinstrumentor public
+    string parentclz string superclz int access
+    string superclz int access string name
+    superclz int access string name string
+CatchInstrumentor: 19 shared 6-word runs
+    cl methodvisitor mv methodinstrumentorhelper mhelper string
+    classloader cl methodvisitor mv methodinstrumentorhelper mhelper
+    end label handler string type if
+    int access string name string desc
+    label end label handler string type
+    label handler string type if type
+    label start label end label handler
+    methodinstrumentorhelper mhelper string parentclz string superclz
+    methodvisitor mv methodinstrumentorhelper mhelper string parentclz
+    mhelper string parentclz string superclz int
+    mv methodinstrumentorhelper mhelper string parentclz string
+    parentclz string superclz int access string
+    public void visittrycatchblock label start label
+    start label end label handler string
+    string parentclz string superclz int access
+    string superclz int access string name
+    superclz int access string name string
+    visittrycatchblock label start label end label
+    void visittrycatchblock label start label end
+Location: 0 shared 6-word runs
+MethodReturnInstrumentor: 12 shared 6-word runs
+    cl methodvisitor mv methodinstrumentorhelper mhelper string
+    classloader cl methodvisitor mv methodinstrumentorhelper mhelper
+    int access string name string desc
+    methodinstrumentorhelper mhelper string parentclz string superclz
+    methodvisitor mv methodinstrumentorhelper mhelper string parentclz
+    mhelper string parentclz string superclz int
+    mv methodinstrumentorhelper mhelper string parentclz string
+    parentclz string superclz int access string
+    public class methodreturninstrumentor extends methodentryinstrumentor public
+    string parentclz string superclz int access
+    string superclz int access string name
+    superclz int access string name string
+SynchronizedInstrumentor: 11 shared 6-word runs
+    cl methodvisitor mv methodinstrumentorhelper mhelper string
+    classloader cl methodvisitor mv methodinstrumentorhelper mhelper
+    int access string name string desc
+    methodinstrumentorhelper mhelper string parentclz string superclz
+    methodvisitor mv methodinstrumentorhelper mhelper string parentclz
+    mhelper string parentclz string superclz int
+    mv methodinstrumentorhelper mhelper string parentclz string
+    parentclz string superclz int access string
+    string parentclz string superclz int access
+    string superclz int access string name
+    superclz int access string name string
+TypeCheckInstrumentor: 13 shared 6-word runs
+    cl methodvisitor mv methodinstrumentorhelper mhelper string
+    classloader cl methodvisitor mv methodinstrumentorhelper mhelper
+    int access string name string desc
+    methodinstrumentorhelper mhelper string parentclz string superclz
+    methodvisitor mv methodinstrumentorhelper mhelper string parentclz
+    mhelper string parentclz string superclz int
+    mv methodinstrumentorhelper mhelper string parentclz string
+    parentclz string superclz int access string
+    public class typecheckinstrumentor extends methodinstrumentor public
+    public void visittypeinsn int opcode string
+    string parentclz string superclz int access
+    string superclz int access string name
+    superclz int access string name string
+TypeUtils: 4 shared 6-word runs
+    desc string owner string name string
+    descriptortosimplified string desc string owner string
+    string desc string owner string name
+    string descriptortosimplified string desc string owner

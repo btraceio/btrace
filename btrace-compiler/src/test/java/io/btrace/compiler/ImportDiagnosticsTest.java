@@ -56,6 +56,20 @@ class ImportDiagnosticsTest {
   }
 
   @Test
+  void removedProfilerIsExplained() {
+    String err =
+        failedCompile(
+            "import static io.btrace.core.BTraceUtils.*;\n"
+                + "@BTrace\n"
+                + "public class P {\n"
+                + "  @OnMethod(clazz = \"a.B\", method = \"c\")\n"
+                + "  public static void h() { Profiling.newProfiler(); }\n"
+                + "}\n");
+
+    assertTrue(err.contains("hint: the method profiler"), err);
+  }
+
+  @Test
   void unrelatedErrorGetsNoHint() {
     String err = failedCompile("import com.acme.Missing;\n" + BODY);
 

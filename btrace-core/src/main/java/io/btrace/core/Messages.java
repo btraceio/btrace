@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,21 +20,36 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+/**
+ * Looks up the user-facing texts of BTrace in the resource bundle {@code io.btrace.core.messages}.
+ */
 public final class Messages {
-  private static final ResourceBundle messages;
+  private static final String BUNDLE_NAME = "io.btrace.core.messages";
 
-  static {
-    messages =
-        ResourceBundle.getBundle(
-            "io.btrace.core.messages", Locale.getDefault(), Messages.class.getClassLoader());
-  }
+  private static final ResourceBundle BUNDLE =
+      ResourceBundle.getBundle(BUNDLE_NAME, Locale.getDefault(), Messages.class.getClassLoader());
 
   private Messages() {}
 
+  /**
+   * Returns the text stored under the given key.
+   *
+   * @param key the message key
+   * @return the bundle's text for {@code key}
+   * @throws java.util.MissingResourceException if the key is unknown
+   */
   public static String get(String key) {
-    return messages.getString(key);
+    return BUNDLE.getString(key);
   }
 
+  /**
+   * Returns the text stored under the given key, formatted with {@link MessageFormat}.
+   *
+   * @param key the message key
+   * @param args the arguments substituted into the text
+   * @return the formatted text
+   * @throws java.util.MissingResourceException if the key is unknown
+   */
   public static String format(String key, Object... args) {
     return MessageFormat.format(get(key), args);
   }

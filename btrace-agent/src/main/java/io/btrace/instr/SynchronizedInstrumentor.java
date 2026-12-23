@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,19 +16,19 @@
  */
 package io.btrace.instr;
 
-import static org.objectweb.asm.Opcodes.*;
+import static org.objectweb.asm.Opcodes.ACC_STATIC;
+import static org.objectweb.asm.Opcodes.ACC_SYNCHRONIZED;
+import static org.objectweb.asm.Opcodes.MONITORENTER;
+import static org.objectweb.asm.Opcodes.MONITOREXIT;
 
 import org.objectweb.asm.MethodVisitor;
 
 /**
- * This visitor helps in inserting code whenever a synchronized method or block is about to be
- * entered/exited. The code to insert on synchronized method or block entry/exit may be decided by
- * derived class. By default, this class inserts code to print a message.
- *
- * @author A. Sundararajan
+ * Method visitor base class allowing subclasses to generate code around monitor acquisition and
+ * release, both for explicit monitor instructions and for the implicit monitor of a synchronized
+ * method.
  */
 public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
-
   protected final boolean isStatic;
   protected final boolean isSyncMethod;
 
@@ -42,9 +42,27 @@ public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
       String name,
       String desc) {
     super(cl, mv, mHelper, parentClz, superClz, access, name, desc);
-
     isStatic = (access & ACC_STATIC) != 0;
     isSyncMethod = (access & ACC_SYNCHRONIZED) != 0;
+  }
+
+  @Override
+  public void visitInsn(int opcode) {
+    switch (opcode) {
+      case MONITORENTER:
+        onBeforeSyncEntry();
+        super.visitInsn(opcode);
+        onAfterSyncEntry();
+        break;
+      case MONITOREXIT:
+        onBeforeSyncExit();
+        super.visitInsn(opcode);
+        onAfterSyncExit();
+        break;
+      default:
+        super.visitInsn(opcode);
+        break;
+    }
   }
 
   @Override
@@ -63,21 +81,6 @@ public class SynchronizedInstrumentor extends MethodEntryExitInstrumentor {
   protected void onErrorReturn() {
     if (isSyncMethod) {
       onBeforeSyncExit();
-    }
-  }
-
-  @Override
-  public void visitInsn(int opcode) {
-    if (opcode == MONITORENTER) {
-      onBeforeSyncEntry();
-    } else if (opcode == MONITOREXIT) {
-      onBeforeSyncExit();
-    }
-    super.visitInsn(opcode);
-    if (opcode == MONITORENTER) {
-      onAfterSyncEntry();
-    } else if (opcode == MONITOREXIT) {
-      onAfterSyncExit();
     }
   }
 

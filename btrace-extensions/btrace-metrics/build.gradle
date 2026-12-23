@@ -29,11 +29,13 @@ dependencies {
     apiCompileOnly project(':btrace-core')
     implCompileOnly 'org.jetbrains:annotations:26.1.0'
 
-    // Implementation dependencies (will be shaded)
-    implImplementation project(':btrace-core')
+    // Implementation dependencies (shaded)
+    // the agent provides btrace-core on the bootstrap path; do not shade it into the impl jar
+    implCompileOnly project(':btrace-core')
     implImplementation libs.hdrhistogram
     implImplementation libs.stream.lib
 
+    testImplementation project(':btrace-core')
     testImplementation libs.junit.jupiter
     testImplementation libs.hdrhistogram
 }

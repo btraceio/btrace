@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,29 +20,56 @@ import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
 
+/**
+ * Command sent by the agent to the client carrying the name the agent gave the loaded script, that
+ * is, the script's class name in the target JVM.
+ */
 public class RenameCommand extends Command {
   private String newName;
 
+  /**
+   * Creates an urgent rename command carrying the given script name.
+   *
+   * @param newName the name the agent gave the loaded script
+   */
   public RenameCommand(String newName) {
     super(RENAME, true);
     this.newName = newName;
   }
 
+  /** Creates an empty rename command; used when a command of this type is read from a stream. */
   protected RenameCommand() {
     this(null);
   }
 
+  /**
+   * Returns the name the agent gave the loaded script.
+   *
+   * @return the new script name, or {@code null} if not set
+   */
+  public String getNewName() {
+    return newName;
+  }
+
+  /**
+   * Writes the new name using {@link ObjectOutput#writeUTF(String)}.
+   *
+   * @param out the stream to write to
+   * @throws IOException if writing fails
+   */
   @Override
   protected void write(ObjectOutput out) throws IOException {
     out.writeUTF(newName);
   }
 
+  /**
+   * Reads the new name using {@link ObjectInput#readUTF()} and stores it.
+   *
+   * @param in the stream to read from
+   * @throws IOException if reading fails
+   */
   @Override
   protected void read(ObjectInput in) throws IOException {
     newName = in.readUTF();
-  }
-
-  public String getNewName() {
-    return newName;
   }
 }

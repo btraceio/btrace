@@ -138,6 +138,7 @@ final class AgentHandOver {
    *
    * @return the line to print in the target
    */
+  @SuppressWarnings("deprecation") // the marker property clients look for
   static String serveOnAttach(ControlServer endpoint, Thread agentThread) {
     System.setProperty("btrace.wireio", String.valueOf(WireIO.VERSION));
     Main.controlServer = endpoint;

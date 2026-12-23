@@ -101,6 +101,8 @@ grep -q "Apache License" "$license_file" || fail "distribution LICENSE is not th
 if grep -q "GNU General Public License" "$license_file"; then
   fail "distribution LICENSE still contains GPL text"
 fi
+grep -q "LICENSE-GPLv2-CPE.txt" "$license_file" \
+  || fail "distribution LICENSE does not point to LICENSE-GPLv2-CPE.txt"
 sdkman_license=$(unzip -p "$SDKMAN_ARCHIVE" LICENSE 2>/dev/null) \
   || fail "SDKMAN archive does not contain LICENSE at its root"
 [[ "$sdkman_license" == *"Apache License"* ]] || fail "SDKMAN archive LICENSE is not the Apache License"
@@ -118,6 +120,37 @@ for gpl_ext in btrace-jvmstat btrace-jmx; do
   [[ "$ext_notice" == *"Sun Microsystems"* && "$ext_notice" == *"Sundararajan"* ]] \
     || fail "$gpl_ext NOTICE does not attribute Sun Microsystems and A. Sundararajan"
 done
+# Files carried over from the Sun Microsystems code base remain under GPLv2 with the Classpath
+# Exception: NOTICE names them and LICENSE-GPLv2-CPE.txt holds that license. Both ship next to
+# LICENSE in the distribution and the SDKMAN archive, and in META-INF of btrace.jar.
+check_notice() { # <where> <text>
+  [[ "$2" == *"Sun Microsystems"* ]] || fail "$1 NOTICE does not name Sun Microsystems"
+  [[ "$2" == *"LICENSE-GPLv2-CPE.txt"* ]] || fail "$1 NOTICE does not point to LICENSE-GPLv2-CPE.txt"
+}
+check_gpl_text() { # <where> <text>
+  [[ "$2" == *"GNU General Public License"* ]] || fail "$1 LICENSE-GPLv2-CPE.txt is not the GPL text"
+  [[ "$2" == *'"CLASSPATH" EXCEPTION TO THE GPL'* ]] \
+    || fail "$1 LICENSE-GPLv2-CPE.txt lacks the Classpath Exception"
+}
+[[ -f "$DIST/NOTICE" ]] || fail "distribution does not contain NOTICE"
+check_notice distribution "$(cat "$DIST/NOTICE")"
+[[ -f "$DIST/LICENSE-GPLv2-CPE.txt" ]] || fail "distribution does not contain LICENSE-GPLv2-CPE.txt"
+check_gpl_text distribution "$(cat "$DIST/LICENSE-GPLv2-CPE.txt")"
+sdkman_notice=$(unzip -p "$SDKMAN_ARCHIVE" NOTICE 2>/dev/null) \
+  || fail "SDKMAN archive does not contain NOTICE at its root"
+check_notice "SDKMAN archive" "$sdkman_notice"
+sdkman_gpl=$(unzip -p "$SDKMAN_ARCHIVE" LICENSE-GPLv2-CPE.txt 2>/dev/null) \
+  || fail "SDKMAN archive does not contain LICENSE-GPLv2-CPE.txt at its root"
+check_gpl_text "SDKMAN archive" "$sdkman_gpl"
+jar_license=$(unzip -p "$masked_jar" META-INF/LICENSE 2>/dev/null) \
+  || fail "masked JAR does not contain META-INF/LICENSE"
+[[ "$jar_license" == *"Apache License"* ]] || fail "masked JAR META-INF/LICENSE is not the Apache License"
+jar_notice=$(unzip -p "$masked_jar" META-INF/NOTICE 2>/dev/null) \
+  || fail "masked JAR does not contain META-INF/NOTICE"
+check_notice "masked JAR" "$jar_notice"
+jar_gpl=$(unzip -p "$masked_jar" META-INF/LICENSE-GPLv2-CPE.txt 2>/dev/null) \
+  || fail "masked JAR does not contain META-INF/LICENSE-GPLv2-CPE.txt"
+check_gpl_text "masked JAR" "$jar_gpl"
 
 grep -F "<name>The Apache License, Version 2.0</name>" "$MAVEN_POM" >/dev/null \
   || fail "Maven POM is missing the Apache 2.0 license name"
@@ -136,6 +169,9 @@ if [[ -n "$CONTAINER_IMAGE" ]]; then
   docker run --rm --entrypoint /bin/sh "$CONTAINER_IMAGE" -c \
     'test -f /opt/btrace/libs/btrace.jar && test ! -f /opt/btrace/libs/btrace-agent.jar' \
     || fail "container does not contain the intended masked JAR layout"
+  docker run --rm --entrypoint /bin/sh "$CONTAINER_IMAGE" -c \
+    'test -f /opt/btrace/LICENSE && test -f /opt/btrace/NOTICE && test -f /opt/btrace/LICENSE-GPLv2-CPE.txt' \
+    || fail "container does not contain LICENSE, NOTICE and LICENSE-GPLv2-CPE.txt"
 fi
 
 echo "release artifact verification PASSED"

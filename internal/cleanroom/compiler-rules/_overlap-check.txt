@@ -1,0 +1,32 @@
+Originals at HEAD (2c1ce4d2): Verifier.java for Verifier; for the helpers, the class each one is cut from:
+VerifierVisitor.java for ScriptClassRules, Postprocessor.java for ShortSyntaxFields, Compiler.java for BtracecCommand.
+Shared runs are the public API declarations, the message key no.complex.unsafe.value, and the
+user-visible -nopack error text, which btracec prints and the tests check.
+
+BtracecCommand: 13 shared 6-word runs
+    byte compile file files writer err
+    can not specify pack extension if
+    compile file files writer err string
+    extension if not using packs nopack
+    file files writer err string sourcepath
+    files writer err string sourcepath string
+    map string byte compile file files
+    not specify pack extension if not
+    pack extension if not using packs
+    public map string byte compile file
+    specify pack extension if not using
+    string byte compile file files writer
+    writer err string sourcepath string classpath
+ScriptClassRules: 0 shared 6-word runs
+ShortSyntaxFields: 0 shared 6-word runs
+Verifier: 10 shared 6-word runs
+    boolean process set extends typeelement annotations
+    class verifier extends abstractprocessor implements tasklistener
+    messages get no complex unsafe value
+    process set extends typeelement annotations roundenvironment
+    public boolean process set extends typeelement
+    public class verifier extends abstractprocessor implements
+    release_8 public class verifier extends abstractprocessor
+    sourceversion release_8 public class verifier extends
+    supportedannotationtypes supportedsourceversion sourceversion release_8 public class
+    supportedsourceversion sourceversion release_8 public class verifier

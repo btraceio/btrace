@@ -21,8 +21,7 @@ if "%JAVA_HOME%" == "" goto noJavaHome
 set "JAVA_ARGS=-XX:+IgnoreUnrecognizedVMOptions"
 
 if exist "%JAVA_HOME%\lib\modules" (
-  set "JAVA_ARGS=%JAVA_ARGS% -XX:+AllowRedefinitionToAddDeleteMethods"
-  set "JAVA_ARGS=%JAVA_ARGS% --add-exports jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"
+  set "JAVA_ARGS=-XX:+IgnoreUnrecognizedVMOptions -XX:+AllowRedefinitionToAddDeleteMethods --add-exports jdk.internal.jvmstat/sun.jvmstat.monitor=ALL-UNNAMED"
 )
 
 if "%1" == "--version" (
@@ -51,11 +50,6 @@ if "%1" == "--version" (
   )
   if "%1"=="-o" (
     set "OPTIONS=scriptOutputFile=%2,%OPTIONS%"
-    shift
-    goto next
-  )
-  if "%1"=="-pd" (
-    set "OPTIONS=probeDescPath=%2,%OPTIONS%"
     shift
     goto next
   )
@@ -112,7 +106,6 @@ if "%1" == "--version" (
   echo     -statsd ^<host[:port]^>  Use this StatsD server
   echo     -o ^<file^>	            The path to a file the btrace agent will store its output
   echo     -d ^<path^>	            Dump modified classes to the provided location
-  echo     -pd ^<path^>	            Search for the probe XML descriptors here
   echo     --noserver	          Don't start the socket server
   echo     --stdout	          Redirect the btrace output to stdout instead of writing it to an arbitrary file
   echo     -bcp ^<cp^>	            Append to bootstrap class path

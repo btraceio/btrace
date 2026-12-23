@@ -1,0 +1,32 @@
+plugins {
+    id 'io.btrace.extension'
+    alias(libs.plugins.shadow)
+}
+
+compileJava {
+    sourceCompatibility = 8
+    targetCompatibility = 8
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(11))
+    }
+}
+
+btraceExtension {
+    id = 'btrace-sysprops'
+    name = 'BTrace System Properties'
+    description = 'System properties, JVM arguments and class and library paths of the traced JVM'
+    services = ['io.btrace.sysprops.SystemPropertiesService']
+}
+
+dependencies {
+    apiCompileOnly project(':btrace-core')
+    apiCompileOnly 'org.jetbrains:annotations:26.1.0'
+    // the agent provides btrace-core on the bootstrap path
+    implCompileOnly project(':btrace-core')
+    testImplementation project(':btrace-core')
+    testImplementation libs.junit.jupiter
+}
+
+test {
+    useJUnitPlatform()
+}

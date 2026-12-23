@@ -1,0 +1,4 @@
+btrace-agent/src/main/java/io/btrace/agent/AgentArgsParser.java
+btrace-client/src/main/java/io/btrace/client/ClientOptions.java
+btrace-client/src/main/java/io/btrace/client/ClientConsole.java
+btrace-client/src/main/java/io/btrace/client/ScriptBytes.java

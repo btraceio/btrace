@@ -17,19 +17,28 @@
 
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.Self;
+import io.btrace.utils.ClassInfoService;
 
-import static io.btrace.core.BTraceUtils.*;
+import static io.btrace.BTrace.concat;
+import static io.btrace.BTrace.println;
+import static io.btrace.BTrace.size;
+import static io.btrace.BTrace.str;
 
 @BTrace
 public class Sizeof {
+    // Filled in by BTrace. Reads public metadata of Class objects.
+    @Injected
+    private static ClassInfoService classInfo;
+
     @OnMethod(
             clazz = "javax.swing.JComponent",
             method = "<init>"
     )
     public static void onnew(@Self Object obj) {
-        println(Strings.concat("object of: ", Reflective.name(Reflective.classOf(obj))));
-        println(Strings.concat("size: ", Strings.str(sizeof(obj))));
+        println(concat("object of: ", classInfo.name(classInfo.classOf(obj))));
+        println(concat("size: ", str(size(obj))));
     }
 }

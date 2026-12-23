@@ -1,0 +1,10 @@
+started:        2026-12-21T16:24:25Z
+finished:       2026-12-21T16:24:43Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.VJZq7xDvDi (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ OnThrow.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         OnThrow.prompt.md sha256=8eeb57c714904ff3e99c344443bcec4e8dce7ae1b6cd147f41e5306e10c68bd9
+reply:          OnThrow.output.md sha256=fc6baf292146c876b8fb2ad2ace28b040a6000d6ca19656108300f5eea88cfd9

@@ -172,7 +172,6 @@ final class Preprocessor {
     RT_AWARE_ANNOTS.add(Constants.ONTIMER_DESC);
     RT_AWARE_ANNOTS.add(Constants.ONEVENT_DESC);
     RT_AWARE_ANNOTS.add(Constants.ONERROR_DESC);
-    RT_AWARE_ANNOTS.add(Constants.ONPROBE_DESC);
     RT_AWARE_ANNOTS.add(Constants.JFRPERIODIC_DESC);
 
     GUARDED_ANNOTS.addAll(RT_AWARE_ANNOTS);
@@ -584,8 +583,7 @@ final class Preprocessor {
     if ((an = getAnnotation(fn, INJECTED_TYPE)) != null) {
       if (fn.visibleAnnotations != null) fn.visibleAnnotations.remove(an);
       if (fn.invisibleAnnotations != null) fn.invisibleAnnotations.remove(an);
-
-      injectedFlds.put(fn.name, an);
+      injectedFlds.put(fn.name + fn.desc, an); // not the generated 'runtime' of another type
       return null;
     }
     return fn;
@@ -747,8 +745,9 @@ final class Preprocessor {
   }
 
   private void scanMethodInstructions(ClassNode cn, MethodNode mn, LocalVarGenerator lvg) {
-    // ignore <init> and <clinit>
-    if (mn.name.startsWith("<")) return;
+    // ignore <init>; in <clinit> only injected service reads are rewritten, each without a local
+    boolean clinit = mn.name.equals(Constants.CLASS_INITIALIZER);
+    if (mn.name.startsWith("<") && !clinit) return;
 
     serviceLocals.clear(); // initialize the service locals for this particular method
 
@@ -761,13 +760,14 @@ final class Preprocessor {
       int type = n.getType();
       if (checkFields && type == AbstractInsnNode.FIELD_INSN) {
         FieldInsnNode fin = (FieldInsnNode) n;
-        if (fin.owner.equals(cn.name)) {
+        if (fin.owner.equals(cn.name)
+            && (!clinit || injectedFlds.containsKey(fin.name + fin.desc))) {
           if (tlsFldNames.contains(fin.name) && !fin.desc.equals(Constants.THREAD_LOCAL_DESC)) {
             n = updateTLSUsage(fin, l);
           } else if (exportFldNames.contains(fin.name)) {
             n = updateExportUsage(cn, fin, l);
-          } else if (injectedFlds.containsKey(fin.name)) {
-            n = updateInjectedUsage(cn, fin, l, lvg);
+          } else if (injectedFlds.containsKey(fin.name + fin.desc)) {
+            n = updateInjectedUsage(cn, fin, l, clinit ? null : lvg);
           }
         }
       } else if (n.getOpcode() == retopcode
@@ -1502,7 +1502,7 @@ final class Preprocessor {
 
   private AbstractInsnNode updateInjectedUsage(
       ClassNode cn, FieldInsnNode fin, InsnList l, LocalVarGenerator lvg) {
-    if (serviceLocals.containsKey(fin.name)) {
+    if (lvg != null && serviceLocals.containsKey(fin.name)) {
       VarInsnNode load =
           new VarInsnNode(
               Type.getType(fin.desc).getOpcode(Opcodes.ILOAD), serviceLocals.get(fin.name));
@@ -1512,9 +1512,8 @@ final class Preprocessor {
     }
 
     InsnList toInsert = new InsnList();
-    AnnotationNode an = injectedFlds.get(fin.name);
+    AnnotationNode an = injectedFlds.get(fin.name + fin.desc);
     Type serviceType = Type.getType(fin.desc);
-
     // Ensure extension providing this service is loaded
     ensureExtensionLoaded(serviceType.getClassName());
 
@@ -1553,7 +1552,6 @@ final class Preprocessor {
     if (svcType.equals("SIMPLE") && isExtensionType(serviceType, contextClassLoader)) {
       svcType = "EXTENSION";
     }
-    int varIdx = lvg.newVar(serviceType);
     // Always use invokedynamic bridge to obtain the service instance
     MethodType mt =
         MethodType.methodType(
@@ -1587,13 +1585,15 @@ final class Preprocessor {
             injectMode);
 
     toInsert.add(indy);
-    toInsert.add(new InsnNode(Opcodes.DUP));
-    toInsert.add(new VarInsnNode(Opcodes.ASTORE, varIdx));
+    if (lvg != null) { // a null generator (<clinit>) means no cached local: every read links anew
+      int varIdx = lvg.newVar(serviceType);
+      toInsert.add(new InsnNode(Opcodes.DUP));
+      toInsert.add(new VarInsnNode(Opcodes.ASTORE, varIdx));
+      serviceLocals.put(fin.name, varIdx);
+    }
     l.insert(fin, toInsert);
-    AbstractInsnNode next = fin.getNext();
     l.remove(fin);
-    serviceLocals.put(fin.name, varIdx);
-    return next;
+    return indy;
   }
 
   private InsnList getReturnSequence(ClassNode cn, MethodNode mn, boolean addRuntimeExit) {

@@ -89,7 +89,7 @@ public class Issue888RuntimeHardeningIntegrationTest extends RuntimeTest {
     try (PrintWriter targetInput = new PrintWriter(target.getOutputStream(), true)) {
       try {
         File trace = locateTrace("btrace/Issue888RuntimeHardeningTest.java");
-        client = createClientForTests(trace.getParentFile().getAbsolutePath());
+        client = createClientForTests();
         client.attach(pid, null, getEventsClassPath());
         byte[] code = readProbeClass();
         CompletableFuture<Void> started = new CompletableFuture<>();

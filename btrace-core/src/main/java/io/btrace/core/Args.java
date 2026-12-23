@@ -33,7 +33,6 @@ public final class Args {
   public static final String FILE_ROLL_MAX_ROLLS = "fileRollMaxRolls";
   public static final String TRUSTED = "trusted";
   public static final String STATSD = "statsd";
-  public static final String PROBE_DESC_PATH = "probeDescPath";
   public static final String DEBUG = "debug";
   public static final String TELEMETRY = "telemetry";
   public static final String BIND_ADDRESS = "bindAddress";
@@ -48,6 +47,7 @@ public final class Args {
   public static final String ALLOW_EXTENSIONS = "allowExtensions";
   public static final String DENY_EXTENSIONS = "denyExtensions";
   public static final String ALLOW_PRIVILEGED = "allowPrivileged";
+  public static final String COMPAT = "compat";
 
   // Embedded extension probe arguments
   public static final String PROBES = "probes";

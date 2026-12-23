@@ -50,6 +50,14 @@ import org.objectweb.asm.tree.MethodNode;
  * not the permission of the API it eventually calls.
  */
 public final class BytecodePermissionRules {
+  /**
+   * The version of these rules, written by the Gradle plugin as {@code BTrace-Permission-Rules}.
+   * Raise it whenever a rule starts reporting a permission for code it did not report before, so
+   * the agent can tell a manifest written by older rules. 2 is 3.1.0, which added {@code
+   * ENVIRONMENT} and {@code JVM_CONTROL}; a manifest without the attribute was written by 1.
+   */
+  public static final int RULES_VERSION = 2;
+
   private static final String FILE_READ = "FILE_READ";
   private static final String FILE_WRITE = "FILE_WRITE";
   private static final String NETWORK = "NETWORK";
@@ -62,6 +70,9 @@ public final class BytecodePermissionRules {
   private static final String THREAD_INFO = "THREAD_INFO";
   private static final String MEMORY_INFO = "MEMORY_INFO";
   private static final String JFR_EVENTS = "JFR_EVENTS";
+  private static final String ENVIRONMENT = "ENVIRONMENT";
+  private static final String JVM_CONTROL = "JVM_CONTROL";
+  private static final String MESSAGING = "MESSAGING";
 
   private static final Set<String> PERMISSION_NAMES =
       Collections.unmodifiableSet(
@@ -78,7 +89,9 @@ public final class BytecodePermissionRules {
                   SYSTEM_PROPS,
                   THREAD_INFO,
                   MEMORY_INFO,
-                  JFR_EVENTS)));
+                  JFR_EVENTS,
+                  ENVIRONMENT,
+                  JVM_CONTROL)));
 
   private static final Set<String> FILE_MUTATORS =
       new HashSet<>(
@@ -236,7 +249,10 @@ public final class BytecodePermissionRules {
     if (owner.equals("java/util/logging/FileHandler") && name.equals("<init>")) {
       permissions.add(FILE_WRITE);
     }
-    if (owner.equals("java/lang/Thread") || owner.startsWith("java/util/concurrent/")) {
+    if (owner.equals("java/lang/Thread")) {
+      onThreadCall(name, ownThread(at), permissions);
+    }
+    if (owner.startsWith("java/util/concurrent/") && !isPassiveConcurrency(owner)) {
       permissions.add(THREADS);
     }
     if (owner.equals("sun/misc/Unsafe") || owner.equals("jdk/internal/misc/Unsafe")) {
@@ -261,15 +277,180 @@ public final class BytecodePermissionRules {
     if (owner.equals("java/lang/System") && name.equals("getProperty")) {
       permissions.add(SYSTEM_PROPS);
     }
-    if (owner.equals("java/lang/management/ManagementFactory")) {
-      permissions.add(THREAD_INFO);
-      permissions.add(MEMORY_INFO);
+    if ((owner.equals("java/lang/System") && name.equals("getenv"))
+        || (owner.equals("java/lang/ProcessBuilder") && name.equals("environment"))) {
+      permissions.add(ENVIRONMENT);
     }
-    if (owner.startsWith("com/sun/management/")) {
-      permissions.add(MEMORY_INFO);
+    if ((owner.equals("java/lang/System") || owner.equals("java/lang/Runtime"))
+        && (name.equals("gc") || name.equals("runFinalization"))) {
+      permissions.add(JVM_CONTROL);
     }
+    if (owner.equals("java/lang/management/MemoryMXBean") && name.equals("gc")) {
+      permissions.add(JVM_CONTROL);
+    }
+    if (owner.equals("io/btrace/core/extensions/ExtensionContext") && name.equals("send")) {
+      permissions.add(MESSAGING);
+    }
+    onManagementCall(owner, name, permissions);
     if (owner.startsWith("jdk/jfr/") || owner.startsWith("io/btrace/core/jfr/")) {
       permissions.add(JFR_EVENTS);
+    }
+  }
+
+  /**
+   * Getting a platform MXBean reads nothing; what a call on the bean reads decides the permission.
+   * The MBean server is the exception: through it any attribute of any bean can be read.
+   */
+  /**
+   * Methods of {@code java.lang.Thread} that only read a thread's own description. Anything not
+   * named here or below changes threads (creates, starts, interrupts, sleeps, renames) and needs
+   * {@code THREADS}.
+   */
+  private static final Set<String> THREAD_READS =
+      new HashSet<>(
+          Arrays.asList(
+              "currentThread",
+              "getName",
+              "getId",
+              "threadId",
+              "getState",
+              "isAlive",
+              "isDaemon",
+              "isInterrupted",
+              "isVirtual",
+              "getPriority",
+              "holdsLock",
+              "getThreadGroup",
+              "getUncaughtExceptionHandler",
+              "getDefaultUncaughtExceptionHandler",
+              "toString",
+              "hashCode",
+              "equals"));
+
+  /** Methods of {@code java.lang.Thread} that read other threads' stacks or list threads. */
+  private static final Set<String> THREAD_INSPECTION =
+      new HashSet<>(
+          Arrays.asList("getAllStackTraces", "getStackTrace", "activeCount", "enumerate"));
+
+  /**
+   * {@code java.util.concurrent} types that never run code on another thread: atomics, locks,
+   * concurrent collections, synchronizers and the exceptions and units they use. Every other type
+   * there (executors, {@code ForkJoinPool}, {@code CompletableFuture}, {@code ThreadFactory}, and
+   * anything added later) is treated as starting threads.
+   */
+  private static final Set<String> PASSIVE_CONCURRENCY =
+      new HashSet<>(
+          Arrays.asList(
+              "ArrayBlockingQueue",
+              "BlockingDeque",
+              "BlockingQueue",
+              "BrokenBarrierException",
+              "CancellationException",
+              "ConcurrentHashMap",
+              "ConcurrentLinkedDeque",
+              "ConcurrentLinkedQueue",
+              "ConcurrentMap",
+              "ConcurrentNavigableMap",
+              "ConcurrentSkipListMap",
+              "ConcurrentSkipListSet",
+              "CopyOnWriteArrayList",
+              "CopyOnWriteArraySet",
+              "CountDownLatch",
+              "CyclicBarrier",
+              "DelayQueue",
+              "Delayed",
+              "ExecutionException",
+              "Exchanger",
+              "LinkedBlockingDeque",
+              "LinkedBlockingQueue",
+              "LinkedTransferQueue",
+              "Phaser",
+              "PriorityBlockingQueue",
+              "Semaphore",
+              "SynchronousQueue",
+              "ThreadLocalRandom",
+              "TimeUnit",
+              "TimeoutException",
+              "TransferQueue"));
+
+  private static boolean isPassiveConcurrency(String owner) {
+    String rest = owner.substring("java/util/concurrent/".length());
+    if (rest.startsWith("atomic/") || rest.startsWith("locks/")) {
+      return true;
+    }
+    // nested types (ConcurrentHashMap$KeySetView and the like) follow their outer type
+    int nested = rest.indexOf('$');
+    return PASSIVE_CONCURRENCY.contains(nested < 0 ? rest : rest.substring(0, nested));
+  }
+
+  private static void onThreadCall(String name, boolean ownThread, Set<String> permissions) {
+    if (THREAD_READS.contains(name)) {
+      return;
+    }
+    if (ownThread && name.equals("getStackTrace")) {
+      // Thread.currentThread().getStackTrace(): the calling thread's own stack, as a Throwable
+      // would give it; no other thread's information
+      return;
+    }
+    if (THREAD_INSPECTION.contains(name)) {
+      permissions.add(THREAD_INFO);
+    } else if (name.equals("getContextClassLoader") || name.equals("setContextClassLoader")) {
+      // a thread's context class loader: both a property of the thread and a class loader
+      permissions.add(THREADS);
+      permissions.add(CLASSLOADER);
+    } else {
+      permissions.add(THREADS);
+    }
+  }
+
+  private static void onManagementCall(String owner, String name, Set<String> permissions) {
+    if (owner.equals("java/lang/management/ManagementFactory")) {
+      if (name.equals("getPlatformMBeanServer")) {
+        permissions.add(THREAD_INFO);
+        permissions.add(MEMORY_INFO);
+        permissions.add(SYSTEM_PROPS);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/ThreadMXBean")
+        || owner.equals("com/sun/management/ThreadMXBean")) {
+      // the calling thread's own CPU time and allocation are not other threads' information
+      if (!name.startsWith("getCurrentThread") && !name.startsWith("isCurrentThread")) {
+        permissions.add(THREAD_INFO);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/MemoryMXBean")) {
+      if (!name.equals("gc")) {
+        permissions.add(MEMORY_INFO);
+      }
+      return;
+    }
+    if (owner.equals("java/lang/management/MemoryPoolMXBean")
+        || owner.equals("java/lang/management/MemoryManagerMXBean")
+        || owner.equals("java/lang/management/GarbageCollectorMXBean")
+        || owner.equals("com/sun/management/GarbageCollectorMXBean")
+        || owner.equals("com/sun/management/GcInfo")) {
+      permissions.add(MEMORY_INFO);
+      return;
+    }
+    if (owner.equals("java/lang/management/RuntimeMXBean")) {
+      // uptime, start time, process name and spec versions are not system properties
+      if (name.equals("getSystemProperties")
+          || name.equals("getInputArguments")
+          || name.equals("getClassPath")
+          || name.equals("getLibraryPath")
+          || name.equals("getBootClassPath")
+          || name.startsWith("getVm")) {
+        permissions.add(SYSTEM_PROPS);
+      }
+      return;
+    }
+    if (owner.equals("com/sun/management/HotSpotDiagnosticMXBean")) {
+      permissions.add(MEMORY_INFO);
+      if (name.equals("dumpHeap")) {
+        permissions.add(FILE_WRITE);
+      }
     }
   }
 
@@ -280,6 +461,22 @@ public final class BytecodePermissionRules {
   }
 
   /** The nearest string constant loaded within {@code window} instructions before {@code from}. */
+  /** Whether the call at {@code at} is made directly on {@code Thread.currentThread()}. */
+  private static boolean ownThread(AbstractInsnNode at) {
+    AbstractInsnNode p = at == null ? null : at.getPrevious();
+    while (p != null && p.getOpcode() < 0) {
+      // labels, line numbers and frames are not instructions
+      p = p.getPrevious();
+    }
+    if (!(p instanceof MethodInsnNode)) {
+      return false;
+    }
+    MethodInsnNode m = (MethodInsnNode) p;
+    return m.getOpcode() == Opcodes.INVOKESTATIC
+        && m.owner.equals("java/lang/Thread")
+        && m.name.equals("currentThread");
+  }
+
   private static String previousStringConstant(AbstractInsnNode from, int window) {
     int count = 0;
     for (AbstractInsnNode p = from.getPrevious();

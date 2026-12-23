@@ -1,0 +1,11 @@
+BTrace: 0 shared 6-word runs
+Kind: 0 shared 6-word runs
+Location: 0 shared 6-word runs
+OnError: 0 shared 6-word runs
+OnEvent: 0 shared 6-word runs
+OnExit: 0 shared 6-word runs
+OnLowMemory: 0 shared 6-word runs
+OnMethod: 0 shared 6-word runs
+OnTimer: 0 shared 6-word runs
+TLS: 0 shared 6-word runs
+Where: 0 shared 6-word runs

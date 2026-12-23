@@ -16,14 +16,9 @@
  */
 package io.btrace.compiler;
 
-import io.btrace.core.BTraceRuntimeAccess;
-import io.btrace.core.Messages;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.io.Writer;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -35,8 +30,6 @@ import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Compiler for a BTrace program. Note that a BTrace program is a Java program that is specially
@@ -47,8 +40,6 @@ import org.slf4j.LoggerFactory;
  * @author A. Sundararajan
  */
 public class Compiler {
-  private static final Logger log = LoggerFactory.getLogger(Compiler.class);
-
   private final CompilerHelper compilerHelper;
   private final StandardJavaFileManager stdManager;
   private final String packExtension = "class";
@@ -63,130 +54,25 @@ public class Compiler {
     this(false);
   }
 
-  private static void usage(String msg) {
-    System.err.println(msg);
-    System.exit(1);
-  }
-
-  private static void usage() {
-    usage(Messages.get("btracec.usage"));
-  }
-
   // simple test main
   @SuppressWarnings({"DefaultCharset", "RedundantThrows"})
   public static void main(String[] args) throws Exception {
-    if (args.length == 0) {
-      usage();
+    int status = BtracecCommand.run(args, System.err);
+    if (status != 0) {
+      System.exit(status);
     }
+  }
 
-    // turn off the unique client name generation as it is undesired during compilation
-    try {
-      Field f = BTraceRuntimeAccess.class.getDeclaredField("uniqueClientClassNames");
-      f.setAccessible(true);
-      f.set(null, false);
-    } catch (Exception ignored) {
-    }
-
-    String classPath = ".";
-    String outputDir = ".";
-    boolean trusted = false;
-    boolean generatePack = true;
-    String packExtension = null;
-    int count = 0;
-    boolean classPathDefined = false;
-    boolean outputDirDefined = false;
-    boolean trustedDefined = false;
-
-    for (; ; ) {
-      if (args[count].charAt(0) == '-') {
-        if (args.length <= count + 1) {
-          usage();
-        }
-        if ((args[count].equals("-cp") || args[count].equals("-classpath")) && !classPathDefined) {
-          classPath = args[++count];
-          classPathDefined = true;
-        } else if (args[count].equals("-d") && !outputDirDefined) {
-          outputDir = args[++count];
-          outputDirDefined = true;
-        } else if ((args[count].equals("-unsafe") || args[count].equals("-trusted"))
-            && !trustedDefined) {
-          trusted = true;
-          trustedDefined = true;
-        } else if (args[count].equals("-nopack")) {
-          generatePack = false;
-        } else if (args[count].equals("-packext")) {
-          packExtension = args[++count];
-        } else {
-          usage();
-        }
-        count++;
-        if (count >= args.length) {
-          break;
-        }
-      } else {
-        break;
-      }
-    }
-
-    if (args.length <= count) {
-      usage();
-    }
-
-    if (!generatePack && packExtension != null) {
-      usage("Can not specify pack extension if not using packs (-nopack)");
-    }
-
-    File[] files = new File[args.length - count];
-    for (int i = 0; i < files.length; i++) {
-      files[i] = new File(args[i + count]);
-      if (!files[i].exists()) {
-        usage("File not found: " + files[i]);
-      }
-    }
-
-    if (trusted) {
-      // Trust is a property of the probe class, not of the compilation: the agent's bytecode
-      // verifier rejects an unannotated probe that breaks the safety rules even in trusted mode.
-      // The flag is still accepted so existing build scripts keep working.
-      System.err.println(Messages.get("btracec.trusted.ignored"));
-    }
-    Compiler compiler = new Compiler(generatePack);
-    classPath += File.pathSeparator + System.getProperty("java.class.path");
-    try {
-      Map<String, byte[]> classes =
-          compiler.compile(files, new PrintWriter(System.err), ".", classPath);
-      if (classes != null) {
-        // write .class files.
-        for (Map.Entry<String, byte[]> c : classes.entrySet()) {
-          String name = c.getKey().replace(".", File.separator);
-          int index = name.lastIndexOf(File.separatorChar);
-          String dir = outputDir + File.separator;
-          if (index != -1) {
-            dir += name.substring(0, index);
-          }
-          new File(dir).mkdirs();
-          String file;
-          if (index != -1) {
-            file = name.substring(index + 1);
-          } else {
-            file = name;
-          }
-          file += "." + (packExtension != null ? packExtension : "class");
-          File out = new File(dir, file);
-          try (FileOutputStream fos = new FileOutputStream(out)) {
-            fos.write(c.getValue());
-          }
-        }
-      } else {
-        // fail
-        System.exit(1);
-      }
-    } catch (Throwable t) {
-      log.error("Compiler invocation failed", t);
-      System.err.println("ERROR: Compiler failed: " + t.getMessage());
-      // fail
-      System.exit(1);
-    }
+  /**
+   * Runs {@code btracec} with the command-line arguments {@code args} and returns its exit status,
+   * without exiting. For callers that run the compiler inside a longer-lived JVM, such as a build
+   * tool's daemon, where {@link #main} would end that JVM on a failed compile.
+   *
+   * @param args the {@code btracec} command-line arguments
+   * @return 0 on success, otherwise the status {@code btracec} would exit with
+   */
+  public static int run(String[] args) {
+    return BtracecCommand.run(args, System.err);
   }
 
   private static final String DSL_IMPORT = "import static io.btrace.BTrace.*; ";

@@ -1,0 +1,10 @@
+started:        2026-12-20T10:37:46Z
+finished:       2026-12-20T10:37:56Z
+claude version: 2.1.333 (Claude Code)
+model:          claude-opus-5-5
+working dir:    /tmp/tmp.VQuPEaOpSb (created empty for this run, deleted afterwards)
+stdin:          /dev/null
+command:        (cd <working dir> && claude -p --tools '' --strict-mcp-config --setting-sources '' --no-session-persistence --model claude-opus-5-5 --system-prompt \<contents\ of\ internal/cleanroom/implementer-system-prompt.md\> \<contents\ of\ internal/cleanroom/instr/CatchInstrumentor.prompt.md\>)
+system prompt:  internal/cleanroom/implementer-system-prompt.md sha256=b372fc7fd42fa6c628b033ea7c65977d1015804404992d40f69f87beb3032efc
+prompt:         internal/cleanroom/instr/CatchInstrumentor.prompt.md sha256=b86ae0727cd150329c8fa0b43158d9ad58bb2433410430ed41006eecfa3a5730
+reply:          internal/cleanroom/instr/CatchInstrumentor.output.md sha256=63ed69db07f2087600f312c7e84c4fad3f64bb9977385c60711a456d1bdbb505

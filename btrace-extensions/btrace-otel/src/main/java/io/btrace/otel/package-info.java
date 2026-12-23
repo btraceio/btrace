@@ -17,7 +17,12 @@
 @ExtensionDescriptor(
     name = "btrace-otel",
     description = "OpenTelemetry span and metric export for BTrace",
-    permissions = {Permission.NETWORK, Permission.THREADS, Permission.SYSTEM_PROPS})
+    permissions = {
+      Permission.NETWORK,
+      Permission.THREADS,
+      Permission.CLASSLOADER,
+      Permission.SYSTEM_PROPS
+    })
 package io.btrace.otel;
 
 import io.btrace.core.extensions.ExtensionDescriptor;

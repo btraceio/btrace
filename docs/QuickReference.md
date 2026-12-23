@@ -128,9 +128,10 @@ Define a handler for periodic JFR events (OpenJDK 8 or Java 11+).
     fields = @Event.Field(type = Event.FieldType.LONG, name = "count")
 )
 public static void emitStats(JfrEvent event) {
-    if (Jfr.shouldCommit(event)) {
-        Jfr.setEventField(event, "count", getCount());
-        Jfr.commit(event);
+    // jfr: @Injected io.btrace.jfr.JfrService
+    if (jfr.shouldCommit(event)) {
+        jfr.setEventField(event, "count", getCount());
+        jfr.commit(event);
     }
 }
 ```
@@ -256,7 +257,7 @@ Control handler activation by instrumentation level.
 ```
 The starting level is `0` unless the script is given a `level=N` argument (`btrace <pid> MyTrace.java level=2`,
 or `level=2` among the agent arguments for a startup script). Afterwards only a handler can change
-it, via `BTraceUtils.setInstrumentationLevel(n)` (typically from `@OnEvent`). Gating is a per-call
+it, via `setInstrumentationLevel(n)` from the DSL (typically from `@OnEvent`). Gating is a per-call
 `MethodHandle` guard in front of the handler; no classes are retransformed when the level changes.
 
 ### @Export
@@ -300,33 +301,35 @@ private static long threadStartTime;
 
 @OnMethod(clazz = "com.example.Service", method = "process")
 public static void onEntry() {
-    startTime = timeNanos();
+    startTime = monotonic();
 }
 
 @OnMethod(clazz = "com.example.Service", method = "process", location = @Location(Kind.RETURN))
 public static void onReturn() {
-    long duration = timeNanos() - startTime;
+    long duration = monotonic() - startTime;
     println("Duration: " + str(duration / 1000000) + " ms");
 }
 ```
 
 ### Pattern 2: Method Call Counting
 ```java
-private static Map<String, AtomicInteger> counts = Collections.newHashMap();
+@Injected private static CollectionsService collections;  // io.btrace.utils.CollectionsService
+
+private static Map<String, AtomicInteger> counts = collections.newHashMap();
 
 @OnMethod(clazz = "com.example.Service", method = "/.*/")
 public static void onMethod(@ProbeMethodName String method) {
-    AtomicInteger counter = Collections.get(counts, method);
+    AtomicInteger counter = collections.get(counts, method);
     if (counter == null) {
-        counter = Atomic.newAtomicInteger(0);
-        Collections.put(counts, method, counter);
+        counter = collections.newAtomicInteger(0);
+        collections.put(counts, method, counter);
     }
-    Atomic.incrementAndGet(counter);
+    collections.incrementAndGet(counter);
 }
 
 @OnTimer(5000)
 public static void printStats() {
-    printMap(counts);
+    collections.printMap(counts);
 }
 ```
 
@@ -337,7 +340,7 @@ public static void onError(@ProbeClassName String clazz,
                           @ProbeMethodName String method,
                           Throwable t) {
     println("Exception in " + clazz + "." + method + ": " + str(t));
-    jstack();
+    printStack();
 }
 ```
 
@@ -386,10 +389,13 @@ public static void printCount() {
 ### Pattern 8: JFR Event Recording
 ```java
 import io.btrace.core.jfr.JfrEvent;
-import static io.btrace.core.BTraceUtils.*;
+import io.btrace.jfr.JfrService;
 
 @BTrace
 public class JfrMethodTrace {
+    @Injected
+    private static JfrService jfr;
+
     @Event(
         name = "MethodExecution",
         label = "Method Execution Event",
@@ -407,19 +413,19 @@ public class JfrMethodTrace {
 
     @OnMethod(clazz = "com.example.Service", method = "/.*/")
     public static void onEntry() {
-        startTime = timeNanos();
+        startTime = monotonic();
     }
 
     @OnMethod(clazz = "com.example.Service", method = "/.*/",
              location = @Location(Kind.RETURN))
     public static void onReturn(@ProbeClassName String clazz,
                                @ProbeMethodName String method) {
-        JfrEvent event = Jfr.prepareEvent(execEventFactory);
-        if (Jfr.shouldCommit(event)) {
-            Jfr.setEventField(event, "className", clazz);
-            Jfr.setEventField(event, "methodName", method);
-            Jfr.setEventField(event, "duration", timeNanos() - startTime);
-            Jfr.commit(event);
+        JfrEvent event = jfr.prepareEvent(execEventFactory);
+        if (jfr.shouldCommit(event)) {
+            jfr.setEventField(event, "className", clazz);
+            jfr.setEventField(event, "methodName", method);
+            jfr.setEventField(event, "duration", monotonic() - startTime);
+            jfr.commit(event);
         }
     }
 }
@@ -467,13 +473,13 @@ form (`"status": "preparation_required"`).
 - `-o <file>` - Output to file (disables console output)
 - `-u` - Run in trusted/unsafe mode, required to deploy a `@BTrace(trusted = true)` script; refused when the target JVM has a [probe budget](GettingStarted.md#probe-budgets)
 - `-d <path>` - Dump instrumented classes to specified path
-- `-pd <path>` - Search path for probe XML descriptors
-- `-cp <path>` / `-classpath <path>` - User class files and annotation processors path
+- `-cp <path>` / `-classpath <path>` - Class path for compiling the script (default: the current directory)
 - `-p <port>` - Port for btrace agent listener (default: 2020)
 - `-host <host>` - Connect to an already running agent on the given host without attaching (default: localhost). Skips Attach API discovery, so it cannot authenticate to a 3.0 prepared endpoint; use it only for 2.x agents or endpoints opened by a previous dynamic attach
 - `-statsd <host[:port]>` - StatSD server configuration
 - `-n <oneliner>` / `--oneliner <oneliner>` - Run a [oneliner](OnelinerGuide.md) instead of a script file
 - `-x` - Unattended mode (non-interactive)
+- `--compat btrace2` - Load the agent with `compat=btrace2`, so probes written against `BTraceUtils` link the extensions their calls are rewritten to ([BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility)); no effect when the agent is already running
 
 **Examples:**
 ```bash
@@ -541,8 +547,9 @@ Extension management CLI: inspect, list, and install extensions and edit the per
 btracex inspect [<path|dir|zip|id>] [--json]   # no args opens the interactive repo browser (TUI)
 btracex list [--json]
 btracex policy print [--policy-file <path>|--home|--classpath <outDir>] [--json]
-btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--policy-file <path>|--home|--classpath <outDir>]
-btracex install <groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>] [--dry-run]
+btracex policy set [--allowExtensions <ids>] [--denyExtensions <ids>] [--allowPrivileged <bool>] [--grant <perms>] [--deny <perms>] [--compat <btrace2|none>] [--policy-file <path>|--home|--classpath <outDir>]
+btracex install <gh:owner/repo@tag[/asset|/extId]|groupId:artifactId:version|zip|url> [--repo <url> ...] [--id <extId>] [--trust-unverified] [--accept-license <spdx>] [--replace-source] [--dry-run]
+btracex verifier status|install [--from <zip|url>]   # the GitHub attestation verifier (Java 11+)
 ```
 
 **Examples:**
@@ -553,9 +560,15 @@ btracex inspect my-extension.zip
 # List installed extensions
 btracex list
 
-# Install a BTrace-built extension package from the distribution's extensions/ directory
-btracex install /path/to/btrace-statsd-3.0.0-extension.zip
+# Install an extension from a BTrace GitHub release, checked against its attestation
+btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd
+
+# Install a zip you built yourself (nothing can be checked, so say so)
+btracex install /path/to/my-extension-1.0.0-extension.zip --trust-unverified
 ```
+
+See [Installing Extensions](InstallingExtensions.md) for what each source checks and how licenses
+are accepted.
 
 ### btracep
 Probe inspector: prints details of a compiled BTrace probe (handlers, required permissions, bytecode).
@@ -596,8 +609,12 @@ endpoint on port 2020. The command server starts unless `noServer=true` is given
 - `telemetry=true|false` - Explicitly enable or disable the default-off `agent_start` telemetry
   event
 - `allowExtensions=<id,...>` / `denyExtensions=<id,...>` / `allowPrivileged=true|false` - Which
-  extensions may link their implementation (see [Permission Policy](PermissionPolicy.md)).
-  `grant=`, `deny=` and `grantAll=` are accepted but have no effect
+  extensions may link their implementation (see [Permission Policy](PermissionPolicy.md))
+- `grant=<perm,...>` / `deny=<perm,...>` / `grantAll=true|false` - The same decision by permission:
+  a privileged extension links when all its privileged permissions are granted; an extension
+  declaring a denied permission does not link; `grantAll` is an alias of `allowPrivileged`
+- `compat=btrace2` - Probes written against `BTraceUtils` link the extensions their calls are
+  rewritten to, privileged or not ([BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility))
 - `trusted=true` - Trusted mode (no script verification); also required by the
   `-Dbtrace.system.appendJar` escape hatch. The `-Dbtrace.trusted` system property does not enable
   it: the agent logs a warning that names this argument
@@ -618,7 +635,6 @@ endpoint on port 2020. The command server starts unless `noServer=true` is given
 - `statsd=<host[:port]>` - StatsD server for the StatsD extension
 - `config=<name>` - Configuration section to apply from an embedded `agent.properties`
   (fat agents; see [Fat Agent Plugin](architecture/fat-agent-plugin.md))
-- `probeDescPath=<dirs>` - Search path for `@OnProbe` descriptor XML files
 - `probes=<name>[,<name>...]` - Bundled probes (fat agent) to load at startup, by Java binary name;
   replaces the probe selection made by embedded extensions
 - `output=stdout` - With `probes=`, send the output of the bundled probes to stdout; any other value
@@ -652,7 +668,7 @@ closed. Generated credentials are removed at shutdown. Remote prepared mode is u
 3.0.0.
 
 ### Wire Protocol
-Client and agent communicate over a pluggable wire protocol: V1 (Java serialization, backward compatible) and V2 (binary, faster). The version is auto-negotiated by default. System properties:
+Client and agent communicate over a pluggable wire protocol: V1 (Java serialization, backward compatible; deprecated since 3.1.0 and to be removed in a future release) and V2 (binary, faster). The version is auto-negotiated by default. System properties:
 
 | Property | Default | Description |
 |----------|---------|-------------|
@@ -666,95 +682,122 @@ Client and agent communicate over a pluggable wire protocol: V1 (Java serializat
 ## Built-in Functions
 
 The BTrace compiler auto-imports `import static io.btrace.BTrace.*` into every script.
-That auto-import covers the core helper categories: output (`print`, `println`, `printf`),
-string manipulation, basic math, thread info, and basic stack printing.
+That auto-import covers the core helper categories: output (`print`, `println`, `printf`,
+`printArray`), string manipulation, basic math, time, thread info, stack printing, object
+identity, probe location, script arguments, `exit` and the instrumentation level.
 
-Many functions in the sections below are **not** in `io.btrace.BTrace` and require
-`import static io.btrace.core.BTraceUtils.*;` — for example `printArray`, `classOf`,
-aggregation helpers, `timeNanos`, `jstack`, collection utilities, and `Jfr.*`.
-Adding that import suppresses the `io.btrace.BTrace.*` auto-import. `BTraceUtils` has its own
-`print`, `println`, `str` and `exit`; do not add both wildcard imports (the shared names such as
-`str` become ambiguous). Import a helper that only `io.btrace.BTrace` has by name instead, e.g.
-`import static io.btrace.BTrace.threadName;`.
+Everything else comes from extension services, injected into a static field:
+
+```java
+import io.btrace.utils.CollectionsService;
+
+@Injected private static CollectionsService collections;
+```
+
+In the sections below `collections`, `classInfo`, `stack`, `text`, `threads`, `sysprops`, `env`,
+`memory`, `reflection`, `jfr` and `appAccess` stand for such fields. The `btrace-utils` services
+(`CollectionsService`, `ClassInfoService`, `StackService`, `TextService` and others) need no
+permission. `btrace-jfr`, `btrace-threads`, `btrace-memory` and `btrace-sysprops` are granted
+unless denied. `btrace-reflection`, `btrace-env` and `btrace-appaccess` are privileged: the
+permission policy must allow them, e.g. `btracex policy set --allowExtensions
+btrace-reflection,btrace-env`.
+
+`io.btrace.core.BTraceUtils` is gone from the runtime since 3.1.0. Old scripts compile against a
+stub (the compiler warns which extensions they need), and the agent rewrites their calls to the
+DSL and to these services when it loads them; it refuses a probe whose extension is not installed.
 
 ### Output Functions
 ```java
 println(String)           // Print line
 print(String)            // Print without newline
 printArray(Object[])     // Print array
-printMap(Map)            // Print map
+collections.printMap(Map) // Print map (io.btrace.utils.CollectionsService)
 printf(String, ...)      // Formatted print (io.btrace.BTrace; the varargs array is rejected by the verifier, so trusted scripts only)
 ```
 
 ### Reflection Functions
 ```java
 str(Object)              // Object to string
-name(Class)              // Class name
+className(Object)        // Name of the object's class
 probeClass()             // Get current probe class
-classOf(Object)          // Get object's class
-field(Class, String)     // Look up a field (java.lang.reflect.Field)
+classInfo.classOf(Object)    // Get object's class (io.btrace.utils.ClassInfoService)
+classInfo.name(Class)        // Class name
+reflection.field(Class, String)  // Look up a field, as io.btrace.reflection.FieldRef (ReflectionService)
+reflection.get(String, Object)   // Read a named field of an object
+```
+
+### Application Code
+```java
+str(Object)              // Never runs application code: application objects print as class@identityHash
+appAccess.str(Object)        // The object's own toString (io.btrace.appaccess.AppAccessService, APPLICATION_ACCESS)
+appAccess.hash(Object)       // The object's own hashCode
+appAccess.equals(a, b)       // The object's own equals
+appAccess.compareTo(a, b)    // The object's own compareTo
+appAccess.get(Map, key)      // Map lookup with the keys' own equals, on any map
 ```
 
 ### Time Functions
 ```java
-timeMillis()             // Current time in milliseconds
-timeNanos()              // Current time in nanoseconds
-timestamp()              // Formatted timestamp
+timestamp()              // Current time in milliseconds
+monotonic()              // Monotonic time in nanoseconds
+text.formatTimestamp()   // Formatted timestamp (io.btrace.utils.TextService)
 ```
 
 ### Thread Functions
 ```java
-jstack()                 // Print stack trace
-jstack(int)              // Print N frames
-jstackAll()              // Print all thread stacks
+printStack()             // Print stack trace
+stack.jstack(int)        // Print N frames (io.btrace.utils.StackService)
+threads.jstackAll()      // Print all thread stacks (io.btrace.threads.ThreadsService)
 threadId(currentThread())    // Current thread ID
-name(currentThread())        // Current thread name (io.btrace.BTrace: threadName(Thread))
+threadName(currentThread())  // Current thread name
 ```
 
 ### Collection Functions
 ```java
-Collections.newHashMap()      // Create HashMap
-Collections.newDeque()        // Create Deque
-Collections.put(Map, K, V)    // Put in map
-Collections.get(Map, K)       // Get from map
-Collections.size(Collection)  // Get size
+collections.newHashMap()      // Create HashMap
+collections.newDeque()        // Create Deque
+collections.put(Map, K, V)    // Put in map
+collections.get(Map, K)       // Get from map
+collections.size(Collection)  // Get size
 ```
 
 ### Atomic Functions
 ```java
-Atomic.newAtomicInteger(int)        // Create AtomicInteger
-Atomic.incrementAndGet(AtomicInteger)  // Increment and get
-Atomic.get(AtomicInteger)            // Get value
+collections.newAtomicInteger(int)          // Create AtomicInteger
+collections.incrementAndGet(AtomicInteger) // Increment and get
+collections.get(AtomicInteger)             // Get value
 ```
 
 ### System Functions
 ```java
 exit(int)                // Exit BTrace
-property(String)         // System property
-getenv(String)           // Environment variable
+sysprops.property(String)  // System property (io.btrace.sysprops.SystemPropertiesService)
+env.getenv(String)         // Environment variable (io.btrace.env.EnvironmentService)
 getInstrumentationLevel()  // Current level
 ```
 
 ### Memory Functions
 ```java
-sizeof(Object)           // Object size
-heapUsage()              // Heap memory usage
-nonHeapUsage()           // Non-heap memory usage
+size(Object)             // Object size
+memory.heapUsage()       // Heap memory usage (io.btrace.memory.MemoryService)
+memory.nonHeapUsage()    // Non-heap memory usage
 ```
 
 ### JFR Event Operations
 ```java
-// Create event from factory
-Jfr.prepareEvent(JfrEvent.Factory)    // Create new JFR event instance
+// jfr: @Injected io.btrace.jfr.JfrService
 
-// Set event field values (overloaded for all types)
-Jfr.setEventField(JfrEvent, String, byte|boolean|char|short|int|float|long|double|String)
+// Create event from factory
+jfr.prepareEvent(JfrEvent.Factory)    // Create new JFR event instance
+
+// Set event field values by name (overloaded for all types)
+jfr.setEventField(JfrEvent, String, byte|boolean|char|short|int|float|long|double|String)
 
 // Event lifecycle
-Jfr.shouldCommit(JfrEvent)             // Check if event should be recorded
-Jfr.commit(JfrEvent)                   // Commit event to JFR
-Jfr.begin(JfrEvent)                    // Start timing for timespan events
-Jfr.end(JfrEvent)                      // End timing for timespan events
+jfr.shouldCommit(JfrEvent)             // Check if event should be recorded
+jfr.commit(JfrEvent)                   // Commit event to JFR
+jfr.begin(JfrEvent)                    // Start timing for timespan events
+jfr.end(JfrEvent)                      // End timing for timespan events
 ```
 
 **Note:** JFR functions require OpenJDK 8 (with backported JFR) or Java 11+. Not available in Java 9-10 (graceful degradation).
@@ -768,10 +811,10 @@ BTrace scripts have safety restrictions:
 - No loops (for, while, do-while, enhanced for)
 - No external method calls (methods within same BTrace class are allowed)
 - No calls from one handler to another (`@OnMethod`, `@OnTimer`, `@OnEvent`, `@OnError`,
-  `@OnProbe`, `@PeriodicEvent`): the called handler would return without running, so the compiler
+  `@PeriodicEvent`): the called handler would return without running, so the compiler
   rejects the call. Put shared code in a plain `private static` method and call it from both.
   `@OnExit` and `@OnLowMemory` handlers may call other handlers.
-- No file I/O (except via BTraceUtils)
+- No file I/O (heap dumps and serialization go through the privileged `btrace-dump` extension)
 - No System.exit
 
 To bypass them, annotate the script `@BTrace(trusted = true)` and deploy it with `-u` (trusted mode); `-u`

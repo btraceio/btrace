@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,11 +18,13 @@ package io.btrace.core.comm;
 
 import java.io.IOException;
 
-/**
- * Callback interface called to notify wire protocol commands.
- *
- * @author A. Sundararajan
- */
+/** A callback that receives commands as they arrive from the other side of a connection. */
 public interface CommandListener {
+  /**
+   * Handles a command received from the other side of the connection.
+   *
+   * @param cmd the received command
+   * @throws IOException if handling the command fails with an I/O error
+   */
   void onCommand(Command cmd) throws IOException;
 }

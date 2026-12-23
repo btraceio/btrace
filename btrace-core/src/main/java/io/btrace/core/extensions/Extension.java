@@ -19,8 +19,9 @@ package io.btrace.core.extensions;
 /**
  * Base class for all BTrace extensions.
  *
- * <p>Extensions provide additional functionality to BTrace scripts beyond the core BTraceUtils API.
- * They declare required permissions via descriptors and implement proper lifecycle management.
+ * <p>Extensions provide additional functionality to BTrace scripts beyond the core DSL ({@code
+ * io.btrace.BTrace}). They declare required permissions via descriptors and implement proper
+ * lifecycle management.
  *
  * <p><b>Lifecycle:</b>
  *

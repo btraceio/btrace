@@ -32,7 +32,7 @@ class OnelinerCodeGeneratorTest {
     assertTrue(generated.contains("@BTrace"));
     assertTrue(generated.contains("@OnMethod(clazz=\"javax.swing.JButton\", method=\"setText\")"));
     assertTrue(generated.contains("@ProbeMethodName String method"));
-    assertTrue(generated.contains("BTraceUtils.println(method)"));
+    assertTrue(generated.contains("println(method)"));
   }
 
   @Test
@@ -63,7 +63,7 @@ class OnelinerCodeGeneratorTest {
 
     assertTrue(generated.contains("@ProbeMethodName String method"));
     assertTrue(generated.contains("AnyType[] args"));
-    assertTrue(generated.contains("BTraceUtils.println(method + \" \" + BTraceUtils.str(args))"));
+    assertTrue(generated.contains("println(method + \" \" + str(args))"));
   }
 
   @Test
@@ -87,9 +87,10 @@ class OnelinerCodeGeneratorTest {
     String generated = OnelinerCodeGenerator.generate(ast);
 
     assertTrue(generated.contains("private static final AtomicInteger counter"));
-    assertTrue(generated.contains("BTraceUtils.incrementAndGet(counter)"));
+    assertTrue(generated.contains("collections.incrementAndGet(counter)"));
+    assertTrue(generated.contains("@Injected private static CollectionsService collections;"));
     assertTrue(generated.contains("@OnEvent"));
-    assertTrue(generated.contains("BTraceUtils.println(\"count: \" + BTraceUtils.get(counter))"));
+    assertTrue(generated.contains("println(\"count: \" + collections.get(counter))"));
   }
 
   @Test
@@ -108,7 +109,7 @@ class OnelinerCodeGeneratorTest {
     OnelinerNode ast = OnelinerParser.parse(input);
     String generated = OnelinerCodeGenerator.generate(ast);
 
-    assertTrue(generated.contains("BTraceUtils.jstack()"));
+    assertTrue(generated.contains("printStack()"));
   }
 
   @Test
@@ -117,7 +118,8 @@ class OnelinerCodeGeneratorTest {
     OnelinerNode ast = OnelinerParser.parse(input);
     String generated = OnelinerCodeGenerator.generate(ast);
 
-    assertTrue(generated.contains("BTraceUtils.jstack(10)"));
+    assertTrue(generated.contains("stack.jstack(10)"));
+    assertTrue(generated.contains("@Injected private static StackService stack;"));
   }
 
   @Test
@@ -127,7 +129,7 @@ class OnelinerCodeGeneratorTest {
     String generated = OnelinerCodeGenerator.generate(ast);
 
     assertTrue(generated.contains("if (duration > 100000000L)"));
-    assertTrue(generated.contains("BTraceUtils.println(method)"));
+    assertTrue(generated.contains("println(method)"));
   }
 
   @Test
@@ -155,7 +157,7 @@ class OnelinerCodeGeneratorTest {
     String generated = OnelinerCodeGenerator.generate(ast);
 
     assertTrue(generated.contains("args.length > 0"));
-    assertTrue(generated.contains("BTraceUtils.compare(\"test\", BTraceUtils.str(args[0]))"));
+    assertTrue(generated.contains("compare(\"test\", str(args[0]))"));
   }
 
   @Test
@@ -164,7 +166,7 @@ class OnelinerCodeGeneratorTest {
     OnelinerNode ast = OnelinerParser.parse(input);
     String generated = OnelinerCodeGenerator.generate(ast);
 
-    assertTrue(generated.contains("!BTraceUtils.compare(\"foo\", BTraceUtils.str(args[0]))"));
+    assertTrue(generated.contains("!compare(\"foo\", str(args[0]))"));
   }
 
   @Test
@@ -174,8 +176,8 @@ class OnelinerCodeGeneratorTest {
     String generated = OnelinerCodeGenerator.generate(ast);
 
     assertTrue(generated.contains("args.length > 1"));
-    assertTrue(
-        generated.contains("BTraceUtils.parseDouble(BTraceUtils.str(args[1])) > 100.0"), generated);
+    assertTrue(generated.contains("numbers.parseDouble(str(args[1])) > 100.0"), generated);
+    assertTrue(generated.contains("@Injected private static NumbersService numbers;"));
   }
 
   @Test
@@ -184,9 +186,9 @@ class OnelinerCodeGeneratorTest {
     OnelinerNode ast = OnelinerParser.parse(input);
     String generated = OnelinerCodeGenerator.generate(ast);
 
-    assertTrue(generated.contains("BTraceUtils.println(method)"));
-    assertTrue(generated.contains("BTraceUtils.incrementAndGet(counter)"));
-    assertTrue(generated.contains("BTraceUtils.jstack()"));
+    assertTrue(generated.contains("println(method)"));
+    assertTrue(generated.contains("collections.incrementAndGet(counter)"));
+    assertTrue(generated.contains("printStack()"));
     assertTrue(generated.contains("@OnEvent"));
   }
 
@@ -229,7 +231,9 @@ class OnelinerCodeGeneratorTest {
     OnelinerNode ast = OnelinerParser.parse(input);
     String generated = OnelinerCodeGenerator.generate(ast);
 
-    assertTrue(generated.contains("import io.btrace.core.BTraceUtils;"));
+    assertTrue(generated.contains("import static io.btrace.BTrace.*;"));
+    assertFalse(generated.contains("BTraceUtils"), "the oneliner uses the core DSL");
+    assertFalse(generated.contains("@Injected"), "a plain print needs no extension");
     assertTrue(generated.contains("import io.btrace.core.annotations.*;"));
     assertTrue(generated.contains("import io.btrace.core.types.AnyType;"));
   }

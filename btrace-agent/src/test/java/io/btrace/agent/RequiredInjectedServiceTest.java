@@ -21,8 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.btrace.core.extensions.Permission;
+import io.btrace.core.extensions.PermissionSet;
+import io.btrace.extension.RewrittenProbe;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Handle;
@@ -49,7 +54,7 @@ class RequiredInjectedServiceTest {
     String[][] reads = {
       {"metrics", "io.btrace.metrics.MetricsService", "0", "UNSPECIFIED"},
       {"metrics", "io.btrace.metrics.MetricsService", "0", "UNSPECIFIED"},
-      {"optionalSvc", "io.btrace.utils.PrinterService", "1", "THROW"}
+      {"optionalSvc", "io.btrace.utils.TextService", "1", "THROW"}
     };
     int idx = 0;
     for (String[] read : reads) {
@@ -159,5 +164,33 @@ class RequiredInjectedServiceTest {
         Client.requiredServiceError(
             "TestProbe", InjectedServiceUse.scan(probeClass()), use -> null, svc -> null));
     assertNull(Client.requiredServiceError("TestProbe", Arrays.asList(), use -> "x", svc -> null));
+  }
+
+  @Test
+  void rewrittenProbesAreRecognisedByTheirMark() {
+    assertFalse(InjectedServiceUse.isRewrittenProbe(probeClass()));
+    assertFalse(InjectedServiceUse.isRewrittenProbe(null));
+    ClassWriter cw = new ClassWriter(0);
+    cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "OldProbe", null, "java/lang/Object", null);
+    cw.visitAnnotation(RewrittenProbe.DESCRIPTOR, true).visitEnd();
+    cw.visitEnd();
+    assertTrue(InjectedServiceUse.isRewrittenProbe(cw.toByteArray()));
+  }
+
+  @Test
+  void compatUseNamesTheGrantsThatWouldReplaceTheSwitch() {
+    assertNull(CompatUse.message("P", new TreeMap<>()));
+    Map<String, PermissionSet> viaCompat = new TreeMap<>();
+    viaCompat.put("btrace-reflection", PermissionSet.of(Permission.REFLECTION));
+    viaCompat.put(
+        "btrace-classloader", PermissionSet.of(Permission.CLASSLOADER, Permission.THREADS));
+    String message = CompatUse.message("OldRefl", viaCompat);
+    assertTrue(message.startsWith("probe OldRefl links btrace-classloader"), message);
+    assertTrue(message.contains("through compat=btrace2"), message);
+    assertTrue(
+        message.endsWith(
+            "allowExtensions=btrace-classloader,btrace-reflection"
+                + " or grant=CLASSLOADER,REFLECTION,THREADS would replace it"),
+        message);
   }
 }

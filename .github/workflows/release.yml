@@ -99,6 +99,17 @@ jobs:
       create_branch: ${{ steps.check-branch.outputs.create }}
       missing_secrets: ${{ steps.secrets.outputs.missing }}
     steps:
+      - name: Check the branch the release was dispatched from
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          # The release assets are attested for this workflow on this ref, and btracex accepts
+          # BTrace's attestations only from release.yml on main or a release/X.Y._ branch
+          # (GitHubSource.identityRegex). scripts/release.sh dispatches on main, the default branch.
+          if [[ ! "${GITHUB_REF}" =~ ^refs/heads/(main|release/[0-9]+\.[0-9]+\._)$ ]]; then
+            echo "::error::Dispatch the release from main or a release/X.Y._ branch, not ${GITHUB_REF}: btracex would refuse the extensions it attests"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -628,10 +639,18 @@ jobs:
           retention-days: 14
           path: release-commit.bundle
 
+      # The "Release Branch Writes" ruleset lets only admins create or update release/* (GitHub
+      # does not accept GitHub Actions as a bypass actor there), so the push uses the maintainer's
+      # RELEASE_AUTOMATION_PAT. The empty extraheader drops the checkout's GITHUB_TOKEN header,
+      # and the token is given to this step only, not to the build steps before it.
       - name: Push release branch
         if: ${{ inputs.dry_run != true && inputs.release_type != 'rc' && inputs.resume != true }}
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
         run: |
-          git push origin "${{ inputs.release_branch }}"
+          git -c http.https://github.com/.extraheader= push \
+            "https://x-access-token:${RELEASE_AUTOMATION_PAT}@github.com/${GITHUB_REPOSITORY}.git" \
+            "refs/heads/${{ inputs.release_branch }}:refs/heads/${{ inputs.release_branch }}"
           echo "Pushed release branch ${{ inputs.release_branch }}"
 
       - name: Dry run summary
@@ -1104,7 +1123,9 @@ jobs:
 
       - name: Build distribution packages from a clean tree
         run: |
-          ./gradlew clean :btrace-dist:build --no-daemon
+          # releaseAssets: the extension zips, the btrace-verify bundle whose SHA-256 this build's
+          # btracex pins, and SHA256SUMS, for the GitHub release (btracex install gh:...)
+          ./gradlew clean :btrace-dist:build :btrace-dist:releaseAssets --no-daemon
 
       - name: List artifacts
         run: |
@@ -1123,6 +1144,13 @@ jobs:
             btrace-dist/build/distributions/btrace-v${{ inputs.release_version }}-sdkman-bin.zip
             btrace-dist/build/distributions/*.deb
             btrace-dist/build/distributions/*.rpm
+
+      - name: Upload extension and verifier release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-assets
+          retention-days: 14
+          path: btrace-dist/build/release-assets/
 
   # ============================================================
   # Job 6b: Acquisition paths and first-trace release smoke tests
@@ -1254,13 +1282,67 @@ jobs:
             jbang-*.log
 
   # ============================================================
-  # Job 7: Create GitHub Release
+  # Job 7: Attest Release Assets
   # ============================================================
-  create-github-release:
-    name: Create GitHub Release
+  # One SLSA build provenance attestation over every file the release attaches except
+  # btrace-<version>.jar, a copy of the Maven Central artifact (signed there), signed for this
+  # workflow (release.yml) on the branch the release was dispatched from. btracex install
+  # gh:btraceio/btrace@<tag>/<extension> requires it for the extension zips; anyone can check a
+  # download with: gh attestation verify <file> --repo btraceio/btrace
+  #
+  # A job of its own: every step of a job with id-token: write can sign as this workflow, so this
+  # one runs only GitHub's own actions and no release script.
+  attest-release-assets:
+    name: Attest Release Assets
     needs: [build-distributions, finalize-tag]
     runs-on: ubuntu-latest
     if: ${{ inputs.dry_run != true }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-distributions
+          path: distributions
+
+      - name: Download extension and verifier release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Check the release assets against their SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          test -f "btrace-verify-${RELEASE_VERSION}.zip"
+          ls *-extension.zip
+
+      # The deb and rpm are attested under their built names; create-github-release uploads a
+      # candidate's without '~'. An attestation names its subjects by digest, which is unchanged.
+      - name: Attest the release assets
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/*.zip
+            release-assets/*.jar
+            release-assets/SHA256SUMS
+            distributions/btrace-v${{ inputs.release_version }}-bin.tar.gz
+            distributions/btrace-v${{ inputs.release_version }}-bin.zip
+            distributions/btrace-v${{ inputs.release_version }}-sdkman-bin.zip
+            distributions/*.deb
+            distributions/*.rpm
+
+  create-github-release:
+    name: Create GitHub Release
+    needs: [build-distributions, finalize-tag, attest-release-assets]
+    runs-on: ubuntu-latest
+    if: ${{ inputs.dry_run != true }}
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1273,6 +1355,19 @@ jobs:
         with:
           name: release-distributions
           path: distributions
+
+      - name: Download extension and verifier release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Check the release assets against their SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          test -f "btrace-verify-${RELEASE_VERSION}.zip"
+          ls *-extension.zip
 
       - name: Download Maven artifact
         run: |
@@ -1373,6 +1468,7 @@ jobs:
             distributions/*.deb
             distributions/*.rpm
             maven-artifacts/*
+            release-assets/*
 
       - name: Verify GitHub release assets
         env:
@@ -1390,6 +1486,68 @@ jobs:
           done
           grep -Fx "btrace_${RELEASE_VERSION}-1_all.deb" github-release-assets.log
           grep -Fx "btrace-${RELEASE_VERSION}-1.noarch.rpm" github-release-assets.log
+          for f in release-assets/*; do
+            grep -Fx "$(basename "$f")" github-release-assets.log
+          done
+
+      - name: Set up Java for the released btracex
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Install a released extension with the released btracex
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # What a user runs, with this release's btracex: the release asset, its digest and its
+          # attestation from the GitHub API, checked first with the gh CLI and then, once
+          # 'btracex verifier install' has downloaded this release's verifier bundle and checked it
+          # against its pin, in process. Each install goes into a fresh copy of the distribution.
+          set -o pipefail
+          # The id and license from the zip's manifest: some extensions carry their own version
+          ext=$(basename "$(ls release-assets/*-extension.zip | head -n 1)")
+          manifest() {
+            python3 -I - "release-assets/${ext}" "$1" <<'EOF'
+          import io, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              api = next(n for n in z.namelist() if n.endswith("-api.jar"))
+              with zipfile.ZipFile(io.BytesIO(z.read(api))) as j:
+                  manifest = j.read("META-INF/MANIFEST.MF").decode("utf-8")
+          # a manifest line longer than 72 bytes continues on the next line after one space
+          for line in manifest.replace("\r\n", "\n").replace("\n ", "").split("\n"):
+              if line.startswith(sys.argv[2] + ":"):
+                  print(line.split(":", 1)[1].strip())
+          EOF
+          }
+          id=$(manifest BTrace-Extension-Id)
+          license=$(manifest BTrace-Extension-License)
+          test -n "$id"
+          echo "Installing ${id} (license ${license}) from gh:btraceio/btrace@${RELEASE_TAG}"
+          for check in "gh attestation verify" "Sigstore (btrace-verify)"; do
+            dist=$(mktemp -d)
+            tar -xzf "distributions/btrace-v${RELEASE_VERSION}-bin.tar.gz" -C "$dist"
+            btracex=$(find "$dist" -path '*/bin/btracex' -type f | head -n 1)
+            if [[ "$check" == Sigstore* ]]; then
+              "$btracex" verifier install
+            fi
+            "$btracex" install "gh:btraceio/btrace@${RELEASE_TAG}/${id}" \
+              --accept-license "${license}" | tee "$dist/install.log"
+            grep -F "Verified the build provenance attestation (${check})" "$dist/install.log"
+          done
+
+      - name: Verify the attestation of the verifier bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # btracex installs the bundle by its pinned SHA-256; the attestation is for everyone
+          # else, signed as btracex requires of the extensions
+          mkdir -p attestation-check
+          f="btrace-verify-${RELEASE_VERSION}.zip"
+          gh release download "${RELEASE_TAG}" --pattern "$f" --dir attestation-check
+          gh attestation verify "attestation-check/$f" --repo btraceio/btrace \
+            --cert-oidc-issuer https://token.actions.githubusercontent.com \
+            --cert-identity-regex '^https://github\.com/btraceio/btrace/\.github/workflows/release\.yml@refs/heads/(main|release/[0-9]+\.[0-9]+\._)$'
 
   # ============================================================
   # Job 7b: Publish container images to GitHub Container Registry
@@ -1649,11 +1807,16 @@ jobs:
           echo "Updated release branch to ${NEXT_VERSION} in ${VERSION_FILE}"
           grep -E "^[[:space:]]*(project\.)?version = '" "${VERSION_FILE}"
 
+      # With RELEASE_AUTOMATION_PAT, as in prepare-release: only admins may update release/*.
       - name: Commit and push
+        env:
+          RELEASE_AUTOMATION_PAT: ${{ secrets.RELEASE_AUTOMATION_PAT }}
         run: |
           git add "${VERSION_FILE}"
           git commit -m "Bump version to ${{ steps.next-version.outputs.version }} for next patch release"
-          git push origin ${{ inputs.release_branch }}
+          git -c http.https://github.com/.extraheader= push \
+            "https://x-access-token:${RELEASE_AUTOMATION_PAT}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${{ inputs.release_branch }}"
 
   # ============================================================
   # Job 11: Manage milestones
@@ -1960,7 +2123,7 @@ jobs:
   # ============================================================
   summary:
     name: Release Summary
-    needs: [validate, build-and-test, integration-tests, prepare-release, stage-maven, wait-for-maven, publish-gradle-plugins, update-jbang-catalog, build-distributions, release-smoke, finalize-tag, create-github-release, publish-container-images, update-sdkman, update-milestones, update-docs-version, update-agent-plugins, update-site, announce-discussion]
+    needs: [validate, build-and-test, integration-tests, prepare-release, stage-maven, wait-for-maven, publish-gradle-plugins, update-jbang-catalog, build-distributions, release-smoke, finalize-tag, attest-release-assets, create-github-release, publish-container-images, update-sdkman, update-milestones, update-docs-version, update-agent-plugins, update-site, announce-discussion]
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -2020,6 +2183,7 @@ jobs:
           echo "| Build Distributions | ${{ needs.build-distributions.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Release Smoke | ${{ needs.release-smoke.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Finalize Tag | ${{ needs.finalize-tag.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Attest Release Assets | ${{ needs.attest-release-assets.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| GitHub Release | ${{ needs.create-github-release.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SDKMan | ${{ needs.update-sdkman.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| JBang Catalog | ${{ needs.update-jbang-catalog.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY

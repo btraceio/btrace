@@ -87,7 +87,7 @@ class ClientTest {
   void testConstructorWithOverrides() {
     String agentJar = "/path/to/agent.jar";
 
-    Client client = new Client(2020, null, ".", false, false, false, false, null, null, agentJar);
+    Client client = new Client(2020, null, false, false, false, false, null, null, agentJar);
 
     // Use reflection to verify private fields (since they're not exposed)
     try {
@@ -101,7 +101,7 @@ class ClientTest {
 
   @Test
   void testConstructorWithNullOverrides() {
-    Client client = new Client(2020, null, ".", false, false, false, false, null, null, null);
+    Client client = new Client(2020, null, false, false, false, false, null, null, null);
 
     try {
       Field agentField = Client.class.getDeclaredField("agentJarOverride");
@@ -145,8 +145,7 @@ class ClientTest {
     // When agentJarOverride is set, it should be used instead of discovery
     String overridePath = "/custom/path/btrace-agent.jar";
 
-    Client client =
-        new Client(2020, null, ".", false, false, false, false, null, null, overridePath);
+    Client client = new Client(2020, null, false, false, false, false, null, null, overridePath);
 
     try {
       Field agentField = Client.class.getDeclaredField("agentJarOverride");
@@ -160,7 +159,7 @@ class ClientTest {
   @Test
   void testBackwardCompatibility() {
     // Old constructor should still work (no overrides)
-    Client client = new Client(2020, null, ".", false, false, false, false, null, null);
+    Client client = new Client(2020, null, false, false, false, false, null, null);
 
     try {
       Field agentField = Client.class.getDeclaredField("agentJarOverride");

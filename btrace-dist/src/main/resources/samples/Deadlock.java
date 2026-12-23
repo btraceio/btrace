@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2008, 2024, Jaroslav Bachorik <j.bachorik@btrace.io>.
+ * Copyright (c) 2026, Jaroslav Bachorik <j.bachorik@btrace.io>.
  * All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,21 +15,37 @@
  * limitations under the License.
  */
 
-
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Injected;
 import io.btrace.core.annotations.OnTimer;
-
-import static io.btrace.core.BTraceUtils.Threads.deadlocks;
+import io.btrace.threads.ThreadsService;
 
 /**
- * This BTrace program demonstrates deadlocks
- * built-in function. This example prints
- * deadlocks (if any) once every 4 seconds.
+ * Shows the BTrace deadlock detector.
+ * <p>
+ * Every 4 seconds this script checks the traced JVM for deadlocked
+ * threads and prints any it finds, together with their stack traces.
+ * If no threads are deadlocked, nothing is printed for that check.
+ * <p>
+ * No arguments are needed: attach the script to any running JVM.
+ * <p>
+ * The detector is in the {@code btrace-threads} extension. It reads the
+ * state of other threads, which needs the standard {@code THREAD_INFO}
+ * permission: it is granted unless the permission policy denies it.
  */
 @BTrace
 public class Deadlock {
+
+    // Filled in by BTrace. Reads the threads of the traced JVM.
+    @Injected
+    private static ThreadsService threads;
+
+    /**
+     * Runs every 4000 milliseconds and prints the threads that are
+     * currently deadlocked in the traced JVM, including their stacks.
+     */
     @OnTimer(4000)
-    public static void print() {
-        deadlocks();
+    public static void checkDeadlocks() {
+        threads.deadlocks();
     }
 }

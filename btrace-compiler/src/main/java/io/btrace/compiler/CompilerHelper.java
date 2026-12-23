@@ -285,6 +285,19 @@ class CompilerHelper {
       perr.flush();
       return null;
     }
+    // the verifier's own warnings, once each (it runs in more than one compiler phase); javac's
+    // lint warnings stay quiet on success, as before
+    Set<String> warnings = new LinkedHashSet<>();
+    for (Diagnostic<?> diagnostic : diagnostics.getDiagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.WARNING
+          && "compiler.warn.proc.messager".equals(diagnostic.getCode())) {
+        warnings.add(diagnostic.getMessage(null));
+      }
+    }
+    for (String warning : warnings) {
+      perr.println("warning: " + warning);
+    }
+    perr.flush();
 
     // collect .class bytes of all compiled classes
     Map<String, byte[]> result = new HashMap<>();
@@ -398,6 +411,12 @@ class CompilerHelper {
           hints.add(
               "the annotations are in io.btrace.core.annotations, and are imported automatically.");
         }
+      } else if (diagnostic.getCode() != null
+          && diagnostic.getCode().startsWith("compiler.err.cant.resolve")
+          && (message.contains("Profiling") || message.contains("Profiler"))) {
+        hints.add(
+            "the method profiler (BTraceUtils.Profiling and io.btrace.core.Profiler) was removed in"
+                + " BTrace 3.1.0.");
       } else if ("compiler.err.ref.ambiguous".equals(diagnostic.getCode())
           && message.contains("io.btrace.BTrace")) {
         hints.add(

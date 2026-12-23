@@ -18,10 +18,10 @@ package io.btrace.agent;
 
 import io.btrace.instr.Constants;
 import java.io.File;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
-import java.util.StringTokenizer;
 
 /**
  * Reports startup probes the agent could not load. {@code scriptdir=} may hold other files
@@ -34,15 +34,42 @@ final class StartupScriptReport {
 
   /** The probes named in a {@code script=} value ({@code :}-separated), or none. */
   static Set<String> namedScripts(String scriptArg) {
+    return new HashSet<>(splitScripts(scriptArg));
+  }
+
+  /**
+   * The paths in a {@code script=} value, which separates them with {@code :}. On Windows a colon
+   * right after a single drive letter and before a slash ({@code C:\probes\A.class}) belongs to the
+   * path, so absolute paths can be given there.
+   */
+  static List<String> splitScripts(String scriptArg) {
+    return splitScripts(scriptArg, File.separatorChar == '\\');
+  }
+
+  static List<String> splitScripts(String scriptArg, boolean windows) {
+    List<String> scripts = new ArrayList<>();
     if (scriptArg == null) {
-      return Collections.emptySet();
+      return scripts;
     }
-    Set<String> named = new HashSet<>();
-    StringTokenizer tokenizer = new StringTokenizer(scriptArg, ":");
-    while (tokenizer.hasMoreTokens()) {
-      named.add(tokenizer.nextToken());
+    int start = 0;
+    for (int i = 0; i <= scriptArg.length(); i++) {
+      if (i < scriptArg.length()
+          && (scriptArg.charAt(i) != ':' || (windows && isDriveColon(scriptArg, start, i)))) {
+        continue;
+      }
+      if (i > start) {
+        scripts.add(scriptArg.substring(start, i));
+      }
+      start = i + 1;
     }
-    return named;
+    return scripts;
+  }
+
+  private static boolean isDriveColon(String s, int start, int colon) {
+    return colon == start + 1
+        && Character.isLetter(s.charAt(start))
+        && colon + 1 < s.length()
+        && (s.charAt(colon + 1) == '\\' || s.charAt(colon + 1) == '/');
   }
 
   /** Why a probe named in {@code script=} did not load, phrased for the operator. */
