@@ -152,9 +152,15 @@ public final class BTraceRuntimeImpl_8 extends BTraceRuntimeImplBase {
   @CallerSensitive
   @Override
   public Class<?> getCallerClass(int stackDec) {
-    Class<?> c = Reflection.getCallerClass(stackDec + 1);
-    if (c != null && c.getName().startsWith("io.btrace.runtime.auxiliary.")) {
-      c = Reflection.getCallerClass(stackDec + 2);
+    int depth = stackDec + 1;
+    Class<?> c = Reflection.getCallerClass(depth);
+    // a probe on this JVM lives in the auxiliary package, one frame per handler hop: the guarded
+    // entry and, since the guarded-handler split, its unguarded body. Skip every auxiliary frame
+    // so the counted depth lands on the traced code, like the StackWalker walks of the JDK 9+
+    // implementations do.
+    while (c != null && c.getName().startsWith("io.btrace.runtime.auxiliary.")) {
+      depth++;
+      c = Reflection.getCallerClass(depth);
     }
     return c;
   }
