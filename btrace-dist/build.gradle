@@ -116,6 +116,13 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+    // Lanterna's sources jar, attached to each GitHub release as the LGPL-3.0 source of the
+    // Lanterna classes btrace.jar bundles
+    lanternaSources {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
 }
 
 dependencies {
@@ -123,6 +130,7 @@ dependencies {
     implementation project(':btrace-client')
     implementation project(':btrace-compiler')
     bootstrapInputs project(':btrace-agent')
+    lanternaSources("com.googlecode.lanterna:lanterna:${libs.versions.lanterna.get()}:sources")
 
     testImplementation platform(libs.junit)
     testImplementation libs.junit.jupiter
@@ -636,19 +644,21 @@ gradle.projectsEvaluated {
 
 // The files the release attaches to its GitHub release and attests (release.yml), so that
 // `btracex install gh:btraceio/btrace@v<version>` and `btracex verifier install` can fetch them:
-// each release extension zip, the attestation verifier bundle, and SHA256SUMS over all of them.
+// each release extension zip, the attestation verifier bundle, the sources jar of the LGPL-3.0
+// Lanterna library btrace.jar bundles, and SHA256SUMS over all of them.
 // It fails when the verifier hash pinned in this build's btracex differs from the bundle shipped.
 def releaseAssetsDir = layout.buildDirectory.dir('release-assets')
 def verifierPin = project(':btrace-client').layout.buildDirectory.file(
         'generated/verifier-pin/io/btrace/extcli/verifier.properties')
 task releaseAssets(type: Sync) {
     group 'Distribution'
-    description 'Collects the extension zips, the verifier bundle and SHA256SUMS for the GitHub release'
+    description 'Collects the extension zips, the verifier bundle, the Lanterna sources jar and SHA256SUMS for the GitHub release'
     dependsOn ':btrace-verify:btraceVerifyZip', ':btrace-client:generateVerifierPin'
     into releaseAssetsDir
     from(project(':btrace-verify').layout.buildDirectory.dir('verifier')) {
         include "btrace-verify-${project.version}.zip"
     }
+    from(configurations.lanternaSources)
     doLast {
         def dir = releaseAssetsDir.get().asFile
         def sha = { File f ->
@@ -666,6 +676,10 @@ task releaseAssets(type: Sync) {
         def extensionCount = files.count { it.name.endsWith('-extension.zip') }
         if (extensionCount != releaseExtensionProjects.size()) {
             throw new GradleException("Expected ${releaseExtensionProjects.size()} extension zips, found ${extensionCount} in ${dir}")
+        }
+        def lanternaSourcesJar = "lanterna-${libs.versions.lanterna.get()}-sources.jar"
+        if (!files.any { it.name == lanternaSourcesJar }) {
+            throw new GradleException("No ${lanternaSourcesJar} in ${dir}: LICENSE-3RD-PARTY.txt names it as the source of the Lanterna classes btrace.jar bundles")
         }
         def verifier = files.find { it.name == "btrace-verify-${project.version}.zip" }
         if (verifier == null) {
@@ -891,6 +905,8 @@ def verifyThirdPartyNotices = tasks.register('verifyThirdPartyNotices') {
     description = 'Checks that LICENSE-3RD-PARTY.txt covers every third-party class in btrace.jar'
     dependsOn btraceJar
     def jarFile = btraceJar.archiveFile
+    def lanternaSourcesJar = "lanterna-${libs.versions.lanterna.get()}-sources.jar"
+    inputs.property('lanternaSourcesJar', lanternaSourcesJar)
     inputs.file(thirdPartyNotices)
     inputs.file(jarFile)
     doLast {
@@ -911,6 +927,11 @@ def verifyThirdPartyNotices = tasks.register('verifyThirdPartyNotices') {
                 }
                 unlisted << name.substring(0, name.lastIndexOf('/')).replace('/', '.')
             }
+        }
+        // LGPL-3.0 needs clear directions to the source of the exact version bundled
+        if (!thirdPartyNotices.text.contains(lanternaSourcesJar)) {
+            throw new GradleException("${thirdPartyNotices.name} does not name ${lanternaSourcesJar}, " +
+                'the source of the Lanterna version btrace.jar bundles. Update its Lanterna entry.')
         }
         if (unlisted) {
             throw new GradleException("btrace.jar bundles packages ${thirdPartyNotices.name} does not cover: " +

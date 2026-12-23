@@ -33,10 +33,14 @@ Packages: org.slf4j
    License: GNU Lesser General Public License, version 3 or (at your option) any later version.
    The LGPL text is in section C below; it supplements the GNU General Public License,
    version 3, whose text is in section D.
-   BTrace uses Lanterna unmodified. Its source is in the repository above and in the
-   lanterna-<version>-sources.jar published on Maven Central next to the jar. To run BTrace with a
-   modified Lanterna, build BTrace from its source (https://github.com/btraceio/btrace) against
-   that version; BTrace's own source is available under the Apache License, Version 2.0.
+   BTrace bundles Lanterna 3.1.5, unmodified. Its complete source is in
+     - lanterna-3.1.5-sources.jar, attached to every BTrace release at
+       https://github.com/btraceio/btrace/releases next to the binaries;
+     - https://repo1.maven.org/maven2/com/googlecode/lanterna/lanterna/3.1.5/lanterna-3.1.5-sources.jar
+     - the lanterna-3.1.5 tag of https://github.com/mabe02/lanterna
+   To run BTrace with a modified Lanterna, build BTrace from its source
+   (https://github.com/btraceio/btrace) against that version; BTrace's own source is available
+   under the Apache License, Version 2.0.
 Packages: com.googlecode.lanterna
 
 ==============================================================================

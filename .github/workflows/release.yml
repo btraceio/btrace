@@ -1328,6 +1328,7 @@ jobs:
         with:
           subject-path: |
             release-assets/*.zip
+            release-assets/*.jar
             release-assets/SHA256SUMS
             distributions/btrace-v${{ inputs.release_version }}-bin.tar.gz
             distributions/btrace-v${{ inputs.release_version }}-bin.zip

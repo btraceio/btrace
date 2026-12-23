@@ -30,7 +30,7 @@ dependencies {
     implementation project(':btrace-agent')
     implementation project(':btrace-boot')
 
-    implementation 'com.googlecode.lanterna:lanterna:3.1.5'
+    implementation libs.lanterna
 }
 
 jar {
