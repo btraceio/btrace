@@ -73,7 +73,13 @@ Thanks for your interest in contributing! This guide covers local development, r
 1. Fork the repo and branch from `main` (unless otherwise agreed).
 2. Make your changes and run tests locally.
 3. If instrumentor behavior changed, update goldens (`-PupdateTestData`) and include them in your commit.
-4. Submit a PR with a concise description of the change, rationale, and any follow-ups.
+4. Submit a PR with a concise description of the change, rationale, and any follow-ups. Fill in the PR template; the `pr-metadata` check fails the PR unless:
+   - the title is a [Conventional Commit](https://www.conventionalcommits.org/) subject such as `fix(agent): close the JarFile in FileClient`, with a type from feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert. PRs are squash-merged, so the title becomes the commit message;
+   - the Testing section lists the commands you ran and their results. Unticked checkboxes and the template's placeholder lines do not count;
+   - if golden instrumentation data changed, the description says it was regenerated with `-PupdateTestData`;
+   - if only one of the two instrumentation backends changed, the description has a `Sibling: <reason>` line saying why the other needs no change.
+
+   Editing the title or description re-runs the check. For a first PR, a maintainer has to approve the CI runs first.
 
 Happy tracing!
 

@@ -50,6 +50,19 @@ JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true -Djava.net.preferIPv6Addresse
 
 Read [Masked JAR Architecture](docs/architecture/MaskedJarArchitecture.md) before modifying its class layout or loader behavior.
 
+## Pull requests
+
+PRs are squash-merged, so the title becomes the commit subject on `main`. The `pr-metadata` check (`scripts/guardrails/check_pr_metadata.py`, the authority for these rules) fails a PR when:
+
+- the title is not a Conventional Commit subject, `type(scope): summary`, with a type from feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert (`!` before the colon marks a breaking change);
+- the description has no Testing (or How verified) section with at least one real line: commands run and their result lines. The template's unticked checkboxes, placeholders and HTML comments do not count;
+- golden instrumentation data changed and the description does not say it was regenerated with `-PupdateTestData`;
+- only one of the two instrumentation backends changed and the description has no `Sibling: <reason>` line.
+
+Fill in [the PR template](.github/pull_request_template.md) rather than replacing it. Release notes come from merged PR titles, so do not add per-PR release-note entries.
+
+On a PR from an outside contributor that fails only `pr-metadata`, the maintainer may fix it: retitle the PR, and add the Testing section as a note marked as the maintainer's, listing only checks that were actually run (CI jobs that passed, local commands). Never present the maintainer's verification as the contributor's. A first-time contributor's workflow runs wait for approval, and every edit to the title or description starts a new `pr-metadata` run that also needs approval.
+
 ## Documentation placement
 
 - User-facing and contributor documentation belongs in `docs/`; keep [docs/README.md](docs/README.md) current when adding a guide.

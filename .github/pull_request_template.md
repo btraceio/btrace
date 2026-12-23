@@ -1,3 +1,5 @@
+<!-- Title: a Conventional Commit subject, e.g. `fix(agent): close the JarFile in FileClient`. PRs are squash-merged, so the title becomes the commit message. The `pr-metadata` check enforces it and the Testing section below. -->
+
 ## What does this change do?
 
 <!-- Summarize the user-visible or maintenance change in a few sentences. -->
@@ -25,7 +27,7 @@ Closes #
 
 ## Testing
 
-<!-- List the commands you ran and the relevant result. Follow the repository Gradle guidance. -->
+<!-- List the commands you ran and the relevant result lines. Required: the `pr-metadata` check fails a PR whose Testing section has only unticked checkboxes or this template's placeholders. Follow the repository Gradle guidance. -->
 
 - [ ] Unit tests
 - [ ] Integration tests (if applicable)
