@@ -150,18 +150,19 @@ class FileClient extends Client {
     URL scriptUrl = ClassLoader.getSystemResource(path);
     if (scriptUrl.getProtocol().equals("jar")) {
       String jarPath = scriptUrl.getPath().substring(5, scriptUrl.getPath().indexOf("!"));
-      JarFile jar = new JarFile(URLDecoder.decode(jarPath, "UTF-8"));
-      Enumeration<JarEntry> ens = jar.entries();
+      try (JarFile jar = new JarFile(URLDecoder.decode(jarPath, "UTF-8"))) {
+        Enumeration<JarEntry> ens = jar.entries();
 
-      while (ens.hasMoreElements()) {
-        JarEntry en = ens.nextElement();
+        while (ens.hasMoreElements()) {
+          JarEntry en = ens.nextElement();
 
-        if (!en.isDirectory()) {
-          if (en.toString().equals(path)) {
-            byte[] data = readAll(jar.getInputStream(en), en.getSize());
-            CodeSigner[] signers = en.getCodeSigners();
-            canLoadPack = signers != null && signers.length != 0;
-            return data;
+          if (!en.isDirectory()) {
+            if (en.toString().equals(path)) {
+              byte[] data = readAll(jar.getInputStream(en), en.getSize());
+              CodeSigner[] signers = en.getCodeSigners();
+              canLoadPack = signers != null && signers.length != 0;
+              return data;
+            }
           }
         }
       }
