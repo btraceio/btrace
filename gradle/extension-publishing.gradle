@@ -3,6 +3,22 @@
 // creates the `mavenExtension` publication (API jar, sources, javadoc, extension zip); this adds
 // the POM metadata and signatures Central requires but third-party extensions must not inherit.
 
+// The io.btrace.extension plugin packages the LICENSE* and NOTICE* files of the project directory
+// into every archive. btrace-jvmstat and btrace-jmx keep their own GPLv2 texts there; the others are
+// under the Apache License and get BTrace's LICENSE in the same places: META-INF of the API, impl,
+// sources and javadoc jars, and the root of the extension zip.
+if (!file('LICENSE').exists()) {
+    def apacheLicense = rootProject.file('LICENSE')
+    pluginManager.withPlugin('io.btrace.extension') {
+        tasks.matching { it.name in ['buildApiJar', 'shadowJar', 'apiSourcesJar', 'apiJavadocJar'] }.configureEach {
+            from(apacheLicense) { into 'META-INF' }
+        }
+        tasks.matching { it.name == 'packageExtension' }.configureEach {
+            from(apacheLicense)
+        }
+    }
+}
+
 pluginManager.withPlugin('maven-publish') {
     publishing {
         publications.withType(MavenPublication).matching { it.name == 'mavenExtension' }.configureEach {

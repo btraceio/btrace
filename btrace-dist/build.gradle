@@ -22,6 +22,9 @@ def libsDir = new File("${distTarget}/libs")
 // Shipped next to every distribution and inside every published jar: the Apache license, the NOTICE
 // naming the files that remain under GPLv2 with the Classpath Exception, and that license's text.
 def legalFiles = ['LICENSE', 'NOTICE', 'LICENSE-GPLv2-CPE.txt'].collect { rootProject.file(it) }
+// The licenses of the third-party libraries btrace.jar bundles. Shipped next to the distribution and
+// in META-INF of btrace.jar, so the published jar and the fat agent carry it too.
+def thirdPartyNotices = file('src/main/resources/LICENSE-3RD-PARTY.txt')
 
 def includes = [:]
 
@@ -519,6 +522,7 @@ task btraceJar(type: Jar) {
     // The fat agent copies this jar's entries, so it carries these too
     into('META-INF') {
         from(legalFiles)
+        from(thirdPartyNotices)
     }
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -860,7 +864,7 @@ task verifyEmbeddedExtensions {
                 'update releaseExtensionProjects and publishedExtensionIds together.')
         }
         // GPLv2 code must travel with its license and attribution, and BTrace's own with its
-        def required = ['META-INF/LICENSE', 'META-INF/NOTICE'] +
+        def required = ['META-INF/LICENSE', 'META-INF/NOTICE', 'META-INF/LICENSE-3RD-PARTY.txt'] +
             ['btrace-jvmstat', 'btrace-jmx'].collectMany { id ->
                 ["META-INF/btrace-extensions/${id}/LICENSE".toString(),
                  "META-INF/btrace-extensions/${id}/NOTICE".toString()]
@@ -877,6 +881,49 @@ task verifyEmbeddedExtensions {
 
 tasks.matching { it.name.startsWith('publishBtracePublicationTo') }.configureEach {
     dependsOn verifyEmbeddedExtensions
+}
+
+// Every class in btrace.jar that is not BTrace's own must belong to a package that
+// LICENSE-3RD-PARTY.txt lists on a "Packages:" line, so a new library cannot ship without its
+// license. Relocated packages count under their original names.
+def verifyThirdPartyNotices = tasks.register('verifyThirdPartyNotices') {
+    group = 'verification'
+    description = 'Checks that LICENSE-3RD-PARTY.txt covers every third-party class in btrace.jar'
+    dependsOn btraceJar
+    def jarFile = btraceJar.archiveFile
+    inputs.file(thirdPartyNotices)
+    inputs.file(jarFile)
+    doLast {
+        def listed = thirdPartyNotices.readLines()
+            .findAll { it.startsWith('Packages:') }
+            .collectMany { it.substring('Packages:'.length()).split(',')*.trim().findAll { it } }
+            .collect { it.replace('.', '/') + '/' }
+        def unlisted = new TreeSet<String>()
+        new java.util.zip.ZipFile(jarFile.get().asFile).withCloseable { z ->
+            z.entries().each { e ->
+                def name = e.name
+                if (!name.endsWith('.class') && !name.endsWith('.classdata')) {
+                    return
+                }
+                name = name.replaceFirst('^META-INF/btrace/[a-z]+/', '').replaceFirst('^io/btrace/libs/(agent/)?', '')
+                if (name.startsWith('io/btrace/') || !name.contains('/') || listed.any { name.startsWith(it) }) {
+                    return
+                }
+                unlisted << name.substring(0, name.lastIndexOf('/')).replace('/', '.')
+            }
+        }
+        if (unlisted) {
+            throw new GradleException("btrace.jar bundles packages ${thirdPartyNotices.name} does not cover: " +
+                "${unlisted}. List the library and its license there before bundling it.")
+        }
+        logger.lifecycle("[dist] Third-party notices cover ${listed.collect { it.replace('/', '.') - ~/\.$/ }.join(', ')}")
+    }
+}
+tasks.named('check') {
+    dependsOn verifyThirdPartyNotices
+}
+tasks.matching { it.name.startsWith('publishBtracePublicationTo') }.configureEach {
+    dependsOn verifyThirdPartyNotices
 }
 
 // Maven Central validates a release deployment and rejects a component without a signed
@@ -926,6 +973,11 @@ tasks.register('verifyBtracePublication') {
                     }
                 }
             }
+        }
+        // and the main jar also the licenses of the libraries it bundles
+        def mainJar = find('.jar')
+        if (mainJar != null && !entriesOf(mainJar).contains('META-INF/' + thirdPartyNotices.name)) {
+            failures << "${mainJar.name} does not contain META-INF/${thirdPartyNotices.name}"
         }
         if (failures) {
             throw new GradleException('io.btrace:btrace is not publishable to Maven Central:\n  ' + failures.join('\n  '))

@@ -10,9 +10,9 @@ and NOTICE names them. The check fails when
             License" and "Classpath";
   notice    NOTICE does not name exactly the listed files (each as an indented line of its own);
   unlisted  a tracked file whose first 3000 bytes say "GNU General Public License" is not listed.
-            The license texts themselves, NOTICE, the distribution's COPYRIGHT, internal/, the
-            extension publishing script (which names the GPL as a license choice) and this check
-            with its tests are not scanned. Neither is a GPL module: a directory below the root
+            The license texts themselves (BTrace's and the bundled libraries'), NOTICE, the
+            distribution's COPYRIGHT, internal/, the extension publishing script (which names the
+            GPL as a license choice) and this check with its tests are not scanned. Neither is a GPL module: a directory below the root
             that ships its own LICENSE saying "GNU General Public License" (the btrace-jvmstat and
             btrace-jmx extensions). Such a module is GPL as a whole and carries its own NOTICE.
 
@@ -34,6 +34,8 @@ NOT_SCANNED = {
     NOTICE,
     "LICENSE-GPLv2-CPE.txt",
     "btrace-dist/src/main/resources/COPYRIGHT",
+    # the bundled libraries' licenses, among them the LGPL and GPL version 3 texts for Lanterna
+    "btrace-dist/src/main/resources/LICENSE-3RD-PARTY.txt",
     "gradle/extension-publishing.gradle",
 }
 NOT_SCANNED_PREFIXES = ("internal/", "scripts/guardrails/")

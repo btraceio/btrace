@@ -114,6 +114,12 @@ tasks.named('jar', Jar) {
     }
 }
 
+// The plugin, its sources and its javadoc are under the Apache License: every jar carries the text
+def apacheLicense = rootDir.parentFile.toPath().resolve('LICENSE').toFile()
+tasks.withType(Jar).configureEach {
+    from(apacheLicense) { into 'META-INF' }
+}
+
 def validatePublicationVersion = {
     if (requestedBTraceVersion == null ||
             !(requestedBTraceVersion ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
