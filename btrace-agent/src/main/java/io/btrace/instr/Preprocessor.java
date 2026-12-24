@@ -264,6 +264,13 @@ final class Preprocessor {
       preprocessMethod(cn, mn);
     }
 
+    if (cn instanceof BTraceProbeNode) {
+      GuardedHandlerSplitter.split(
+          (BTraceProbeNode) cn,
+          rtField,
+          mn -> getClassifiers(mn).contains(MethodClassifier.GUARDED));
+    }
+
     InsnList eventsInit = initJfrEventFields(cn);
     clinit.instructions.insertBefore(clinitEntryPoint, eventsInit);
 
@@ -1113,15 +1120,6 @@ final class Preprocessor {
     return new FieldInsnNode(Opcodes.GETSTATIC, cn.name, rtField.name, rtField.desc);
   }
 
-  private InsnList getRuntimeExit(ClassNode cn) {
-    InsnList il = new InsnList();
-    il.add(getRuntimeImpl(cn));
-    il.add(
-        new MethodInsnNode(
-            Opcodes.INVOKEINTERFACE, Constants.BTRACERTBRIDGE_INTERNAL, "leave", "()V", true));
-    return il;
-  }
-
   private void addRuntimeNode(ClassNode cn) {
     rtField =
         new FieldNode(
@@ -1243,7 +1241,7 @@ final class Preprocessor {
   }
 
   private void addBTraceRuntimeExit(ClassNode cn, InsnNode n, InsnList l) {
-    l.insertBefore(n, getRuntimeExit(cn));
+    l.insertBefore(n, GuardedHandlerSplitter.runtimeExit(cn, rtField));
   }
 
   private void addJfrHandlerField(ClassNode cn, MethodNode mn) {
@@ -1653,7 +1651,7 @@ final class Preprocessor {
       }
     }
     if (addRuntimeExit) {
-      l.add(getRuntimeExit(cn));
+      l.add(GuardedHandlerSplitter.runtimeExit(cn, rtField));
     }
     l.add(new InsnNode(retType.getOpcode(Opcodes.IRETURN)));
     return l;
