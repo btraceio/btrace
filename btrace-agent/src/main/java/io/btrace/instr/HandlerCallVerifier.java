@@ -38,7 +38,7 @@ import org.objectweb.asm.MethodVisitor;
  * <p>Fresh probes never carry such a call: the preprocessor splits every guarded handler into a
  * guarded entry and an unguarded body and redirects same-class calls to the body. This check
  * therefore only fires for bytecode the preprocessor did not get to split - packs written before
- * the split (for example by 2.x), where a guarded-to-guarded call would silently do nothing again.
+ * the split (by 2.x and 3.0.x), where a guarded-to-guarded call would silently do nothing again.
  */
 final class HandlerCallVerifier {
   private HandlerCallVerifier() {}

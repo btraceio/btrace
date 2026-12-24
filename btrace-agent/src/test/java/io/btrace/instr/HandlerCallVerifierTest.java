@@ -38,7 +38,7 @@ import org.objectweb.asm.MethodVisitor;
  * A guarded handler that calls another guarded handler does nothing at run time, because the
  * callee's re-entrancy guard returns at once. Fresh probes split the handlers instead, so they are
  * verified with the call redirected to the callee's body; bytecode that never went through the
- * split - packs written before it, for example by 2.x - is still refused.
+ * split - packs written before it, by 2.x and 3.0.x - is still refused.
  */
 class HandlerCallVerifierTest {
   private static final String ON_TIMER = "Lio/btrace/core/annotations/OnTimer;";
@@ -92,7 +92,9 @@ class HandlerCallVerifierTest {
     VerifierException e =
         assertThrows(
             VerifierException.class, () -> HandlerCallVerifier.check(new ClassReader(bytes)));
-    assertTrue(e.getMessage().contains("cannot call another handler"), e.getMessage());
+    assertTrue(e.getMessage().contains("BTrace 3.0 or earlier"), e.getMessage());
+    assertTrue(
+        e.getMessage().contains("Recompile the probe with BTrace 3.1 or later"), e.getMessage());
     assertTrue(e.getMessage().contains("caller calls callee"), e.getMessage());
     // a pack written before the split still carries the guarded-to-guarded call and is refused
     assertThrows(VerifierException.class, () -> PersistedProbeVerifier.verify(bytes, t -> false));
