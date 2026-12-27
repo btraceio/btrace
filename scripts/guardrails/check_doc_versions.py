@@ -7,7 +7,8 @@ never produced. Three rules, each mirroring something the release workflow publi
 
 1. One release version. README.md declares it as `BTRACE_VERSION=<x.y.z>` (or `<x.y.z>-RC<n>` while
    a release candidate is the newest published build); every pinned reference in
-   the documents below (image tag, Maven coordinate, release download URL, archive name) must name
+   the documents below (image tag, Maven coordinate, release download URL, archive name,
+   `btracex install gh:` target) must name
    the same one. Bumping README.md at release time then lists every reference left behind.
 2. Archive names. Release archives are `btrace-v<version>-bin.tar.gz`, `btrace-v<version>-bin.zip`
    and `btrace-v<version>-sdkman-bin.zip` (.github/workflows/release.yml, job
@@ -62,6 +63,7 @@ PINNED = (
      "image tag"),
     (re.compile(r"\bio\.btrace:[a-z][a-z0-9-]*:" + VERSION + r"(?![\w.-])"), "Maven coordinate"),
     (re.compile(r"btraceio/btrace/releases/download/v" + VERSION + r"/"), "release download URL"),
+    (re.compile(r"\bgh:btraceio/btrace@v" + VERSION + r"(?![\w.-])"), "btracex install target"),
     (re.compile(r"\bbtrace-v" + VERSION + r"-(?:sdkman-)?bin\."), "release archive"),
     (re.compile(r"\bBTRACE_VERSION=" + VERSION + r"(?![\w.-])"), "BTRACE_VERSION"),
 )

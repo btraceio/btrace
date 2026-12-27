@@ -91,6 +91,27 @@ class DocVersionsCheckTest(unittest.TestCase):
             "docs/Guide.md:1: release archive names 2.2.6",
         )
 
+    def test_stale_btracex_install_target_fails(self):
+        self.assertFlags(
+            "docs/a.md",
+            "`btracex install gh:btraceio/btrace@v2.9.9/btrace-statsd`\n",
+            "btracex install target names 2.9.9",
+        )
+        self.assertClean(
+            "docs/a.md",
+            "btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd\n"
+            "btracex install gh:btraceio/btrace@v<version>/btrace-statsd\n"
+            "btracex install gh:example-org/my-extension@v1.2.0\n",
+        )
+
+    def test_fix_rewrites_a_btracex_install_target(self):
+        self.write("docs/a.md", "btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd\n")
+        code, out = self.run_fix("3.1.0-RC1")
+        self.assertEqual(0, code, out)
+        self.assertEqual(
+            "btracex install gh:btraceio/btrace@v3.1.0-RC1/btrace-statsd\n", self.read("docs/a.md")
+        )
+
     def test_floating_image_in_from_line_fails(self):
         self.assertFlags(
             "docs/Guide.md", "```dockerfile\nFROM ghcr.io/btraceio/btrace:latest AS btrace\n```\n",

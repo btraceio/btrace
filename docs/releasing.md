@@ -223,7 +223,7 @@ token's owner must be a repository admin**: otherwise a release fails at "Push r
 before anything is published, and a patch release's version bump fails in `update-release-branch`.
 
 `--fix` rewrites the pinned references the check knows (image tags, Maven coordinates, download
-URLs, archive names, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
+URLs, archive names, `btracex install gh:btraceio/btrace@v<version>` targets, `BTRACE_VERSION=`). It does not rewrite prose: after a candidate becomes the
 release, remove the "3.0 is in release candidate" note and similar wording in `README.md` in the
 same pull request.
 

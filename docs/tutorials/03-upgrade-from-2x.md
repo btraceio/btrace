@@ -112,8 +112,8 @@ Done: 1 file(s) migrated (of 1 examined).
 Your original file is preserved as `SlowChargeProbe.java.bak` next to it; the script itself now imports
 `io.btrace.*` and deploys against BTrace 3.0 exactly as before — `@BTrace`, `@OnMethod`,
 `@Duration`, `@Location`/`Kind`, and `BTraceUtils.println`/`str` all exist with the same <!-- btraceutils: names the 2.x API -->
-names and signatures in 3.0. (`BTraceUtils` is deprecated since 3.1; the script still compiles and
-runs, and **Going further** below shows the current form.) Deploy it against the demo app from
+names and signatures in 3.0. (3.1 removed `BTraceUtils` from the runtime; the script still compiles and
+runs, because the agent rewrites its calls, and **Going further** below shows the current form.) Deploy it against the demo app from
 [Tutorial 1](01-first-trace-in-2-minutes.md) (`btrace <PID> docs/tutorials/demo/legacy/SlowChargeProbe.java`)
 and it prints one line for every `chargeCard` call slower than 200 ms:
 

@@ -86,7 +86,7 @@ curl -LO https://github.com/btraceio/btrace/releases/download/v${BTRACE_VERSION}
 # Docker: copy /opt/btrace from a version-pinned image into your own
 #   FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
 
-# SDKMan (installs 2.2.6 until 3.0.0 is released)
+# SDKMan (installs the latest final release, never a release candidate)
 sdk install btrace
 ```
 
