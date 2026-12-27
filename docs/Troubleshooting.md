@@ -714,7 +714,7 @@ import static com.sun.btrace.BTraceUtils.*;
 import org.openjdk.btrace.core.annotations.*;
 import static org.openjdk.btrace.core.BTraceUtils.*;
 
-// BTrace 3.0 (BTraceUtils is deprecated since 3.1.0)
+// BTrace 3.0 (BTraceUtils was removed from the runtime in 3.1.0)
 import io.btrace.core.annotations.*;
 import static io.btrace.core.BTraceUtils.*;
 
@@ -724,7 +724,8 @@ import io.btrace.utils.CollectionsService;
 
 Note that in BTrace 3.0 most imports are unnecessary: the compiler auto-imports the annotations and the flat DSL (`import static io.btrace.BTrace.*`) into every script. Also, compiled 2.x probe `.class` files that reference `org.openjdk.btrace` are automatically migrated to the `io.btrace` namespace by the agent at load time — no recompilation needed.
 
-`BTraceUtils` is deprecated since 3.1.0. Old compiled probes that call it keep working: the agent
+`BTraceUtils` was removed from the runtime in 3.1.0. Scripts that call it still compile, against a
+stub, with warnings naming the extensions they need. Old compiled probes keep working: the agent
 rewrites those calls to the DSL and to extension services when it loads the probe. Some of those
 services come from privileged extensions; see
 [BTrace 2 compatibility](PermissionPolicy.md#btrace-2-compatibility) for `compat=btrace2`. Write

@@ -1325,11 +1325,11 @@ This means a minimal BTrace script requires **zero import statements** — just 
 | Script arguments | `$(n)`, `$(key)`, `$length()` |
 | Control | `exit(code)`, `getInstrumentationLevel()`, `setInstrumentationLevel(level)` |
 
-For everything else (reflection, JFR, data structures, thread and memory information) inject an extension service. The `btrace-utils` extension covers text, numbers, collections, atomic counters, class metadata and stacks; `btrace-reflection`, `btrace-jfr`, `btrace-threads`, `btrace-memory` and the other bundled extensions cover the rest. `io.btrace.core.BTraceUtils` is deprecated since 3.1.0.
+For everything else (reflection, JFR, data structures, thread and memory information) inject an extension service. The `btrace-utils` extension covers text, numbers, collections, atomic counters, class metadata and stacks; `btrace-reflection`, `btrace-jfr`, `btrace-threads`, `btrace-memory` and the other bundled extensions cover the rest. `io.btrace.core.BTraceUtils` was removed from the runtime in 3.1.0; scripts that still use it compile against a stub, and the agent rewrites their calls (see the [migration guide](Migration-2.x-to-3.0.md#btraceutils-removed-in-31)).
 
 ##### Writing scripts without explicit imports
 
-Before (`BTraceUtils`, deprecated since 3.1.0):
+Before (`BTraceUtils`, removed from the runtime in 3.1.0):
 
 <!-- btraceutils: the old style, shown for comparison -->
 

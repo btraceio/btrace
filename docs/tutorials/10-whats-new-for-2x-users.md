@@ -215,7 +215,7 @@ Done: 1 file(s) migrated (of 1 examined).
 
 and then the same `slow chargeCard: ... ms` lines as in Step 4. The script leaves a `.bak` backup
 next to each file it changes. The migrated file still imports `io.btrace.core.BTraceUtils`, which
-3.1 deprecates. It compiles, but new code should use the flat DSL: here that means deleting the
+3.1 removed from the runtime. It still compiles and runs, but new code should use the flat DSL: here that means deleting the
 `BTraceUtils` imports, because `println` and `str` are part of `io.btrace.BTrace`. The longer
 version, including what else to check in a 2.x deployment, is
 [Upgrade from 2.x in 10 Minutes](03-upgrade-from-2x.md) and the

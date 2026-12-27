@@ -134,12 +134,12 @@ SHA-256, what was checked, the license and how it was accepted. `btracex inspect
 
 ```
 Extension: btrace-statsd
-Version  : 3.0.0
+Version  : <version>
 License  : Apache-2.0
 Privileged: true
 Required : [NETWORK]
 Services : io.btrace.statsd.Statsd
-Source   : gh:btraceio/btrace@v3.0.0/btrace-statsd-3.0.0-extension.zip
+Source   : gh:btraceio/btrace@v<version>/btrace-statsd-<version>-extension.zip
 Checked  : GitHub attestation, Sigstore (btrace-verify), signer ^https://github\.com/btraceio/btrace/\.github/workflows/release\.yml@refs/heads/(main|release/[0-9]+\.[0-9]+\._)$
 Accepted : shown
 ```
