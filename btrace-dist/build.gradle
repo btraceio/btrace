@@ -250,6 +250,8 @@ task prepareClientClassdata(type: Copy) {
     from(provider { zipTree(allClassesShadow.archiveFile) }) {
         include 'io/btrace/client/**/*.class'
         include 'io/btrace/extcli/**/*.class'
+        // the SHA-256 that `btracex verifier install` checks the downloaded bundle against
+        include 'io/btrace/extcli/verifier.properties'
         include 'io/btrace/compiler/**/*.class'
         // btracec emits persisted probe packs through InstrPackGenerator. Keep its implementation
         // and non-bootstrap dependencies visible to the client masked classloader.
@@ -486,6 +488,7 @@ task btraceJar(type: Jar) {
         from("${maskedJarTmpDir}/client") {
             include '**/*.classdata'
             include '**/messages.properties'
+            include 'io/btrace/extcli/verifier.properties'
         }
     }
 
@@ -646,14 +649,14 @@ gradle.projectsEvaluated {
 // `btracex install gh:btraceio/btrace@v<version>` and `btracex verifier install` can fetch them:
 // each release extension zip, the attestation verifier bundle, the sources jar of the LGPL-3.0
 // Lanterna library btrace.jar bundles, and SHA256SUMS over all of them.
-// It fails when the verifier hash pinned in this build's btracex differs from the bundle shipped.
+// It fails when the verifier hash pinned in the btrace.jar this build ships is missing or differs
+// from the bundle.
 def releaseAssetsDir = layout.buildDirectory.dir('release-assets')
-def verifierPin = project(':btrace-client').layout.buildDirectory.file(
-        'generated/verifier-pin/io/btrace/extcli/verifier.properties')
+def verifierPinEntry = 'META-INF/btrace/client/io/btrace/extcli/verifier.properties'
 task releaseAssets(type: Sync) {
     group 'Distribution'
     description 'Collects the extension zips, the verifier bundle, the Lanterna sources jar and SHA256SUMS for the GitHub release'
-    dependsOn ':btrace-verify:btraceVerifyZip', ':btrace-client:generateVerifierPin'
+    dependsOn ':btrace-verify:btraceVerifyZip', 'btraceJar'
     into releaseAssetsDir
     from(project(':btrace-verify').layout.buildDirectory.dir('verifier')) {
         include "btrace-verify-${project.version}.zip"
@@ -686,7 +689,14 @@ task releaseAssets(type: Sync) {
             throw new GradleException("No btrace-verify-${project.version}.zip in ${dir}")
         }
         def pin = new Properties()
-        verifierPin.get().asFile.withInputStream { pin.load(it) }
+        // from the jar itself: 3.1.0-RC1 generated the pin but left it out of btrace.jar
+        new java.util.zip.ZipFile(tasks.named('btraceJar').get().archiveFile.get().asFile).withCloseable { z ->
+            def entry = z.getEntry(verifierPinEntry)
+            if (entry == null) {
+                throw new GradleException("btrace.jar has no ${verifierPinEntry}: btracex verifier install cannot work")
+            }
+            z.getInputStream(entry).withCloseable { pin.load(it) }
+        }
         if (pin.getProperty('sha256') != sha(verifier) || pin.getProperty('asset') != verifier.name) {
             throw new GradleException("btracex pins ${pin.getProperty('asset')} ${pin.getProperty('sha256')}, but the release ships ${verifier.name} ${sha(verifier)}")
         }

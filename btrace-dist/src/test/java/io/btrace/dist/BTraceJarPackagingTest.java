@@ -25,13 +25,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Properties;
 import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
+import java.util.zip.ZipEntry;
 import org.junit.jupiter.api.Test;
 
 class BTraceJarPackagingTest {
@@ -86,6 +89,31 @@ class BTraceJarPackagingTest {
 
       Attributes attributes = jarFile.getManifest().getMainAttributes();
       assertEquals("io.btrace.boot.Loader", attributes.getValue("Main-Class"));
+    }
+  }
+
+  /**
+   * {@code btracex verifier install} reads the bundle's hash from this entry. 3.1.0-RC1 shipped
+   * without it: the masked sections take only the resources the build names.
+   */
+  @Test
+  void clientSectionCarriesTheVerifierPin() throws IOException {
+    File[] versionDirs = new File("build/resources/main").listFiles(File::isDirectory);
+    assertNotNull(versionDirs, "Expected versioned dist directory under build/resources/main");
+    assertEquals(1, versionDirs.length, "Expected exactly one versioned dist directory");
+    String version = versionDirs[0].getName().replaceFirst("^v", "");
+
+    try (JarFile jarFile = new JarFile(new File(versionDirs[0], "libs/btrace.jar"))) {
+      ZipEntry entry =
+          jarFile.getEntry("META-INF/btrace/client/io/btrace/extcli/verifier.properties");
+      assertNotNull(entry, "btrace.jar has no verifier pin");
+      Properties pin = new Properties();
+      try (InputStream in = jarFile.getInputStream(entry)) {
+        pin.load(in);
+      }
+      assertEquals("btrace-verify-" + version + ".zip", pin.getProperty("asset"));
+      assertEquals(version, pin.getProperty("version"));
+      assertTrue(pin.getProperty("sha256", "").matches("[0-9a-f]{64}"), "bad hash: " + pin);
     }
   }
 

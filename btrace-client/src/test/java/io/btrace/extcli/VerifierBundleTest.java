@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -29,6 +30,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -235,6 +239,38 @@ class VerifierBundleTest {
               Exception.class,
               () -> v.verify(new byte[32], "not a bundle", ".*", GitHubSource.ISSUER));
       assertFalse(e instanceof InvocationTargetException, e.toString());
+    }
+  }
+
+  private static ClassLoader seenContextLoader;
+
+  /** Stands in for SigstoreVerifier.verify; fails when asked to by {@code bundleJson}. */
+  public static void recordContextLoader(
+      byte[] sha256, String bundleJson, String identityRegex, String issuer) {
+    seenContextLoader = Thread.currentThread().getContextClassLoader();
+    if ("fail".equals(bundleJson)) {
+      throw new IllegalStateException("refused");
+    }
+  }
+
+  @Test
+  void verifierRunsWithItsOwnContextClassLoader() throws Exception {
+    ClassLoader before = Thread.currentThread().getContextClassLoader();
+    URLClassLoader loader = new URLClassLoader(new URL[0], null);
+    Method verify =
+        VerifierBundleTest.class.getMethod(
+            "recordContextLoader", byte[].class, String.class, String.class, String.class);
+    try (VerifierBundle.Loaded v = new VerifierBundle.Loaded(loader, verify)) {
+      v.verify(new byte[32], "ok", ".*", GitHubSource.ISSUER);
+      assertSame(loader, seenContextLoader);
+      assertSame(before, Thread.currentThread().getContextClassLoader());
+
+      seenContextLoader = null;
+      assertThrows(
+          IllegalStateException.class,
+          () -> v.verify(new byte[32], "fail", ".*", GitHubSource.ISSUER));
+      assertSame(loader, seenContextLoader);
+      assertSame(before, Thread.currentThread().getContextClassLoader());
     }
   }
 
