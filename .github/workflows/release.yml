@@ -339,6 +339,17 @@ jobs:
           # SIGPIPE find and fail the step even though the traces are there
           test -n "$(find btrace-agent/build/classes/traces -name '*.class' -type f -print -quit)"
 
+      - name: Rehearse btracex install with the built distribution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Nothing is published yet, and a dry run gets here too. The same check runs again on the
+          # released files, but Maven Central cannot be corrected by then.
+          dist=$(find btrace-dist/build -name 'btrace-*-bin.tar.gz' -type f -print -quit)
+          bundle=$(find btrace-verify/build/verifier -name 'btrace-verify-*.zip' -type f -print -quit)
+          scripts/run-release-gate.sh rehearse-btracex-install release-gate-logs -- \
+            scripts/rehearse-btracex-install.sh "$dist" "$bundle"
+
       - name: Add filtered release-gate logs to summary
         if: always()
         run: |

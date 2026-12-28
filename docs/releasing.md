@@ -103,7 +103,7 @@ the final `vX.Y.Z` tag, which carries the commit with it. (Earlier runs pushed a
 The release workflow performs these steps:
 
 1. **Validation**: Verifies inputs, checks tag doesn't exist, fails before the build if a [secret the release needs](#secrets) is not set, and (unless it is a dry run) fails unless the workflow was dispatched from `main` or a `release/X.Y._` branch: the release assets are attested for the dispatch branch, and `btracex` accepts BTrace's attestations only from those. `scripts/release.sh` dispatches on `main`
-2. **Build & Test**: Runs full build and unit tests
+2. **Build & Test**: Runs full build and unit tests, then `scripts/rehearse-btracex-install.sh`: the built `btracex` installs its verifier bundle and an extension from an existing release, with the attestation checked in process. The same check on the released files comes only after Maven Central, which cannot be corrected
 3. **Integration Tests**: Tests on JDK 8, 11, 17, 21, 25, 27, and the configured OpenJDK EA build
 4. **Prepare Release**: Creates/updates release branch, updates version, creates tag
 5. **Stage to Maven Central**: Uploads artifacts to a staging repository on the Central Portal's OSSRH Staging API and closes it, which hands it to the Portal as a deployment awaiting your release (without the close, nothing appears under Deployments)
@@ -164,7 +164,7 @@ DRY_RUN=true ./scripts/release.sh minor
 ```
 
 Or use the GitHub Actions UI to trigger with `dry_run: true`. A dry run publishes nothing and skips
-the release smoke, but it fails if a [secret the release needs](#secrets) is not set.
+the release smoke, but it rehearses the `btracex` install, and it fails if a [secret the release needs](#secrets) is not set.
 
 To run the live portion locally after building from a clean checkout:
 

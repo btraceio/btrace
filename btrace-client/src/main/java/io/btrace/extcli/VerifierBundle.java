@@ -72,11 +72,18 @@ final class VerifierBundle {
     @Override
     public void verify(byte[] sha256, String bundleJson, String identityRegex, String issuer)
         throws Exception {
+      // Sigstore finds its trusted root file through the context class loader, which otherwise is
+      // the launcher's and does not see the bundle's jars
+      Thread thread = Thread.currentThread();
+      ClassLoader previous = thread.getContextClassLoader();
+      thread.setContextClassLoader(loader);
       try {
         method.invoke(null, sha256, bundleJson, identityRegex, issuer);
       } catch (InvocationTargetException e) {
         Throwable cause = e.getCause();
         throw cause instanceof Exception ? (Exception) cause : new Exception(cause);
+      } finally {
+        thread.setContextClassLoader(previous);
       }
     }
 
