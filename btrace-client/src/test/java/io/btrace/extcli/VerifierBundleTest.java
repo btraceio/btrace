@@ -38,6 +38,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
+import java.util.List;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -243,11 +245,13 @@ class VerifierBundleTest {
   }
 
   private static ClassLoader seenContextLoader;
+  private static List<Object> seenArguments;
 
   /** Stands in for SigstoreVerifier.verify; fails when asked to by {@code bundleJson}. */
   public static void recordContextLoader(
       byte[] sha256, String bundleJson, String identityRegex, String issuer) {
     seenContextLoader = Thread.currentThread().getContextClassLoader();
+    seenArguments = Arrays.asList(sha256, bundleJson, identityRegex, issuer);
     if ("fail".equals(bundleJson)) {
       throw new IllegalStateException("refused");
     }
@@ -261,7 +265,9 @@ class VerifierBundleTest {
         VerifierBundleTest.class.getMethod(
             "recordContextLoader", byte[].class, String.class, String.class, String.class);
     try (VerifierBundle.Loaded v = new VerifierBundle.Loaded(loader, verify)) {
-      v.verify(new byte[32], "ok", ".*", GitHubSource.ISSUER);
+      byte[] sha256 = new byte[32];
+      v.verify(sha256, "ok", ".*", GitHubSource.ISSUER);
+      assertEquals(Arrays.asList(sha256, "ok", ".*", GitHubSource.ISSUER), seenArguments);
       assertSame(loader, seenContextLoader);
       assertSame(before, Thread.currentThread().getContextClassLoader());
 
