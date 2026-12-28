@@ -545,8 +545,19 @@ tasks.named('compileTestJava') {
 }
 
 test {
-    dependsOn btraceJar
+    dependsOn btraceJar, allClassesShadow, ':btrace-verify:btraceVerifyZip'
     useJUnitPlatform()
+    // ShippedContentTest compares what was built with what btrace.jar ships, and runs the jar
+    def shippedJar = btraceJar.archiveFile
+    def allClassesJar = allClassesShadow.archiveFile
+    def verifierBundle = project(':btrace-verify').layout.buildDirectory.file("verifier/btrace-verify-${project.version}.zip")
+    inputs.files(shippedJar, allClassesJar, verifierBundle)
+            .withPropertyName('shippedContent').withPathSensitivity(PathSensitivity.NAME_ONLY)
+    doFirst {
+        systemProperty 'btrace.test.btraceJar', shippedJar.get().asFile.absolutePath
+        systemProperty 'btrace.test.allClassesJar', allClassesJar.get().asFile.absolutePath
+        systemProperty 'btrace.test.verifierBundle', verifierBundle.get().asFile.absolutePath
+    }
 }
 
 /**
