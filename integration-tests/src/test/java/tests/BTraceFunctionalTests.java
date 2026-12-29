@@ -555,6 +555,28 @@ public class BTraceFunctionalTests extends RuntimeTest {
   }
 
   @Test
+  public void testTypeDeclarations() throws Exception {
+    // Startup mode: the agent's log is part of the target's output there.
+    testStartup(
+        "resources.TypeDeclarationTarget",
+        "btrace/TypeDeclarationTest.class",
+        null,
+        Completion.untilContains("varargs matched", "plain matched"),
+        new ResultValidator() {
+          @Override
+          public void validate(String stdout, String stderr, int retcode, String jfrFile) {
+            assertTrue(stdout.contains("varargs matched"), "varargs type not matched:\n" + stdout);
+            assertTrue(stdout.contains("plain matched"), "other handler broken:\n" + stdout);
+            assertFalse(stdout.contains("malformed matched"), "malformed type matched:\n" + stdout);
+            String warning = "Probe handler onMalformed matches no method";
+            int first = (stdout + stderr).indexOf(warning);
+            assertTrue(first >= 0, "no warning about the malformed type:\n" + stdout + stderr);
+            assertEquals(first, (stdout + stderr).lastIndexOf(warning), "warned more than once");
+          }
+        });
+  }
+
+  @Test
   public void testErrorHandlerWithBareThrowable() throws Exception {
     // The tutorials declare the exception at Kind.ERROR as a plain Throwable parameter, without
     // @TargetInstance; the handler must still run and receive the thrown exception.

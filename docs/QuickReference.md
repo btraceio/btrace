@@ -62,6 +62,10 @@ Primary annotation for method instrumentation.
 @OnMethod(clazz = "com.example.MyClass", method = "calculate", type = "int (int, int)")
 ```
 
+`type` is the return type and the parameter types, without the method name or parameter names. Write
+a varargs parameter as `java.lang.Object...` or `java.lang.Object[]`. A malformed `type` matches no
+method, and the agent logs one warning for the handler.
+
 ### @OnTimer
 Execute periodically.
 ```java
