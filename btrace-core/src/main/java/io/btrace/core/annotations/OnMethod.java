@@ -109,6 +109,9 @@ public @interface OnMethod {
    * example, the method {@code public String find(int id, String name)} is selected by {@code
    * "java.lang.String (int, java.lang.String)"}.
    *
+   * <p>A varargs parameter is written {@code java.lang.Object...} or {@code java.lang.Object[]}. A
+   * malformed signature matches no method, and the agent logs one warning for the handler.
+   *
    * <p>The empty string (the default) accepts any signature. See {@link #exactTypeMatch()} for how
    * the types are compared.
    *

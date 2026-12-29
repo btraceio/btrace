@@ -19,6 +19,8 @@ package btrace;
 import static io.btrace.core.BTraceUtils.*;
 
 import io.btrace.core.annotations.BTrace;
+import io.btrace.core.annotations.Kind;
+import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
 
 /** One varargs type declaration, one malformed one, and a handler that must work regardless. */
@@ -30,6 +32,19 @@ public class TypeDeclarationTest {
       type = "void (java.lang.Object...)")
   public static void onVarargs() {
     println("varargs matched");
+  }
+
+  @OnMethod(
+      clazz = "resources.TypeDeclarationTarget",
+      method = "startWork",
+      location =
+          @Location(
+              value = Kind.CALL,
+              clazz = "resources.TypeDeclarationTarget",
+              method = "/.*/",
+              type = "void (java.lang.Object...)"))
+  public static void onVarargsCall() {
+    println("call type matched");
   }
 
   // No parameter list. The handler is compared with every method of the class.

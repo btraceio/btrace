@@ -199,6 +199,36 @@ public class BackendParityTest extends InstrumentorTestBase {
     }
   }
 
+  /** The type of a {@code Kind.CALL} location is read like the one of the probed method. */
+  @Test
+  void callTypeDeclarationsMatchInBothBackends() throws Exception {
+    for (InstrumentationBackend backend : bothBackends()) {
+      String name = backend.getClass().getSimpleName();
+      ByteArrayOutputStream captured = new ByteArrayOutputStream();
+      PrintStream stderr = System.err;
+      Outcome outcome;
+      System.setErr(new PrintStream(captured, true, "UTF-8"));
+      try {
+        outcome = run(backend, "onmethod/CallTypeDeclaration", "VarargsTarget", false);
+      } finally {
+        System.setErr(stderr);
+      }
+      String log = new String(captured.toByteArray(), StandardCharsets.UTF_8);
+      assertNull(outcome.failure, name);
+      List<String> calls = new ArrayList<>();
+      for (String event : outcome.events) {
+        if (event.matches("(beforeVarargs|afterPlain|malformed)\\(.*")) {
+          calls.add(event);
+        }
+      }
+      assertEquals(
+          Arrays.asList("beforeVarargs(\"varargs\")", "afterPlain(\"plain\")"), calls, name);
+      String warning = "Probe handler malformed matches no method";
+      assertTrue(log.contains(warning), () -> name + " logged:\n" + log);
+      assertEquals(log.indexOf(warning), log.lastIndexOf(warning), name + " warned twice");
+    }
+  }
+
   private static List<InstrumentationBackend> bothBackends() {
     return Arrays.asList(new AsmInstrumentationBackend(), classFileApiBackend());
   }

@@ -51,6 +51,8 @@ class ProbeTypeDeclarationsTest {
         "void ()                                      | ()V",
         "int (int, long[])                            | (I[J)I",
         "void (java.io.File) throws java.io.IOException | (Ljava/io/File;)V",
+        "void (int);                                  | (I)V",
+        "void (int) throws a.B;                       | (I)V",
         "void (int,,int)                              | (II)V",
         "void (java/lang/String)                      | (Ljava/lang/String;)V",
         "okio.-Util (a.B$C)                           | (La/B$C;)Lokio/-Util;",
@@ -74,6 +76,9 @@ class ProbeTypeDeclarationsTest {
         "void (...)",
         "void (int[)",
         "void (void)",
+        "void (void...)",
+        "void[] ()",
+        "void ((int)",
         "void (a..B)",
         "void (a;[)",
         "void (Ljava/lang/String;)",
@@ -83,7 +88,7 @@ class ProbeTypeDeclarationsTest {
   }
 
   @Test
-  void nullHandlerNameIsReportedToo() {
+  void handlerWithoutNameDoesNotThrow() {
     assertNull(ProbeTypeDeclarations.toDescriptorOrNull(new OnMethod(), "void"));
   }
 }

@@ -21,4 +21,9 @@ public class VarargsTarget {
   public void varargs(Object... values) {}
 
   public void plain(String value) {}
+
+  public void caller() {
+    varargs("a");
+    plain("b");
+  }
 }

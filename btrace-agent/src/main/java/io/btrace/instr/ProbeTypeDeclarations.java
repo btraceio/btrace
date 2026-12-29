@@ -35,8 +35,12 @@ final class ProbeTypeDeclarations {
 
   private static final Pattern TRAILING_VARARGS = Pattern.compile("\\s*\\.\\.\\.\\s*$");
 
-  /** Text no class name contains: white space, type arguments, stray brackets, empty segments. */
-  private static final Pattern NOT_A_CLASS_NAME = Pattern.compile("^$|[\\s<>\\[\\]]|^/|//|/$");
+  /**
+   * Text no class name in Java source contains: white space, type arguments, stray brackets, empty
+   * segments. The JVM itself allows white space and {@code <>} in a class name, but here they are
+   * far more likely a parameter name or type arguments.
+   */
+  private static final Pattern NOT_A_CLASS_NAME = Pattern.compile("^$|[\\s<>(\\[\\]]|^/|//|/$");
 
   /** Handlers already warned about: a declaration is compared with every candidate method. */
   private static final Set<OnMethod> reported =
@@ -84,7 +88,9 @@ final class ProbeTypeDeclarations {
   }
 
   private static String toDescriptor(String declaration) {
-    if (declaration.indexOf(';') >= 0) {
+    // Text after the parameter list, such as "throws ..." or a final ';', has no meaning
+    int close = declaration.indexOf(')');
+    if ((close < 0 ? declaration : declaration.substring(0, close)).indexOf(';') >= 0) {
       throw new IllegalArgumentException("it takes Java type names, not descriptors");
     }
     String descriptor = TypeUtils.declarationToDescriptor(varargsAsArray(declaration));
@@ -110,6 +116,9 @@ final class ProbeTypeDeclarations {
 
   private static void checkName(Type type) {
     Type element = type.getSort() == Type.ARRAY ? type.getElementType() : type;
+    if (element != type && element.getSort() == Type.VOID) {
+      throw new IllegalArgumentException("there are no arrays of void");
+    }
     if (element.getSort() == Type.OBJECT
         && NOT_A_CLASS_NAME.matcher(element.getInternalName()).find()) {
       throw new IllegalArgumentException("'" + element.getClassName() + "' is not a type name");
