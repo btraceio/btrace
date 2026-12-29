@@ -7,7 +7,7 @@
 [![codecov](https://codecov.io/gh/btraceio/btrace/branch/main/graph/badge.svg)](https://app.codecov.io/gh/btraceio/btrace/tree/main)
 
 ```sh
-jbang io.btrace:btrace:3.0.0 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
+jbang io.btrace:btrace:3.1.0-RC2 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
 ```
 
 That attaches to the live JVM and prints every method in `com.myapp` slower than 100 ms. Press Ctrl-C and
@@ -39,7 +39,7 @@ BTrace 3.0 runs on Java 8–27+. Running BTrace against a JVM older than Java 17
 curl -Ls https://sh.jbang.dev | bash -s - app setup
 
 # Trace slow methods in your running app (straight from Maven Central)
-jbang io.btrace:btrace:3.0.0 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
+jbang io.btrace:btrace:3.1.0-RC2 -n 'com.myapp.**::* @return if duration>100ms { print method, duration }' $(pgrep -f myapp)
 ```
 
 ---
@@ -77,14 +77,14 @@ The 30-second path above needs nothing else. Alternatives:
 
 ```sh
 # JBang by Maven coordinate (no catalog needed, version pinned)
-jbang io.btrace:btrace:3.0.0 <PID> script.java
+jbang io.btrace:btrace:3.1.0-RC2 <PID> script.java
 
 # Manual download (assets are versioned: btrace-v<version>-bin.tar.gz)
-BTRACE_VERSION=3.0.0
+BTRACE_VERSION=3.1.0-RC2
 curl -LO https://github.com/btraceio/btrace/releases/download/v${BTRACE_VERSION}/btrace-v${BTRACE_VERSION}-bin.tar.gz
 
 # Docker: copy /opt/btrace from a version-pinned image into your own
-#   FROM ghcr.io/btraceio/btrace:3.0.0 AS btrace
+#   FROM ghcr.io/btraceio/btrace:3.1.0-RC2 AS btrace
 
 # SDKMan (installs the latest final release, never a release candidate)
 sdk install btrace

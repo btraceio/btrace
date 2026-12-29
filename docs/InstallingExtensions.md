@@ -13,11 +13,11 @@ leaves an installed version as it was.
 
 ```bash
 # A GitHub release, checked against its build provenance attestation
-btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd
+btracex install gh:btraceio/btrace@v3.1.0-RC2/btrace-statsd
 btracex install gh:example-org/my-extension@v1.2.0
 
 # A Maven repository, checked against the .sha256 (or .sha1) published next to the zip
-btracex install io.btrace:btrace-statsd:3.0.0
+btracex install io.btrace:btrace-statsd:3.1.0-RC2
 btracex install com.example:my-extension:1.2.0 --repo https://maven.example.com/releases
 
 # A local zip or a plain https URL: nothing can be checked, so you must say so
@@ -34,7 +34,7 @@ btracex install ./build/distributions/my-extension-1.2.0-extension.zip --trust-u
 For a `gh:` target, the part after the tag picks the asset: an asset name ending in `.zip`, or an
 extension id, which picks `<id>-<version>-extension.zip`. Without it, the release must have exactly
 one `*-extension.zip`. BTrace's own releases attach one zip per extension, so name the one you want:
-`gh:btraceio/btrace@v3.0.0/btrace-jmx`.
+`gh:btraceio/btrace@v3.1.0-RC2/btrace-jmx`.
 
 The extension id always comes from the zip's manifest. If you name one (an id in a `gh:` target, the
 artifactId of a coordinate, or `--id`), the manifest must declare the same id; with `--id` and a
@@ -119,7 +119,7 @@ Every extension declares an SPDX license expression in its manifest. `btracex in
   (a script, CI, an agent), pass the exact expression instead:
 
   ```bash
-  btracex install gh:btraceio/btrace@v3.0.0/btrace-jvmstat \
+  btracex install gh:btraceio/btrace@v3.1.0-RC2/btrace-jvmstat \
       --accept-license 'GPL-2.0-only WITH Classpath-exception-2.0'
   ```
 
