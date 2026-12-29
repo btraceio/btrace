@@ -501,7 +501,7 @@ public abstract class RuntimeTest {
     testAppLatch.await();
     String pid = pidStringRef.get();
     if (pid == null) {
-      throw notReady(p, targetTail);
+      throw notReady(p, targetTail, outT, errT);
     }
     System.out.println("Target process ready: " + pid);
     ensureBTracePort();
@@ -715,7 +715,7 @@ public abstract class RuntimeTest {
     testAppLatch.await();
     String pid = pidStringRef.get();
     if (pid == null) {
-      throw notReady(p, targetTail);
+      throw notReady(p, targetTail, outT, errT);
     }
     System.out.println("Target process ready: " + pid);
     ensureBTracePort();
@@ -1564,7 +1564,7 @@ public abstract class RuntimeTest {
    * Validating instead would see empty output, which passes any check that only looks for the
    * absence of errors.
    */
-  private static AssertionError notReady(Process target, OutputTail targetTail)
+  private static AssertionError notReady(Process target, OutputTail targetTail, Thread... readers)
       throws InterruptedException {
     String state;
     if (target.waitFor(5, TimeUnit.SECONDS)) {
@@ -1572,6 +1572,9 @@ public abstract class RuntimeTest {
     } else {
       state = "its output could not be read; it was destroyed";
       target.destroyForcibly();
+    }
+    for (Thread reader : readers) {
+      reader.join(5000); // the last lines, such as a launcher error, may still be unread
     }
     AssertionError failure = new AssertionError("The target did not report ready: " + state);
     targetTail.attachTo(failure);
