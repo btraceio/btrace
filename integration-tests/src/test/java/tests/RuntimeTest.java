@@ -452,6 +452,12 @@ public abstract class RuntimeTest {
 
               } catch (Exception e) {
                 e.printStackTrace(System.err);
+              } finally {
+                // Only "ready:" or the end of the target's stdout ends the wait. A JVM note on
+                // stderr, such as "Picked up JDK_JAVA_OPTIONS", comes before "ready:" and must not
+                // start the attach without a pid. Releasing here, after any "ready:" line was
+                // recorded, cannot lose that line the way a separate exit waiter could.
+                testAppLatch.countDown();
               }
             },
             "STDOUT Reader");
@@ -491,12 +497,12 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
-    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
-    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
-    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
+    if (pid == null) {
+      throw notReady(p, targetTail);
+    }
     if (pid != null) {
       System.out.println("Target process ready: " + pid);
       ensureBTracePort();
@@ -662,6 +668,12 @@ public abstract class RuntimeTest {
 
               } catch (Exception e) {
                 e.printStackTrace(System.err);
+              } finally {
+                // Only "ready:" or the end of the target's stdout ends the wait. A JVM note on
+                // stderr, such as "Picked up JDK_JAVA_OPTIONS", comes before "ready:" and must not
+                // start the attach without a pid. Releasing here, after any "ready:" line was
+                // recorded, cannot lose that line the way a separate exit waiter could.
+                testAppLatch.countDown();
               }
             },
             "STDOUT Reader");
@@ -701,12 +713,12 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
-    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
-    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
-    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
+    if (pid == null) {
+      throw notReady(p, targetTail);
+    }
     if (pid != null) {
       System.out.println("Target process ready: " + pid);
       ensureBTracePort();
@@ -1070,6 +1082,10 @@ public abstract class RuntimeTest {
 
                 } catch (Exception e) {
                   e.printStackTrace(System.err);
+                } finally {
+                  // Released after any "ready:" line was recorded, when stdout ends with the
+                  // target or the reader fails; see testDynamic.
+                  testAppLatch.countDown();
                 }
               },
               "STDOUT Reader");
@@ -1105,21 +1121,6 @@ public abstract class RuntimeTest {
 
       outT.start();
       errT.start();
-
-      Thread exitT =
-          new Thread(
-              () -> {
-                try {
-                  process.waitFor();
-                } catch (InterruptedException e) {
-                  Thread.currentThread().interrupt();
-                } finally {
-                  testAppLatch.countDown();
-                }
-              },
-              "Target Process Waiter");
-      exitT.setDaemon(true);
-      exitT.start();
     }
 
     /**
@@ -1562,21 +1563,23 @@ public abstract class RuntimeTest {
     return null;
   }
 
-  private static void releaseWhenExited(Process target, CountDownLatch latch) {
-    Thread waiter =
-        new Thread(
-            () -> {
-              try {
-                target.waitFor();
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              } finally {
-                latch.countDown();
-              }
-            },
-            "Target Process Waiter");
-    waiter.setDaemon(true);
-    waiter.start();
+  /**
+   * The failure for a target whose stdout ended, or whose stdout reader failed, before "ready:".
+   * Validating instead would see empty output, which passes any check that only looks for the
+   * absence of errors.
+   */
+  private static AssertionError notReady(Process target, OutputTail targetTail)
+      throws InterruptedException {
+    String state;
+    if (target.waitFor(5, TimeUnit.SECONDS)) {
+      state = "it exited with code " + target.exitValue();
+    } else {
+      state = "its output could not be read; it was destroyed";
+      target.destroyForcibly();
+    }
+    AssertionError failure = new AssertionError("The target did not report ready: " + state);
+    targetTail.attachTo(failure);
+    return failure;
   }
 
   private Process attach(
