@@ -1659,7 +1659,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         nameMatch = pattern.equals(methodName);
       }
       if (!nameMatch) continue;
-      if (!typeMatches(ph.om, methodDesc, loader)) continue;
+      if (!ProbeTypeDeclarations.matches(ph.om, ph.om.getType(), methodDesc, loader)) continue;
       if (result == null) result = new ArrayList<>();
       result.add(ph);
     }
@@ -1724,20 +1724,6 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         Type.getArgumentTypes(methodDesc),
         loader,
         om.isExactTypeMatch());
-  }
-
-  private static boolean typeMatches(OnMethod om, String descriptor, ClassLoader loader) {
-    String declaration = om.getType();
-    if (declaration == null || declaration.isEmpty()) return true;
-    String declaredDescriptor = ProbeTypeDeclarations.toDescriptorOrNull(om, declaration);
-    if (declaredDescriptor == null) return false;
-    boolean exactTypeMatch = om.isExactTypeMatch();
-    Type[] declaredArgs = Type.getArgumentTypes(declaredDescriptor);
-    Type[] methodArgs = Type.getArgumentTypes(descriptor);
-    Type declaredReturn = Type.getReturnType(declaredDescriptor);
-    Type methodReturn = Type.getReturnType(descriptor);
-    return InstrumentUtils.isAssignable(declaredReturn, methodReturn, loader, exactTypeMatch)
-        && InstrumentUtils.isAssignable(declaredArgs, methodArgs, loader, exactTypeMatch);
   }
 
   private static List<ProbeHandler> filterForCall(List<ProbeHandler> handlers, InvokeInstruction ii) {

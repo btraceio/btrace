@@ -45,6 +45,26 @@ final class ProbeTypeDeclarations {
   private ProbeTypeDeclarations() {}
 
   /**
+   * Whether a method with {@code descriptor} fits {@code declaration}, a type declaration of {@code
+   * handler}. A handler without a declaration fits every method.
+   */
+  static boolean matches(
+      OnMethod handler, String declaration, String descriptor, ClassLoader loader) {
+    if (declaration == null || declaration.isEmpty()) {
+      return true;
+    }
+    String declared = toDescriptorOrNull(handler, declaration);
+    if (declared == null) {
+      return false;
+    }
+    boolean exact = handler.isExactTypeMatch();
+    return InstrumentUtils.isAssignable(
+            Type.getReturnType(declared), Type.getReturnType(descriptor), loader, exact)
+        && InstrumentUtils.isAssignable(
+            Type.getArgumentTypes(declared), Type.getArgumentTypes(descriptor), loader, exact);
+  }
+
+  /**
    * The descriptor of the method type {@code declaration} names, or {@code null} if it names none.
    * The first such declaration of a handler is logged.
    */
