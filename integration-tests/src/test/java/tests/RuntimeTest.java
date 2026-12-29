@@ -452,6 +452,12 @@ public abstract class RuntimeTest {
 
               } catch (Exception e) {
                 e.printStackTrace(System.err);
+              } finally {
+                // Only "ready:" or the end of the target's stdout ends the wait. A JVM note on
+                // stderr, such as "Picked up JDK_JAVA_OPTIONS", comes before "ready:" and must not
+                // start the attach without a pid. Releasing here, after any "ready:" line was
+                // recorded, cannot lose that line the way a separate exit waiter could.
+                testAppLatch.countDown();
               }
             },
             "STDOUT Reader");
@@ -491,81 +497,79 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
-    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
-    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
-    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
-    if (pid != null) {
-      System.out.println("Target process ready: " + pid);
-      ensureBTracePort();
-      if (attachDelayMs > 0) {
-        try {
-          Thread.sleep(attachDelayMs);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-      }
-
-      Process client = attachOneliner(pid, oneliner, cmdArgs, completion, stdout, stderr);
-
-      System.out.println("Detached.");
-
-      // If JFR was enabled, dump the recording while the target is still guaranteed alive.
-      // This MUST happen before the process is signaled to shut down and potentially
-      // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
-      // dumponexit=true never fires, and dumping against an already-dead PID silently does
-      // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
-      if (startJfr && pidStringRef.get() != null) {
-        try {
-          Thread.sleep(1500L);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-        try {
-          ProcessBuilder jcmdPb;
-          String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
-          if (jfrFile != null) {
-            jcmdPb =
-                new ProcessBuilder(
-                    jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
-          } else {
-            jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
-          }
-          Process jcmdProcess = jcmdPb.start();
-          // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
-          // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
-          // hang the whole test run indefinitely.
-          if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
-            jcmdProcess.destroyForcibly();
-          }
-        } catch (Exception e) {
-          e.printStackTrace(System.err);
-        }
-      }
-
-      // Signal the target app to shut down
-      pw.println("done");
-      pw.flush();
-
-      // Wait for the target process to exit gracefully
-      if (!p.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Target process did not exit in time, destroying.");
-        p.destroyForcibly();
-      }
-
-      // Now wait for the client process (should exit quickly once target is gone)
-      if (!client.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Client process did not exit in time, destroying.");
-        client.destroyForcibly();
-      }
-
-      ret.set(client.isAlive() ? -1 : client.exitValue());
-
-      outT.join(5000);
-      errT.join(5000);
+    if (pid == null) {
+      throw notReady(p, targetTail, outT, errT);
     }
+    System.out.println("Target process ready: " + pid);
+    ensureBTracePort();
+    if (attachDelayMs > 0) {
+      try {
+        Thread.sleep(attachDelayMs);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+    }
+
+    Process client = attachOneliner(pid, oneliner, cmdArgs, completion, stdout, stderr);
+
+    System.out.println("Detached.");
+
+    // If JFR was enabled, dump the recording while the target is still guaranteed alive.
+    // This MUST happen before the process is signaled to shut down and potentially
+    // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
+    // dumponexit=true never fires, and dumping against an already-dead PID silently does
+    // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
+    if (startJfr && pidStringRef.get() != null) {
+      try {
+        Thread.sleep(1500L);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+      try {
+        ProcessBuilder jcmdPb;
+        String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
+        if (jfrFile != null) {
+          jcmdPb =
+              new ProcessBuilder(
+                  jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
+        } else {
+          jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
+        }
+        Process jcmdProcess = jcmdPb.start();
+        // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
+        // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
+        // hang the whole test run indefinitely.
+        if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
+          jcmdProcess.destroyForcibly();
+        }
+      } catch (Exception e) {
+        e.printStackTrace(System.err);
+      }
+    }
+
+    // Signal the target app to shut down
+    pw.println("done");
+    pw.flush();
+
+    // Wait for the target process to exit gracefully
+    if (!p.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Target process did not exit in time, destroying.");
+      p.destroyForcibly();
+    }
+
+    // Now wait for the client process (should exit quickly once target is gone)
+    if (!client.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Client process did not exit in time, destroying.");
+      client.destroyForcibly();
+    }
+
+    ret.set(client.isAlive() ? -1 : client.exitValue());
+
+    outT.join(5000);
+    errT.join(5000);
 
     // Allow a brief grace period for any final output to flush before validation
     try {
@@ -662,6 +666,12 @@ public abstract class RuntimeTest {
 
               } catch (Exception e) {
                 e.printStackTrace(System.err);
+              } finally {
+                // Only "ready:" or the end of the target's stdout ends the wait. A JVM note on
+                // stderr, such as "Picked up JDK_JAVA_OPTIONS", comes before "ready:" and must not
+                // start the attach without a pid. Releasing here, after any "ready:" line was
+                // recorded, cannot lose that line the way a separate exit waiter could.
+                testAppLatch.countDown();
               }
             },
             "STDOUT Reader");
@@ -701,81 +711,79 @@ public abstract class RuntimeTest {
 
     outT.start();
     errT.start();
-    // Only "ready:" or the target's exit ends the wait: a JVM note on stderr, such as "Picked up
-    // JDK_JAVA_OPTIONS", comes before "ready:" and must not start the attach without a pid.
-    releaseWhenExited(p, testAppLatch);
 
     testAppLatch.await();
     String pid = pidStringRef.get();
-    if (pid != null) {
-      System.out.println("Target process ready: " + pid);
-      ensureBTracePort();
-      if (attachDelayMs > 0) {
-        try {
-          Thread.sleep(attachDelayMs);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-      }
-
-      Process client = attach(pid, testScript, cmdArgs, completion, stdout, stderr);
-
-      System.out.println("Detached.");
-
-      // If JFR was enabled, dump the recording while the target is still guaranteed alive.
-      // This MUST happen before the process is signaled to shut down and potentially
-      // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
-      // dumponexit=true never fires, and dumping against an already-dead PID silently does
-      // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
-      if (startJfr && pidStringRef.get() != null) {
-        try {
-          Thread.sleep(1500L);
-        } catch (InterruptedException ie) {
-          Thread.currentThread().interrupt();
-        }
-        try {
-          ProcessBuilder jcmdPb;
-          String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
-          if (jfrFile != null) {
-            jcmdPb =
-                new ProcessBuilder(
-                    jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
-          } else {
-            jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
-          }
-          Process jcmdProcess = jcmdPb.start();
-          // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
-          // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
-          // hang the whole test run indefinitely.
-          if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
-            jcmdProcess.destroyForcibly();
-          }
-        } catch (Exception ignore) {
-          // best effort
-        }
-      }
-
-      // Signal the target app to shut down
-      pw.println("done");
-      pw.flush();
-
-      // Wait for the target process to exit gracefully
-      if (!p.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Target process did not exit in time, destroying.");
-        p.destroyForcibly();
-      }
-
-      // Now wait for the client process (should exit quickly once target is gone)
-      if (!client.waitFor(10, TimeUnit.SECONDS)) {
-        System.out.println("Client process did not exit in time, destroying.");
-        client.destroyForcibly();
-      }
-
-      ret.set(client.isAlive() ? -1 : client.exitValue());
-
-      outT.join(5000);
-      errT.join(5000);
+    if (pid == null) {
+      throw notReady(p, targetTail, outT, errT);
     }
+    System.out.println("Target process ready: " + pid);
+    ensureBTracePort();
+    if (attachDelayMs > 0) {
+      try {
+        Thread.sleep(attachDelayMs);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+    }
+
+    Process client = attach(pid, testScript, cmdArgs, completion, stdout, stderr);
+
+    System.out.println("Detached.");
+
+    // If JFR was enabled, dump the recording while the target is still guaranteed alive.
+    // This MUST happen before the process is signaled to shut down and potentially
+    // force-killed below -- destroyForcibly() bypasses JVM shutdown hooks entirely, so
+    // dumponexit=true never fires, and dumping against an already-dead PID silently does
+    // nothing, leaving a 0-byte JFR file (see the investigation doc for the observed failure).
+    if (startJfr && pidStringRef.get() != null) {
+      try {
+        Thread.sleep(1500L);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+      }
+      try {
+        ProcessBuilder jcmdPb;
+        String jcmdExe = Paths.get(testJavaHome, "bin", "jcmd").toString();
+        if (jfrFile != null) {
+          jcmdPb =
+              new ProcessBuilder(
+                  jcmdExe, pidStringRef.get(), "JFR.dump", "name=1", "filename=" + jfrFile);
+        } else {
+          jcmdPb = new ProcessBuilder(jcmdExe, pidStringRef.get(), "JFR.dump", "name=1");
+        }
+        Process jcmdProcess = jcmdPb.start();
+        // jcmd attaches to the target JVM's own Attach Listener thread, which BTrace's own
+        // attach may have left stuck -- bound the wait so a jammed attach mechanism can never
+        // hang the whole test run indefinitely.
+        if (!jcmdProcess.waitFor(10, TimeUnit.SECONDS)) {
+          jcmdProcess.destroyForcibly();
+        }
+      } catch (Exception ignore) {
+        // best effort
+      }
+    }
+
+    // Signal the target app to shut down
+    pw.println("done");
+    pw.flush();
+
+    // Wait for the target process to exit gracefully
+    if (!p.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Target process did not exit in time, destroying.");
+      p.destroyForcibly();
+    }
+
+    // Now wait for the client process (should exit quickly once target is gone)
+    if (!client.waitFor(10, TimeUnit.SECONDS)) {
+      System.out.println("Client process did not exit in time, destroying.");
+      client.destroyForcibly();
+    }
+
+    ret.set(client.isAlive() ? -1 : client.exitValue());
+
+    outT.join(5000);
+    errT.join(5000);
 
     // Allow a brief grace period for any final output to flush before validation
     try {
@@ -1070,6 +1078,10 @@ public abstract class RuntimeTest {
 
                 } catch (Exception e) {
                   e.printStackTrace(System.err);
+                } finally {
+                  // Released after any "ready:" line was recorded, when stdout ends with the
+                  // target or the reader fails; see testDynamic.
+                  testAppLatch.countDown();
                 }
               },
               "STDOUT Reader");
@@ -1105,21 +1117,6 @@ public abstract class RuntimeTest {
 
       outT.start();
       errT.start();
-
-      Thread exitT =
-          new Thread(
-              () -> {
-                try {
-                  process.waitFor();
-                } catch (InterruptedException e) {
-                  Thread.currentThread().interrupt();
-                } finally {
-                  testAppLatch.countDown();
-                }
-              },
-              "Target Process Waiter");
-      exitT.setDaemon(true);
-      exitT.start();
     }
 
     /**
@@ -1562,21 +1559,26 @@ public abstract class RuntimeTest {
     return null;
   }
 
-  private static void releaseWhenExited(Process target, CountDownLatch latch) {
-    Thread waiter =
-        new Thread(
-            () -> {
-              try {
-                target.waitFor();
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              } finally {
-                latch.countDown();
-              }
-            },
-            "Target Process Waiter");
-    waiter.setDaemon(true);
-    waiter.start();
+  /**
+   * The failure for a target whose stdout ended, or whose stdout reader failed, before "ready:".
+   * Validating instead would see empty output, which passes any check that only looks for the
+   * absence of errors.
+   */
+  private static AssertionError notReady(Process target, OutputTail targetTail, Thread... readers)
+      throws InterruptedException {
+    String state;
+    if (target.waitFor(5, TimeUnit.SECONDS)) {
+      state = "it exited with code " + target.exitValue();
+    } else {
+      state = "its output could not be read; it was destroyed";
+      target.destroyForcibly();
+    }
+    for (Thread reader : readers) {
+      reader.join(5000); // the last lines, such as a launcher error, may still be unread
+    }
+    AssertionError failure = new AssertionError("The target did not report ready: " + state);
+    targetTail.attachTo(failure);
+    return failure;
   }
 
   private Process attach(

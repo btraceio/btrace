@@ -794,7 +794,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
             // Collect CALL AFTER probes for this <init> (BEFORE on constructors is always skipped).
             List<ProbeHandler> callAfterHandlers = new ArrayList<>();
             if (!callHandlers.isEmpty()) {
-              for (ProbeHandler ph : filterForCall(callHandlers, nii)) {
+              for (ProbeHandler ph : filterForCall(callHandlers, nii, loader)) {
                 if (ph.om.getLocation().getWhere() == Where.AFTER
                     && canEmitCallProbe(ph, nii, loader)) {
                   callAfterHandlers.add(ph);
@@ -840,7 +840,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         }
 
         if (!callHandlers.isEmpty() && ce instanceof InvokeInstruction ii) {
-          List<ProbeHandler> matchedCallHandlers = filterForCall(callHandlers, ii);
+          List<ProbeHandler> matchedCallHandlers = filterForCall(callHandlers, ii, loader);
           if (!matchedCallHandlers.isEmpty()) {
             List<ProbeHandler> emittableBefore = new ArrayList<>();
             List<ProbeHandler> emittableAfter = new ArrayList<>();
@@ -1659,7 +1659,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         nameMatch = pattern.equals(methodName);
       }
       if (!nameMatch) continue;
-      if (!typeMatches(ph.om.getType(), methodDesc, loader, ph.om.isExactTypeMatch())) continue;
+      if (!ProbeTypeDeclarations.matches(ph.om, ph.om.getType(), methodDesc, loader)) continue;
       if (result == null) result = new ArrayList<>();
       result.add(ph);
     }
@@ -1726,24 +1726,8 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
         om.isExactTypeMatch());
   }
 
-  private static boolean typeMatches(
-      String declaration, String descriptor, ClassLoader loader, boolean exactTypeMatch) {
-    if (declaration == null || declaration.isEmpty()) return true;
-    try {
-      String declaredDescriptor = TypeUtils.declarationToDescriptor(declaration);
-      Type[] declaredArgs = Type.getArgumentTypes(declaredDescriptor);
-      Type[] methodArgs = Type.getArgumentTypes(descriptor);
-      Type declaredReturn = Type.getReturnType(declaredDescriptor);
-      Type methodReturn = Type.getReturnType(descriptor);
-      return InstrumentUtils.isAssignable(declaredReturn, methodReturn, loader, exactTypeMatch)
-          && InstrumentUtils.isAssignable(declaredArgs, methodArgs, loader, exactTypeMatch);
-    } catch (IllegalArgumentException e) {
-      log.debug("ClassFileApiBackend: skipping invalid type declaration '{}'", declaration);
-      return false;
-    }
-  }
-
-  private static List<ProbeHandler> filterForCall(List<ProbeHandler> handlers, InvokeInstruction ii) {
+  private static List<ProbeHandler> filterForCall(
+      List<ProbeHandler> handlers, InvokeInstruction ii, ClassLoader loader) {
     List<ProbeHandler> result = null;
     String owner = ii.owner().asInternalName().replace('/', '.');
     String name = ii.name().stringValue();
@@ -1752,7 +1736,7 @@ public final class ClassFileApiBackend implements InstrumentationBackend {
       Location loc = ph.om.getLocation();
       if (!matches(loc.getClazz(), owner)) continue;
       if (!matches(loc.getMethod(), name)) continue;
-      if (!matches(loc.getType(), desc)) continue;
+      if (!ProbeTypeDeclarations.matches(ph.om, loc.getType(), desc, loader)) continue;
       if (result == null) result = new ArrayList<>();
       result.add(ph);
     }

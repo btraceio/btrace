@@ -112,6 +112,12 @@ public @interface Location {
    * An example is {@code "int (java.lang.String, long)"}. An empty value matches any signature.
    * Whether subtypes match is decided by {@link OnMethod#exactTypeMatch()}.
    *
+   * <p>A varargs parameter is written {@code java.lang.Object...} or {@code java.lang.Object[]}.
+   * The signature can also be a JVM method descriptor, {@code "(I)V"}, which matches exactly that
+   * type, or a regular expression between slashes that matches whole descriptors, {@code
+   * "/\\(I.*\\)V/"}. A malformed signature matches no method, and the agent logs one warning for
+   * the handler.
+   *
    * @return the signature of the called method; empty by default, which matches any signature
    */
   String type() default "";

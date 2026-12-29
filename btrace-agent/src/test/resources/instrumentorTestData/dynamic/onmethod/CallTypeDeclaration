@@ -1,0 +1,48 @@
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L1
+LDC "varargs"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$CallTypeDeclaration$beforeVarargs(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/CallTypeDeclaration"
+]
+L1
+FRAME FULL [resources/VarargsTarget] [resources/VarargsTarget [Ljava/lang/Object;]
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L2
+LDC "varargs"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$CallTypeDeclaration$byDescriptor(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/CallTypeDeclaration"
+]
+L2
+LINENUMBER 27 L2
+FRAME SAME
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L3
+LDC "plain"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$CallTypeDeclaration$byRegex(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/CallTypeDeclaration"
+]
+L3
+FRAME FULL [resources/VarargsTarget] [resources/VarargsTarget java/lang/String]
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L4
+LDC "plain"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$CallTypeDeclaration$afterPlain(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/CallTypeDeclaration"
+]
+L4
+LINENUMBER 28 L4
+FRAME SAME
+L5
+LOCALVARIABLE this Lresources/VarargsTarget; L0 L5 0

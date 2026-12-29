@@ -319,7 +319,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -350,7 +350,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTargetVoid");
-    location.setType("()V");
+    location.setType("void ()");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -524,7 +524,7 @@ class ClassFileApiBackendTest {
     callLocation.setWhere(Where.BEFORE);
     callLocation.setClazz("com.example.Target");
     callLocation.setMethod("callTargetVoid");
-    callLocation.setType("()V");
+    callLocation.setType("void ()");
     BTraceProbe callProbe =
         buildStubProbe(
             "com/example/CallTrace", "com.example.Target", "doWork", callLocation, "()V");
@@ -1628,7 +1628,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace", "com.example.Target", "callTopLevel", location, "()V");
@@ -1652,7 +1652,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1681,7 +1681,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1705,7 +1705,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1744,7 +1744,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTargetStatic");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1778,7 +1778,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTargetStatic");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1806,7 +1806,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("java.util.ArrayList");
     location.setMethod("size");
-    location.setType("()I");
+    location.setType("int ()");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1840,7 +1840,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1868,7 +1868,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1896,7 +1896,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.AFTER);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1930,7 +1930,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.AFTER);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -1968,7 +1968,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.AFTER);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -2000,7 +2000,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.AFTER);
     location.setClazz("com.example.Target");
     location.setMethod("callTargetVoid");
-    location.setType("()V");
+    location.setType("void ()");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace",
@@ -2028,7 +2028,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.AFTER);
     location.setClazz("com.example.Target");
     location.setMethod("callTarget");
-    location.setType("(Ljava/lang/String;J)J");
+    location.setType("long (java.lang.String, long)");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace", "com.example.Target", "callTopLevel", location, "()V");
@@ -2052,7 +2052,7 @@ class ClassFileApiBackendTest {
     location.setWhere(Where.BEFORE);
     location.setClazz("com.example.Target");
     location.setMethod("<init>");
-    location.setType("()V");
+    location.setType("void ()");
     BTraceProbe probe =
         buildStubProbe(
             "com/example/MyTrace", "com.example.Target", "callTopLevel", location, "()V");

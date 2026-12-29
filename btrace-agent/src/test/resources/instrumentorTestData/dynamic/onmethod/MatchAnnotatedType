@@ -1,0 +1,22 @@
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L0
+LDC "text"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$MatchAnnotatedType$byName(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/MatchAnnotatedType"
+]
+FRAME SAME
+MAXSTACK = 1
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L0
+LDC "number"
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$MatchAnnotatedType$byRegex(Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/MatchAnnotatedType"
+]
+FRAME SAME
+MAXSTACK = 1

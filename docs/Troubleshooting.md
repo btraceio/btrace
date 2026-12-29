@@ -464,6 +464,9 @@ public static void onError(Throwable t) {
             method = "process",
             type = "void (java.lang.String, int)")
    ```
+   If the agent log says `Probe handler <name> matches no method, its type "..." is malformed`,
+   correct the `type`: it takes the return type and the parameter types only, with no method name,
+   parameter names or type arguments.
 
 ## Performance Issues
 
