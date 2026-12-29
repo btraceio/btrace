@@ -561,12 +561,15 @@ public class BTraceFunctionalTests extends RuntimeTest {
         "resources.TypeDeclarationTarget",
         "btrace/TypeDeclarationTest.class",
         null,
-        Completion.untilContains("varargs matched", "call type matched", "plain matched"),
+        Completion.untilContains(
+            "varargs matched", "call type matched", "annotated plain", "plain matched"),
         new ResultValidator() {
           @Override
           public void validate(String stdout, String stderr, int retcode, String jfrFile) {
             assertTrue(stdout.contains("varargs matched"), "varargs type not matched:\n" + stdout);
             assertTrue(stdout.contains("call type matched"), "call type not matched:\n" + stdout);
+            assertTrue(stdout.contains("annotated plain"), "annotated not matched:\n" + stdout);
+            assertFalse(stdout.contains("annotated varargs"), "type ignored:\n" + stdout);
             assertTrue(stdout.contains("plain matched"), "other handler broken:\n" + stdout);
             assertFalse(stdout.contains("malformed matched"), "malformed type matched:\n" + stdout);
             String warning = "Probe handler onMalformed matches no method";

@@ -22,6 +22,7 @@ import io.btrace.core.annotations.BTrace;
 import io.btrace.core.annotations.Kind;
 import io.btrace.core.annotations.Location;
 import io.btrace.core.annotations.OnMethod;
+import io.btrace.core.annotations.ProbeMethodName;
 
 /** One varargs type declaration, one malformed one, and a handler that must work regardless. */
 @BTrace
@@ -45,6 +46,14 @@ public class TypeDeclarationTest {
               type = "void (java.lang.Object...)"))
   public static void onVarargsCall() {
     println("call type matched");
+  }
+
+  @OnMethod(
+      clazz = "resources.TypeDeclarationTarget",
+      method = "@java.lang.Deprecated",
+      type = "void (java.lang.String)")
+  public static void onAnnotated(@ProbeMethodName String method) {
+    println(strcat("annotated ", method));
   }
 
   // No parameter list. The handler is compared with every method of the class.

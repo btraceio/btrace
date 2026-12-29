@@ -229,6 +229,26 @@ public class BackendParityTest extends InstrumentorTestBase {
     }
   }
 
+  /** ASM only: the ClassFile API backend does not match methods by annotation. */
+  @Test
+  void annotatedMethodsMustHaveTheDeclaredType() throws Exception {
+    Outcome outcome =
+        run(
+            new AsmInstrumentationBackend(),
+            "onmethod/MatchAnnotatedType",
+            "AnnotatedTarget",
+            false);
+    assertNull(outcome.failure);
+    List<String> calls = new ArrayList<>();
+    for (String event : outcome.events) {
+      if (event.matches("(byName|byRegex|malformed)\\(.*")) {
+        calls.add(event);
+      }
+    }
+    Collections.sort(calls);
+    assertEquals(Arrays.asList("byName(\"text\")", "byRegex(\"number\")"), calls);
+  }
+
   private static List<InstrumentationBackend> bothBackends() {
     return Arrays.asList(new AsmInstrumentationBackend(), classFileApiBackend());
   }

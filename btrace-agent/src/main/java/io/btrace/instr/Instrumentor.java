@@ -128,7 +128,9 @@ public class Instrumentor extends ClassVisitor {
 
     for (OnMethod om : applicableOnMethods) {
       if (om.isMethodAnnotationMatcher()) {
-        annotationMatchers.add(om);
+        if (ProbeTypeDeclarations.matches(om, om.getType(), desc, cl)) {
+          annotationMatchers.add(om);
+        }
         continue;
       }
       String methodName = om.getMethod();

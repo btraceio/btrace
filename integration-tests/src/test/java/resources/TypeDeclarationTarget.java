@@ -35,8 +35,10 @@ public class TypeDeclarationTarget extends TestApp {
     }
   }
 
+  @Deprecated
   void varargs(Object... values) {}
 
+  @Deprecated
   void plain(String value) {}
 
   @Override
