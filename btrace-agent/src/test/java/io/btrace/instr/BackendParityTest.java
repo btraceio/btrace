@@ -16,11 +16,16 @@
  */
 package io.btrace.instr;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.btrace.core.SharedSettings;
 import io.btrace.core.annotations.Sampled;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandle;
@@ -141,6 +146,61 @@ public class BackendParityTest extends InstrumentorTestBase {
                 + (fixed.isEmpty()
                     ? ""
                     : "Listed in " + KNOWN_DIFFERENCES + " but no longer different: " + fixed));
+  }
+
+  /** A varargs declaration, {@code "void (java.lang.Object...)"}, matches in both backends. */
+  @Test
+  void varargsDeclarationMatchesInBothBackends() throws Exception {
+    for (InstrumentationBackend backend : bothBackends()) {
+      Outcome outcome = run(backend, "onmethod/ArgsVarargsType", "VarargsTarget", false);
+      String name = backend.getClass().getSimpleName();
+      assertNull(outcome.failure, name);
+      assertTrue(
+          outcome.events.contains("varargs(<target instance>, Object[1])"),
+          () -> name + " did not call the handler: " + outcome.events);
+    }
+  }
+
+  /**
+   * A malformed declaration logs one WARN for its handler, though the handler is compared with
+   * every method of the class, matches nothing, and leaves the other handler of the probe working.
+   */
+  @Test
+  void malformedDeclarationWarnsOnceAndMatchesNothing() throws Exception {
+    for (InstrumentationBackend backend : bothBackends()) {
+      String name = backend.getClass().getSimpleName();
+      ByteArrayOutputStream captured = new ByteArrayOutputStream();
+      PrintStream stderr = System.err;
+      Outcome outcome;
+      System.setErr(new PrintStream(captured, true, "UTF-8"));
+      try {
+        outcome = run(backend, "onmethod/MalformedTypeDeclaration", "VarargsTarget", false);
+      } finally {
+        System.setErr(stderr);
+      }
+      String log = new String(captured.toByteArray(), StandardCharsets.UTF_8);
+      List<String> warnings = new ArrayList<>();
+      for (String line : log.split("\\R")) {
+        if (line.contains("WARN") && line.contains("Probe handler malformed matches no method")) {
+          warnings.add(line);
+        }
+      }
+      assertEquals(1, warnings.size(), () -> name + " logged:\n" + log);
+      assertTrue(
+          warnings.get(0).contains("'void varargs' is not a type name"),
+          () -> name + ": " + warnings.get(0));
+      assertNull(outcome.failure, name);
+      assertFalse(
+          outcome.events.stream().anyMatch(e -> e.startsWith("malformed(")),
+          () -> name + " called the malformed handler: " + outcome.events);
+      assertTrue(
+          outcome.events.contains("plain(<target instance>, \"a\")"),
+          () -> name + " did not call the other handler: " + outcome.events);
+    }
+  }
+
+  private static List<InstrumentationBackend> bothBackends() {
+    return Arrays.asList(new AsmInstrumentationBackend(), classFileApiBackend());
   }
 
   private Outcome run(InstrumentationBackend backend, String trace, String target, boolean trusted)

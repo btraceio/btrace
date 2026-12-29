@@ -55,6 +55,8 @@ public class OnMethodInstrumenterTest extends InstrumentorTestBase {
     targetClassMap.put("issues/BTRACE256", "issues/BTRACE256");
     targetClassMap.put("issues/TezSplitter", "classdata/TezSplitter");
     targetClassMap.put("issues/InterestingVarsTest", "InterestingVarsClass");
+    targetClassMap.put("onmethod/ArgsVarargsType", "VarargsTarget");
+    targetClassMap.put("onmethod/MalformedTypeDeclaration", "VarargsTarget");
 
     verifyFlagMap.put("issues/TezSplitter", Boolean.FALSE);
     verifyFlagMap.put("ServicesTest", Boolean.FALSE);

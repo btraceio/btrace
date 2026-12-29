@@ -141,11 +141,12 @@ public class Instrumentor extends ClassVisitor {
         methodName = om.getTargetName(); // match just the same-named method
       }
 
-      if (methodName.equals(name) && typeMatches(om.getType(), desc, om.isExactTypeMatch())) {
+      if (methodName.equals(name) && typeMatches(om, om.getType(), desc, om.isExactTypeMatch())) {
         appliedOnMethods.add(om);
       } else if (regexMatch) {
         try {
-          if (name.matches(methodName) && typeMatches(om.getType(), desc, om.isExactTypeMatch())) {
+          if (name.matches(methodName)
+              && typeMatches(om, om.getType(), desc, om.isExactTypeMatch())) {
             appliedOnMethods.add(om);
           }
         } catch (PatternSyntaxException pse) {
@@ -571,7 +572,7 @@ public class Instrumentor extends ClassVisitor {
                 generatingCode = true;
                 if (matches(localClassName, cOwner.replace('/', '.'))
                     && matches(localMethodName, cName)
-                    && typeMatches(loc.getType(), cDesc, om.isExactTypeMatch())) {
+                    && typeMatches(om, loc.getType(), cDesc, om.isExactTypeMatch())) {
 
                   /*
                    * Generate a synthetic method id for the method call.
@@ -667,7 +668,7 @@ public class Instrumentor extends ClassVisitor {
           private void onAfterMatchingCall(int opcode, String cOwner, String cName, String cDesc) {
             if (matches(localClassName, cOwner.replace('/', '.'))
                 && matches(localMethodName, cName)
-                && typeMatches(loc.getType(), cDesc, om.isExactTypeMatch())) {
+                && typeMatches(om, loc.getType(), cDesc, om.isExactTypeMatch())) {
 
               int parentMid = MethodID.getMethodId(className, name, desc);
               int mid = MethodID.getMethodId("c$" + parentMid + "$" + cOwner, cName, cDesc);
@@ -1931,12 +1932,15 @@ public class Instrumentor extends ClassVisitor {
     }
   }
 
-  private boolean typeMatches(String decl, String desc, boolean exactTypeMatch) {
+  private boolean typeMatches(OnMethod om, String decl, String desc, boolean exactTypeMatch) {
     // empty type declaration matches any method signature
     if (decl.isEmpty()) {
       return true;
     } else {
-      String d = TypeUtils.declarationToDescriptor(decl);
+      String d = ProbeTypeDeclarations.toDescriptorOrNull(om, decl);
+      if (d == null) {
+        return false;
+      }
       Type[] argTypesLeft = Type.getArgumentTypes(d);
       Type[] argTypesRight = Type.getArgumentTypes(desc);
       Type retTypeLeft = Type.getReturnType(d);

@@ -1,0 +1,12 @@
+INVOKESTATIC io/btrace/core/LinkingFlag.get ()I
+IFNE L0
+ALOAD 0
+ALOAD 1
+INVOKEDYNAMIC $btrace$io$btrace$runtime$auxiliary$MalformedTypeDeclaration$plain(Ljava/lang/Object;Ljava/lang/String;)V [
+// handle kind 0x6 : INVOKESTATIC
+io/btrace/runtime/IndyDispatcher.bootstrap(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;
+// arguments:
+"io/btrace/runtime/auxiliary/MalformedTypeDeclaration"
+]
+FRAME SAME
+MAXSTACK = 2
