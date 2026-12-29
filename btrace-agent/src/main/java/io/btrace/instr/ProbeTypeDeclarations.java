@@ -20,15 +20,18 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads the method type declarations of probe handlers, such as {@code "void (int,
- * java.lang.Object...)"}, for both instrumentation backends. A declaration that cannot name any
- * method type matches nothing: it must neither abort the instrumentation of the class nor go
- * unnoticed, so it is logged as a warning.
+ * Reads the method type declarations of probe handlers for both instrumentation backends. One is
+ * written like Java source, {@code "void (int, java.lang.Object...)"}, as a method descriptor,
+ * {@code "(I[Ljava/lang/Object;)V"}, or as a regular expression that matches whole descriptors,
+ * {@code "/\\(I.*\\)V/"}. A descriptor stands for exactly that type, without subtypes. A
+ * declaration that cannot name any method type matches nothing: it must neither abort the
+ * instrumentation of the class nor go unnoticed, so it is logged as a warning.
  */
 final class ProbeTypeDeclarations {
   private static final Logger log = LoggerFactory.getLogger(ProbeTypeDeclarations.class);
@@ -41,6 +44,12 @@ final class ProbeTypeDeclarations {
    * far more likely a parameter name or type arguments.
    */
   private static final Pattern NOT_A_CLASS_NAME = Pattern.compile("^$|[\\s<>(\\[\\]]|^/|//|/$");
+
+  /** A descriptor's field type; no Java declaration has the form of a whole descriptor. */
+  private static final String FIELD_TYPE = "\\[*+(?:[ZBCSIJFD]|L[^.;\\[]++;)";
+
+  private static final Pattern DESCRIPTOR =
+      Pattern.compile("\\((?:" + FIELD_TYPE + ")*+\\)(?:V|" + FIELD_TYPE + ")");
 
   /** Handlers already warned about: a declaration is compared with every candidate method. */
   private static final Set<OnMethod> reported =
@@ -56,6 +65,17 @@ final class ProbeTypeDeclarations {
       OnMethod handler, String declaration, String descriptor, ClassLoader loader) {
     if (declaration == null || declaration.isEmpty()) {
       return true;
+    }
+    if (DESCRIPTOR.matcher(declaration).matches()) {
+      return declaration.equals(descriptor);
+    }
+    if (declaration.length() > 1 && declaration.startsWith("/") && declaration.endsWith("/")) {
+      try {
+        return descriptor.matches(declaration.substring(1, declaration.length() - 1));
+      } catch (PatternSyntaxException e) {
+        reportMalformed(handler, declaration, e);
+        return false;
+      }
     }
     String declared = toDescriptorOrNull(handler, declaration);
     if (declared == null) {
@@ -76,14 +96,19 @@ final class ProbeTypeDeclarations {
     try {
       return toDescriptor(declaration);
     } catch (IllegalArgumentException e) {
-      if (reported.add(handler)) {
-        log.warn(
-            "Probe handler {} matches no method, its type \"{}\" is malformed: {}",
-            handler.getTargetName(),
-            declaration,
-            e.getMessage());
-      }
+      reportMalformed(handler, declaration, e);
       return null;
+    }
+  }
+
+  private static void reportMalformed(
+      OnMethod handler, String declaration, IllegalArgumentException e) {
+    if (reported.add(handler)) {
+      log.warn(
+          "Probe handler {} matches no method, its type \"{}\" is malformed: {}",
+          handler.getTargetName(),
+          declaration,
+          e.getMessage());
     }
   }
 
@@ -91,7 +116,7 @@ final class ProbeTypeDeclarations {
     // Text after the parameter list, such as "throws ..." or a final ';', has no meaning
     int close = declaration.indexOf(')');
     if ((close < 0 ? declaration : declaration.substring(0, close)).indexOf(';') >= 0) {
-      throw new IllegalArgumentException("it takes Java type names, not descriptors");
+      throw new IllegalArgumentException("it mixes Java type names and descriptors");
     }
     String descriptor = TypeUtils.declarationToDescriptor(varargsAsArray(declaration));
     for (Type parameter : Type.getArgumentTypes(descriptor)) {

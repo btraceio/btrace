@@ -87,6 +87,30 @@ class ProbeTypeDeclarationsTest {
     assertNull(descriptor(declaration));
   }
 
+  /** Descriptors name exactly one method type; a regular expression must cover the descriptor. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "(I)V                     | (I)V                     | true",
+        "(I[[JLa/b/C$D;)[La/E;    | (I[[JLa/b/C$D;)[La/E;    | true",
+        "(I)V                     | (J)V                     | false",
+        "(Ljava/lang/Object;)V    | (Ljava/lang/String;)V    | false",
+        "/\\(I.*\\)V/               | (IJ)V                    | true",
+        "/\\(I.*/                  | (J)V                     | false",
+        "/I/                      | (I)V                     | false",
+        "/(/                      | (I)V                     | false",
+        "/                        | (I)V                     | false",
+        "(int)                    | (I)V                     | false",
+        "(I                       | (I)V                     | false",
+        "void (java.lang.Object)  | (Ljava/lang/String;)V    | true",
+      })
+  void descriptorsAndPatterns(String declaration, String descriptor, boolean expected) {
+    OnMethod handler = new OnMethod();
+    ClassLoader loader = getClass().getClassLoader();
+    assertEquals(expected, ProbeTypeDeclarations.matches(handler, declaration, descriptor, loader));
+  }
+
   @Test
   void handlerWithoutNameDoesNotThrow() {
     assertNull(ProbeTypeDeclarations.toDescriptorOrNull(new OnMethod(), "void"));

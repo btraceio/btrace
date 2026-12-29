@@ -63,9 +63,10 @@ Primary annotation for method instrumentation.
 ```
 
 `type` is the return type and the parameter types, without the method name or parameter names. Write
-a varargs parameter as `java.lang.Object...` or `java.lang.Object[]`. A malformed `type` matches no
-method, and the agent logs one warning for the handler. The `type` of a `Kind.CALL` `@Location` is
-written the same way.
+a varargs parameter as `java.lang.Object...` or `java.lang.Object[]`. `type` can also be a JVM method
+descriptor, `"(I)V"`, which matches exactly that type (no subtypes), or a regular expression over the
+whole descriptor, `"/\\(I.*\\)V/"`. A malformed `type` matches no method, and the agent logs one warning
+for the handler. The `type` of a `Kind.CALL` `@Location` is written the same way.
 
 ### @OnTimer
 Execute periodically.

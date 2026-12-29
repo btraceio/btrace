@@ -217,12 +217,19 @@ public class BackendParityTest extends InstrumentorTestBase {
       assertNull(outcome.failure, name);
       List<String> calls = new ArrayList<>();
       for (String event : outcome.events) {
-        if (event.matches("(beforeVarargs|afterPlain|malformed)\\(.*")) {
+        if (event.matches("(beforeVarargs|afterPlain|byDescriptor|byRegex|malformed)\\(.*")) {
           calls.add(event);
         }
       }
+      Collections.sort(calls);
       assertEquals(
-          Arrays.asList("beforeVarargs(\"varargs\")", "afterPlain(\"plain\")"), calls, name);
+          Arrays.asList(
+              "afterPlain(\"plain\")",
+              "beforeVarargs(\"varargs\")",
+              "byDescriptor(\"varargs\")",
+              "byRegex(\"plain\")"),
+          calls,
+          name);
       String warning = "Probe handler malformed matches no method";
       assertTrue(log.contains(warning), () -> name + " logged:\n" + log);
       assertEquals(log.indexOf(warning), log.lastIndexOf(warning), name + " warned twice");

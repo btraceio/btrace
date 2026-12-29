@@ -25,7 +25,10 @@ import io.btrace.core.annotations.OnMethod;
 import io.btrace.core.annotations.TargetMethodOrField;
 import io.btrace.core.annotations.Where;
 
-/** Selects the called method by its type alone: every handler accepts any method name. */
+/**
+ * Selects the called method by its type alone: every handler accepts any method name. One handler
+ * per point, as the backends run several in different orders.
+ */
 @BTrace
 public class CallTypeDeclaration {
   @OnMethod(
@@ -54,6 +57,33 @@ public class CallTypeDeclaration {
               type = "void (java.lang.String)"))
   public static void afterPlain(@TargetMethodOrField String called) {
     println("afterPlain");
+  }
+
+  @OnMethod(
+      clazz = "/.*\\.VarargsTarget/",
+      method = "caller",
+      location =
+          @Location(
+              value = Kind.CALL,
+              where = Where.AFTER,
+              clazz = "/.*\\.VarargsTarget/",
+              method = "/.*/",
+              type = "([Ljava/lang/Object;)V"))
+  public static void byDescriptor(@TargetMethodOrField String called) {
+    println("byDescriptor");
+  }
+
+  @OnMethod(
+      clazz = "/.*\\.VarargsTarget/",
+      method = "caller",
+      location =
+          @Location(
+              value = Kind.CALL,
+              clazz = "/.*\\.VarargsTarget/",
+              method = "/.*/",
+              type = "/.*String;\\)V/"))
+  public static void byRegex(@TargetMethodOrField String called) {
+    println("byRegex");
   }
 
   @OnMethod(
