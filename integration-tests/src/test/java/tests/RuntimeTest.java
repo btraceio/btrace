@@ -47,6 +47,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,6 +56,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.extension.ExtendWith;
 import tests.harness.Completion;
@@ -137,6 +140,9 @@ public abstract class RuntimeTest {
     String agent = System.getProperty("btraceit.coverageAgent", "");
     return agent.isEmpty() ? Collections.emptyList() : Collections.singletonList(agent);
   }
+
+  /** Every target and client JVM the current test started; a timed-out test may still add to it. */
+  private final Queue<Process> startedProcesses = new ConcurrentLinkedQueue<>();
 
   protected boolean attachDebugger = false;
   protected String targetExtensionPath;
@@ -308,6 +314,34 @@ public abstract class RuntimeTest {
     }
   }
 
+  /** Registers a JVM this test started, for stall dumps and for {@link #destroyLeftovers()}. */
+  private TargetRegistry.Handle registerProcess(Process process, String label, String jcmdPath) {
+    startedProcesses.add(process);
+    return TargetRegistry.register(process, label, jcmdPath);
+  }
+
+  /**
+   * Destroys the target and client JVMs that a test left running, usually because it threw before
+   * its own shutdown code. They would otherwise wait on stdin until the whole test JVM exits, and
+   * disturb the tests that follow.
+   */
+  @AfterEach
+  final void destroyLeftovers() throws InterruptedException {
+    List<Process> leftovers = new ArrayList<>();
+    for (Process process : startedProcesses) {
+      if (process.isAlive()) {
+        leftovers.add(process);
+        process.destroyForcibly();
+      }
+    }
+    startedProcesses.clear();
+    for (Process process : leftovers) {
+      boolean exited = process.waitFor(10, TimeUnit.SECONDS);
+      System.out.println(
+          "[harness] destroyed a JVM the test left running" + (exited ? "" : "; still alive"));
+    }
+  }
+
   protected void reset() {
     permissionsOverride = null;
     debugTestApp = false;
@@ -420,11 +454,11 @@ public abstract class RuntimeTest {
 
     Process p = pb.start();
     TargetRegistry.Handle stallHandle =
-        TargetRegistry.register(p, "testDynamic target", jcmdFor(testJavaHome));
+        registerProcess(p, "testDynamicOneliner target", jcmdFor(testJavaHome));
     PrintWriter pw = new PrintWriter(p.getOutputStream());
 
-    StringBuilder stdout = new StringBuilder();
-    StringBuilder stderr = new StringBuilder();
+    StringBuffer stdout = new StringBuffer();
+    StringBuffer stderr = new StringBuffer();
     AtomicInteger ret = new AtomicInteger(-1);
 
     BufferedReader stdoutReader = new BufferedReader(new InputStreamReader(p.getInputStream()));
@@ -634,11 +668,11 @@ public abstract class RuntimeTest {
 
     Process p = pb.start();
     TargetRegistry.Handle stallHandle =
-        TargetRegistry.register(p, "testDynamicOneliner target", jcmdFor(testJavaHome));
+        registerProcess(p, "testDynamic target", jcmdFor(testJavaHome));
     PrintWriter pw = new PrintWriter(p.getOutputStream());
 
-    StringBuilder stdout = new StringBuilder();
-    StringBuilder stderr = new StringBuilder();
+    StringBuffer stdout = new StringBuffer();
+    StringBuffer stderr = new StringBuffer();
     AtomicInteger ret = new AtomicInteger(-1);
 
     BufferedReader stdoutReader = new BufferedReader(new InputStreamReader(p.getInputStream()));
@@ -861,11 +895,11 @@ public abstract class RuntimeTest {
 
     Process p = pb.start();
     TargetRegistry.Handle stallHandle =
-        TargetRegistry.register(p, "testStartup target", jcmdFor(testJavaHome));
+        registerProcess(p, "testStartup target", jcmdFor(testJavaHome));
     PrintWriter pw = new PrintWriter(p.getOutputStream());
 
-    StringBuilder stdout = new StringBuilder();
-    StringBuilder stderr = new StringBuilder();
+    StringBuffer stdout = new StringBuffer();
+    StringBuffer stderr = new StringBuffer();
     AtomicInteger ret = new AtomicInteger(-1);
 
     AtomicReference<String> pidStringRef = new AtomicReference<>();
@@ -1045,6 +1079,7 @@ public abstract class RuntimeTest {
     private int pid;
     private final CountDownLatch testAppLatch = new CountDownLatch(1);
     private final Process process;
+    private final Thread stderrThread;
     private final StringBuilder startupStderr = new StringBuilder();
     private final StringBuilder stdout = new StringBuilder();
 
@@ -1114,6 +1149,7 @@ public abstract class RuntimeTest {
               },
               "STDERR Reader");
       errT.setDaemon(true);
+      stderrThread = errT;
 
       outT.start();
       errT.start();
@@ -1218,14 +1254,14 @@ public abstract class RuntimeTest {
 
     public int getPid() throws InterruptedException {
       if (!testAppLatch.await(30, TimeUnit.SECONDS)) {
-        throw new IllegalStateException("Target process did not become ready within 30 seconds");
+        throw new IllegalStateException(
+            "Target process did not become ready within 30 seconds: " + capturedOutput());
       }
       if (pid <= 0) {
-        String errors;
-        synchronized (startupStderr) {
-          errors = startupStderr.toString();
-        }
-        throw new IllegalStateException("Target process exited before becoming ready: " + errors);
+        // The end of stdout released the latch; the last stderr lines may still be unread.
+        stderrThread.join(5000);
+        throw new IllegalStateException(
+            "Target process exited before becoming ready: " + capturedOutput());
       }
       return pid;
     }
@@ -1282,7 +1318,7 @@ public abstract class RuntimeTest {
 
     Process target = pb.start();
     TargetRegistry.Handle stallHandle =
-        TargetRegistry.register(target, "TestApp target", jcmdFor(testJavaHome));
+        registerProcess(target, "TestApp target", jcmdFor(testJavaHome));
     return new TestApp(target, debugTestApp, stallHandle);
   }
 
@@ -1330,7 +1366,7 @@ public abstract class RuntimeTest {
     // The btrace client runs in its own JVM; a stall on the client side is the shape this
     // watchdog exists for, so its threads must be dumpable too. No ready: line to parse --
     // TargetRegistry falls back to Process.pid().
-    TargetRegistry.register(p, "runBTrace client", jcmdFor(javaHome));
+    registerProcess(p, "runBTrace client", jcmdFor(javaHome));
 
     AtomicBoolean done = new AtomicBoolean(false);
 
@@ -1454,7 +1490,7 @@ public abstract class RuntimeTest {
   }
 
   public Process runBTrace(
-      String[] args, Completion completion, StringBuilder stdout, StringBuilder stderr)
+      String[] args, Completion completion, StringBuffer stdout, StringBuffer stderr)
       throws Exception {
     List<String> argVals =
         new ArrayList<>(
@@ -1486,7 +1522,7 @@ public abstract class RuntimeTest {
     // The btrace client runs in its own JVM; a stall on the client side is the shape this
     // watchdog exists for, so its threads must be dumpable too. No ready: line to parse --
     // TargetRegistry falls back to Process.pid().
-    TargetRegistry.register(p, "runBTrace client", jcmdFor(javaHome));
+    registerProcess(p, "runBTrace client", jcmdFor(javaHome));
 
     OutputPump.run(
         p,
@@ -1586,8 +1622,8 @@ public abstract class RuntimeTest {
       String trace,
       String[] cmdArgs,
       Completion completion,
-      StringBuilder stdout,
-      StringBuilder stderr)
+      StringBuffer stdout,
+      StringBuffer stderr)
       throws Exception {
     File traceFile = locateTrace(trace);
     String clientClasspath = clientClasspath();
@@ -1641,7 +1677,7 @@ public abstract class RuntimeTest {
     // The btrace client runs in its own JVM; a stall on the client side is the shape this
     // watchdog exists for, so its threads must be dumpable too. No ready: line to parse --
     // TargetRegistry falls back to Process.pid().
-    TargetRegistry.register(p, "attach client", jcmdFor(javaHome));
+    registerProcess(p, "attach client", jcmdFor(javaHome));
 
     boolean completed =
         OutputPump.run(
@@ -1711,8 +1747,8 @@ public abstract class RuntimeTest {
       String oneliner,
       String[] cmdArgs,
       Completion completion,
-      StringBuilder stdout,
-      StringBuilder stderr)
+      StringBuffer stdout,
+      StringBuffer stderr)
       throws Exception {
     List<String> argVals =
         new ArrayList<>(
@@ -1761,7 +1797,7 @@ public abstract class RuntimeTest {
     // The btrace client runs in its own JVM; a stall on the client side is the shape this
     // watchdog exists for, so its threads must be dumpable too. No ready: line to parse --
     // TargetRegistry falls back to Process.pid().
-    TargetRegistry.register(p, "attachOneliner client", jcmdFor(javaHome));
+    registerProcess(p, "attachOneliner client", jcmdFor(javaHome));
 
     boolean completed =
         OutputPump.run(

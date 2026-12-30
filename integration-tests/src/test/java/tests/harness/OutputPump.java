@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The provided {@code stdout}/{@code stderr} builders are live references: the reader threads
  * keep appending to them after {@link #run} returns, so output that arrives slightly after the
  * completion condition is met (or after a timeout) is still captured for the caller's assertions.
+ * The caller may read them meanwhile, hence {@link StringBuffer} and not {@code StringBuilder}.
  */
 public final class OutputPump {
 
@@ -47,8 +48,8 @@ public final class OutputPump {
       final boolean skipDebugLines,
       final List<String> stderrSkipSubstrings,
       final List<String> stderrSkipPrefixes,
-      final StringBuilder stdout,
-      final StringBuilder stderr)
+      final StringBuffer stdout,
+      final StringBuffer stderr)
       throws InterruptedException {
 
     final CountDownLatch done = new CountDownLatch(1);
@@ -63,7 +64,7 @@ public final class OutputPump {
                         new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                   String line;
                   while ((line = br.readLine()) != null) {
-                    stdout.append(line).append('\n');
+                    stdout.append(line + '\n');
                     System.out.println("[btrace out] " + line);
                     if (skipDebugLines && line.contains("DEBUG")) {
                       continue;
@@ -93,7 +94,7 @@ public final class OutputPump {
                     if (isSkipped(line, stderrSkipSubstrings, stderrSkipPrefixes)) {
                       continue;
                     }
-                    stderr.append(line).append('\n');
+                    stderr.append(line + '\n');
                     if (completion.onStderr(line)) {
                       done.countDown();
                     }

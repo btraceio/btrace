@@ -75,8 +75,8 @@ class OutputPumpTest {
     FakeProcess p =
         new FakeProcess(
             "[main] INFO Attaching\n[main] INFO Started\ntag=ext-data-ok\nvalue=42\n", "");
-    StringBuilder out = new StringBuilder();
-    StringBuilder err = new StringBuilder();
+    StringBuffer out = new StringBuffer();
+    StringBuffer err = new StringBuffer();
     boolean completed =
         OutputPump.run(
             p,
@@ -94,8 +94,8 @@ class OutputPumpTest {
   @Test
   void timesOutWhenConditionNeverMet() throws Exception {
     FakeProcess p = new FakeProcess("only noise\nmore noise\n", "");
-    StringBuilder out = new StringBuilder();
-    StringBuilder err = new StringBuilder();
+    StringBuffer out = new StringBuffer();
+    StringBuffer err = new StringBuffer();
     boolean completed =
         OutputPump.run(
             p,
@@ -112,8 +112,8 @@ class OutputPumpTest {
   @Test
   void releasesEarlyOnStderrError() throws Exception {
     FakeProcess p = new FakeProcess("", "java.lang.RuntimeException: boom\n");
-    StringBuilder out = new StringBuilder();
-    StringBuilder err = new StringBuilder();
+    StringBuffer out = new StringBuffer();
+    StringBuffer err = new StringBuffer();
     boolean completed =
         OutputPump.run(
             p,
@@ -131,8 +131,8 @@ class OutputPumpTest {
   @Test
   void appliesStderrSkipFilters() throws Exception {
     FakeProcess p = new FakeProcess("", "Server VM warning: ignore me\n");
-    StringBuilder out = new StringBuilder();
-    StringBuilder err = new StringBuilder();
+    StringBuffer out = new StringBuffer();
+    StringBuffer err = new StringBuffer();
     boolean completed =
         OutputPump.run(
             p,
@@ -156,8 +156,8 @@ class OutputPumpTest {
             "NOTE: Picked up JDK_JAVA_OPTIONS: -Dx=1\n"
                 + "Picked up JAVA_TOOL_OPTIONS: -Dy=2\n"
                 + "Picked up _JAVA_OPTIONS: -Dz=3\n");
-    StringBuilder out = new StringBuilder();
-    StringBuilder err = new StringBuilder();
+    StringBuffer out = new StringBuffer();
+    StringBuffer err = new StringBuffer();
     OutputPump.run(
         p,
         Completion.untilContains("never-appears"),
