@@ -567,7 +567,7 @@ btracex inspect my-extension.zip
 btracex list
 
 # Install an extension from a BTrace GitHub release, checked against its attestation
-btracex install gh:btraceio/btrace@v3.0.0/btrace-statsd
+btracex install gh:btraceio/btrace@v3.1.0-RC2/btrace-statsd
 
 # Install a zip you built yourself (nothing can be checked, so say so)
 btracex install /path/to/my-extension-1.0.0-extension.zip --trust-unverified
